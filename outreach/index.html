@@ -56,6 +56,8 @@ section h2{font-size:clamp(26px,3.6vw,40px);margin-bottom:12px}
 .tag{display:inline-block;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--brand);font-weight:600;margin-bottom:4px}
 footer{padding:26px 0 40px;color:var(--ink2);font-size:15px}
 footer a{color:inherit}
+.stafflink{margin-top:14px}
+.stafflink a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:15px}
 .qrhint{display:flex;gap:12px;align-items:center}
 @media (prefers-color-scheme:dark){.dots button[aria-current="true"]{background:var(--brass)}.tag,.rev .reply b{color:var(--brass)}}
 .hid{display:flex;align-items:center;gap:16px}
@@ -67,7 +69,7 @@ footer a{color:inherit}
 <header class="hero"><div class="wrap"><div class="bar"><div class="hid"><img id="hlogo" alt="" width="72" height="72" hidden><div><h1 id="hname" data-notr>Welcome</h1><p id="htag" data-notr></p></div></div>
   <button class="lang" id="langBtn" type="button"></button></div></div></header>
 <main class="wrap" id="main"><p class="note plain" style="margin-top:20px">Loading…</p></main>
-<footer class="wrap"><p class="qrhint">Stayed with us? Ask reception for your personal review QR code.</p><p style="margin-top:10px"><a href='admin'>Staff sign-in</a></p></footer>
+<footer class="wrap"><p class="qrhint">Stayed with us? Ask reception for your personal review QR code.</p><p class="stafflink"><a href="admin.html">Staff sign-in</a></p></footer>
 <script src="../shared/am.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="common.js"></script>
@@ -102,7 +104,7 @@ function render() {
     h += '<section><h2>Our rooms</h2>' + (hol ? '<div class="card hol"><b>' + esc(hol.name) + '</b><p class="sub">Holiday prices today: up ' + hol.pct + '%.</p></div>' : '') + '<div class="grid">' + types.map(k => {
       const p = D.prices[k], night = hol ? raise(p[0], hol.pct) : p[0], am = (c.amenities || {})[k], thumbs = photosOf(k).slice(0, 4);
       return '<div class="card room"><h3>' + TYPES[k] + '</h3><div class="price">' + birr(night) + ' a night' + (hol ? '<s>' + birr(p[0]) + '</s>' : '') + '</div>' +
-        (p[1] ? '<p class="sub">Day use, 7:30 AM to 3:00 PM: ' + birr(hol ? Math.min(raise(p[1], hol.pct), night - 50) : p[1]) + '</p>' : '') +
+        (p[1] ? '<p class="sub">Short stay, 7:30 AM to 3:00 PM: ' + birr(hol ? Math.min(raise(p[1], hol.pct), night - 50) : p[1]) + '</p>' : '') +
         (am ? '<p class="amen" data-notr>' + esc(am) + '</p>' : '') + (thumbs.length ? '<div class="thumbs">' + thumbs.map(x => '<img src="' + x.data + '" alt="' + esc(x.caption || TYPES[k]) + '">').join('') + '</div>' : '') + '</div>';
     }).join('') + '</div>' +
       (coming.length ? '<div class="card hol" style="margin-top:14px"><b>Holiday prices coming up</b>' + coming.map(x => '<p class="sub">' + esc(x.name) + ': ' + dayText(dateOf(x.from)) + ' to ' + dayText(dateOf(x.to)) + ', up ' + x.pct + '%.</p>').join('') + '</div>' : '') +

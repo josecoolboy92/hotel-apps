@@ -387,6 +387,31 @@ body.practice .top{background:#5C4A12}
 .tgsteps{margin:0 0 12px;padding-left:20px}.tgsteps li{margin-bottom:6px}
 .tgqr{background:#fff;border-radius:10px;padding:6px;width:min(220px,70%);margin:8px auto}.tgqr svg{display:block;width:100%;height:auto}
 
+
+
+[aria-invalid="true"]{border-color:var(--bad) !important;box-shadow:0 0 0 2px var(--bad-bg)}
+body.sheet-open #toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}
+/* UI review: Costs */
+.swap.skip{opacity:.6}
+.actrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-4px 0 14px}
+.actrow .btn{gap:8px}
+.actrow .btn span{font-size:20px;line-height:1;font-weight:700}
+.danger{margin-top:22px;padding:14px 14px 2px;border:2px solid var(--bad);border-radius:12px}
+.danger .pg2{color:var(--bad);margin-bottom:4px}
+body.notabs main{padding-bottom:32px}
+/* Header menu */
+.top-row{flex-wrap:wrap;row-gap:6px}
+.top-row .who{gap:8px;flex-wrap:nowrap}
+.uname{font-weight:600;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbtn{min-height:44px;min-width:44px;padding:8px 12px;border:1.5px solid rgba(255,255,255,.4);border-radius:10px;background:transparent;color:var(--on-desk);font:inherit;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;list-style:none;text-decoration:none}
+.hmenu{position:relative}
+.hmenu summary::-webkit-details-marker{display:none}
+.hmenu summary::marker{content:''}
+.hmenu[open] summary{background:rgba(255,255,255,.18)}
+.hmenu-in{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);padding:6px;display:flex;flex-direction:column}
+.hmenu-in .mi{min-height:48px;text-align:left;justify-content:flex-start;padding:10px 14px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:500;border-radius:8px;display:flex;gap:5px;align-items:center;text-decoration:none;cursor:pointer}
+.hmenu-in .mi:hover,.hmenu-in .mi:focus-visible{background:var(--paper)}
+.hmenu-in .mi.warn{color:var(--bad)}
 /* Review fixes: hover and press feedback, steady number columns, theme button */
 button{touch-action:manipulation}
 button,a,label,summary{-webkit-tap-highlight-color:transparent}
@@ -1002,7 +1027,7 @@ function attention(t, forOwner) {
   const L = svcAttention(t).concat(storeLow().map(i => ({ area: 'store', lvl: 'warn', text: 'Store: ' + i.name + ', ' + itemQty(i) + ' left.' }))), key = ethKey(t);
   if (keyParts(key).m !== 13) S.bills.filter(b => b.active).forEach(b => {
     const s = billStatus(b, key, t);
-    if (!s.done) L.push({ area: 'bills', lvl: s.late ? 'bad' : 'warn', text: b.name + (s.late ? ': not entered for ' + mName(key) + '. It was due ' + ethShort(s.due) + '.' : ': enter it by ' + ethShort(s.due) + '.') });
+    if (!s.done && !s.skip) L.push({ area: 'bills', lvl: s.late ? 'bad' : 'warn', text: b.name + (s.late ? ': not entered for ' + mName(key) + '. It was due ' + ethShort(s.due) + '.' : ': enter it by ' + ethShort(s.due) + '.') });
   });
   S.laundry.filter(l => l.status === 'out').forEach(l => { const st = laundryState(l, t); if (st[1] !== 'pq') L.push({ area: 'laundry', lvl: st[1] === 'pr' ? 'bad' : 'warn', text: 'Laundry sent ' + ethShort(l.sent) + ': ' + st[0].toLowerCase() + '.' }); });
   if (S.slippers.stock < S.slippers.min) L.push({ area: 'items', lvl: 'warn', text: 'Slippers: ' + plural(S.slippers.stock, 'pair', 'pairs') + ' left. Restock below ' + S.slippers.min + '.' });
@@ -1353,8 +1378,8 @@ function viewStore() {
   if (!STORE) return '<p class="note plain top0">Loading the store…</p>';
   const v = S.sview || 'low', low = storeLow();
   let h = (window.PRACTICE && isStoreK() ? practiceGuide() : '') + (isStoreK() ? '<h2 class="pg">Store</h2><p class="pgsub">Everything kept in the store, and the linen going to and from the laundry.</p>' : '<p class="sub" style="margin-bottom:10px">The store keeper’s list. The owner and the manager can change it too.</p>') +
-    '<div class="row" style="margin-bottom:12px"><button class="btn" data-a="stin">Received</button><button class="btn ghost" data-a="stout">Given out</button></div>' +
-    '<div class="seg seg4 dseg" role="tablist" aria-label="Store">' + [['low', 'To buy' + (low.length ? ' (' + low.length + ')' : '')], ['linen', 'Linen and laundry'], ['all', 'All items'], ['hist', 'History']].map(x => '<label><input type="radio" name="sview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
+    '<div class="seg seg4 dseg" role="radiogroup" aria-label="Store list">' + [['low', 'To buy' + (low.length ? ' (' + low.length + ')' : '')], ['linen', 'Linen and laundry'], ['all', 'All items'], ['hist', 'History']].map(x => '<label><input type="radio" name="sview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
+    '<div class="actrow"><button class="btn ghost" data-a="stin"><span aria-hidden="true">+</span> Items received</button><button class="btn ghost" data-a="stout"><span aria-hidden="true">−</span> Items given out</button></div>';
   if (v === 'low') h += low.length ? '<div class="card"><h3>Below the minimum</h3>' + low.map(i => '<div class="swap"><span>' + esc(i.name) + '<small class="sub" style="display:block">' + itemQty(i) + ' left, keep at least ' + i.min + '</small></span><button class="btn ghost" data-a="stin" data-id="' + i.id + '">Received</button></div>').join('') + '</div>'
     : '<p class="note ok top0">Everything is above its minimum.</p>';
   else if (v === 'linen') {
@@ -1687,6 +1712,19 @@ function askCloseSheet() {
   }
   closeSheet();
 }
+
+/* Header: name, language and one Menu button, so nothing runs off small screens */
+function headerMenu(items) {
+  return '<details class="hmenu"' + (S.menuOpen ? ' open' : '') + '><summary class="hbtn" aria-label="Menu">Menu</summary><div class="hmenu-in">' + items + '</div></details>';
+}
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hmenu')) S.menuOpen = e.target.open; }, true);
+document.addEventListener('click', e => {
+  const m = document.querySelector('.hmenu[open]');
+  if (m && (!m.contains(e.target) || (e.target.closest('.mi') && !e.target.closest('[data-a="theme"]')))) { m.open = false; S.menuOpen = false; }
+}, true);
+document.addEventListener('keydown', e => { const m = document.querySelector('.hmenu[open]'); if (e.key === 'Escape' && m) { m.open = false; S.menuOpen = false; m.querySelector('summary').focus(); } });
+/* Sign-in: nobody is chosen at the start, and the button says who is signing in */
+function pickedName(t) { const l = t.closest('label'), sp = l && l.querySelector('span'); return sp ? (sp.firstChild ? sp.firstChild.textContent : sp.textContent) : ''; }
 function freshCosts(note) {
   const d = APP.collect(), t = now();
   Object.assign(d, { expenses: [], pays: [], requests: [], laundry: [], issues: [], slippers: { stock: 0, min: S.slippers.min, log: [] }, since: dayStart(t) });
@@ -1785,17 +1823,20 @@ function renderHeader() {
   if (!S.user) { el.hidden = true; return; }
   const t = now();
   el.hidden = false;
-  el.innerHTML = practiceBar() + '<div class="top-in"><div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who">' + esc(S.user.name) + (practiceAllowed() ? '<button class="link" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + '<button class="link" data-a="lang">' + I18N.otherName() + '</button>' + themeButton() + '<button class="link" data-a="pwopen">Password</button><button class="link" data-a="logout">Sign out</button></span></div>' +
+  el.innerHTML = practiceBar() + '<div class="top-in"><div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="hbtn" data-a="lang">' + I18N.otherName() + '</button>' +
+      headerMenu((practiceAllowed() ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
-    '<div class="now-d"><div>' + toEth(t).text + '</div><div>' + fmtDate(t) + '</div></div></div></div>';
+    '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div></div>';
 }
 function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['fin', 'Finance'], ['staff', 'Staff']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['mine', 'Requests'], ['new', 'New request']]; }
 function renderTabs() {
   const el = $('#tabs');
   if (!S.user) { el.hidden = true; return; }
   const t = now(), rq = isOwner() ? S.requests.filter(q => q.status === 'waiting').length : S.requests.filter(q => q.newForMg).length, du = attention(t, false).length;
-  el.hidden = false;
-  el.innerHTML = '<div class="tabs-in">' + tabsFor().map(x => {
+  const list = tabsFor();
+  el.hidden = list.length < 2; document.body.classList.toggle('notabs', list.length < 2);
+  if (list.length < 2) return;
+  el.innerHTML = '<div class="tabs-in">' + list.map(x => {
     const n = x[0] === 'req' || x[0] === 'mine' ? rq : x[0] === 'duties' ? du : x[0] === 'fin' ? (isOwner() ? finWaiting().length : 0) : x[0] === 'store' ? storeLow().length : 0;
     return '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (n ? '<span class="badge" aria-label="' + n + ' to see">' + n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
@@ -1862,8 +1903,9 @@ function viewHome() {
     const s = addDays(ws, -7 * i), e = addDays(s, 7), es = toEth(s);
     rows.push({ lab: String(es.d), sub: i === 0 ? 'This week' : (i >= 2 && (i === 7 || es.d <= 7) ? ETH_MONTHS[es.m - 1].slice(0, 4) : ''), a: incomeBetween(s, e).total, b: spentBetween(s, e) });
   }
-  h += '<div class="card"><h3>Week by week</h3><p class="sub">The last eight weeks, by the Ethiopian date each week starts.</p><div class="legend2"><span><i class="kin"></i>Money in</span><span><i class="kout"></i>Spent</span></div>' +
-    pairChart(rows, 'Money in and spent for each of the last eight weeks.') + '</div>';
+  h += rows.some(r => r.a || r.b) ? '<div class="card"><h3>Week by week</h3><p class="sub">The last eight weeks, by the Ethiopian date each week starts.</p><div class="legend2"><span><i class="kin"></i>Money in</span><span><i class="kout"></i>Spent</span></div>' +
+    pairChart(rows, 'Money in and spent for each of the last eight weeks.') + '</div>'
+    : '<div class="card"><h3>Week by week</h3><p>No money in or out yet. A chart of the last eight weeks shows here once there is.</p></div>';
   h += '<div class="card"><h3>Spending in ' + mName(key) + '</h3><p class="sub" style="margin-bottom:8px">By kind of cost, so far this month.</p>' + groupBars(mStart(key), mEnd(key)) + '</div>';
   if (!window.PRACTICE) h += backupCard(isOwner() || (S.user && S.user.id === 'mg'));
   return h;
@@ -1977,6 +2019,7 @@ function viewBills(t) {
   else h += S.bills.filter(b => b.active).map(b => {
     const s = billStatus(b, key, t);
     const line = s.done ? s.entries.map(e => birr(e.amount) + ' on ' + ethShort(e.at) + ', ' + howText(e)).join('. ') : (s.skip ? 'Not needed this month: it was due before the hotel started over.' : s.late ? 'Not entered. It was due ' + ethShort(s.due) + '.' : 'Enter it by ' + ethShort(s.due) + '.');
+    if (s.skip && !s.done) return '<div class="swap skip"><span>' + esc(b.name) + ' <span class="pill pq">Not needed</span><small class="sub" style="display:block">' + esc(line) + '</small></span></div>';
     return '<div class="swap"><span>' + esc(b.name) + (b.prepaid ? ', prepaid' : '') + ' <span class="pill ' + (s.done ? 'pa' : s.late ? 'pr' : 'pw') + '">' + (s.done ? 'Entered' : s.late ? 'Late' : 'To enter') + '</span><small class="sub" style="display:block">' + esc(line) + '</small></span>' +
       '<button class="btn ' + (s.done ? 'ghost' : '') + '" data-a="bill" data-id="' + b.id + '">' + (b.prepaid ? 'Add a top-up' : s.done ? 'Add another' : 'Enter') + '</button></div>';
   }).join('');
@@ -2099,6 +2142,14 @@ function viewAnalysis() {
 }
 
 /* ---------- Owner: staff and salaries ---------- */
+function staffSections() {
+  const all = viewStaff(), cut = all.indexOf('<form id="unlockForm"'), pay = cut >= 0 ? all.slice(0, cut) : all, set = cut >= 0 ? all.slice(cut) : '';
+  const v = S.stview === 'set' ? 'set' : 'pay';
+  const seg = '<div class="seg dseg" role="radiogroup" aria-label="Staff tab">' + [['pay', 'Staff and pay'], ['set', 'Accounts and settings']].map(x => '<label><input type="radio" name="stview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
+  if (v === 'pay') return seg + pay;
+  return seg + '<h2 class="pg">Accounts and settings</h2><p class="pgsub">Passwords, the master key and the Telegram bot.</p>' + set + telegramCard() +
+    '<div class="danger"><h3 class="pg2">Danger zone</h3><p class="sub" style="margin-bottom:10px">Only for a fresh start. It needs the master key, and a full copy is saved first. To start the whole hotel over, use Reception, Admin, Hotel.</p>' + resetCardC() + '</div>';
+}
 function viewStaff() {
   const t = now(), due = [];
   S.staff.forEach(s => duePeriods(s, t).forEach(p => due.push([s, p])));
@@ -2130,10 +2181,10 @@ function viewStaff() {
 
 /* ---------- Sign-in ---------- */
 function viewLogin() {
-  return '<form class="login" id="loginForm" novalidate><div class="langrow">' + themeButton('btn ghost') + '<button class="btn ghost" type="button" data-a="lang">' + I18N.otherName() + '</button></div><h1>Costs, staff and duties</h1>' +
-    '<p class="lead">For the owner and the manager. Sign in with your own password.</p>' +
+  return '<form class="login" id="loginForm" novalidate><div class="langrow"><button class="btn ghost" type="button" data-a="lang">' + I18N.otherName() + '</button>' + themeButton('btn ghost') + '</div><h1>Costs, staff and duties</h1>' +
+    '<p class="lead">For hotel management: the owner, the manager, the finance manager and the store keeper. Sign in with your own password.</p>' +
     '<fieldset><legend>Who is signing in?</legend><div class="pick">' +
-    USERS.map(u => '<label><input type="radio" name="who" value="' + u.id + '"' + (S.loginPick === u.id ? ' checked' : '') + '><span>' + u.name + '<small>' + u.line + '</small></span></label>').join('') +
+    USERS.map(u => '<label><input type="radio" name="who" value="' + u.id + '"' + '><span>' + u.name + '<small>' + u.line + '</small></span></label>').join('') +
     '</div></fieldset><label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>Three wrong tries lock the account.</small></label>' +
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button></form>';
 }
@@ -2247,7 +2298,7 @@ function renderMain() {
   const el = $('#main');
   if (!S.user) { el.innerHTML = viewLogin(); return; }
   const v = S.view;
-  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? viewStaff() + telegramCard() + resetCardC() : viewHome())
+  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : viewHome())
     : (v === 'new' ? viewNew() : v === 'mine' ? viewMine() : viewDuties());
   if ($('#newReqForm')) updateNew();
 }
@@ -2337,7 +2388,16 @@ function showErrors(list, form) {
   const el = $('.err', form);
   el.innerHTML = 'Please fix this before you go on:<ul>' + list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
   el.hidden = false;
-  el.scrollIntoView({ block: 'center' });
+  const text = list.join(' ').toLowerCase();
+  let first = null;
+  form.querySelectorAll('[aria-invalid="true"]').forEach(x => x.removeAttribute('aria-invalid'));
+  form.querySelectorAll('label.f').forEach(l => {
+    const c = l.querySelector('input:not([type=hidden]),select,textarea'); if (!c || c.disabled || l.closest('[hidden]')) return;
+    const name = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : '').trim().toLowerCase();
+    if (name.length > 2 && text.indexOf(name) >= 0 && (!c.value || /must|enter|choose|at least|digits|number|name/.test(text))) { c.setAttribute('aria-invalid', 'true'); if (!first) first = c; }
+  });
+  if (first) { first.scrollIntoView({ block: 'center' }); first.focus({ preventScroll: true }); }
+  else { el.setAttribute('tabindex', '-1'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
 }
 function radioVal(name) { const x = document.querySelector('input[name="' + name + '"]:checked'); return x ? x.value : ''; }
 function checkedVals(name) { return $$('input[name="' + name + '"]:checked').map(x => x.value); }
@@ -2453,7 +2513,8 @@ document.addEventListener('submit', async e => {
   const fail = () => { if (errs.length) { showErrors(errs, f); return true; } return false; };
   if (window.PRACTICE && /^(pwForm|masterForm|unlockForm)$/.test(id)) { errs.push('Passwords and the master key cannot be changed in practice.'); fail(); return; }
   if (id === 'loginForm') {
-    const w = $('input[name="who"]:checked'), u = USERS.find(x => x.id === (w ? w.value : '')) || USERS[0], pin = $('#pin').value, btn = $('#loginBtn');
+    const w = $('input[name="who"]:checked'), u = USERS.find(x => x.id === (w ? w.value : '')), pin = $('#pin').value, btn = $('#loginBtn');
+    if (!u) { S.loginError = 'Tap your name first, then type your password.'; renderMain(); return; }
     S.loginPick = u.id;
     if (!pin) { S.loginError = 'Enter your password.'; renderMain(); $('#pin').focus(); return; }
     btn.disabled = true; btn.textContent = 'Signing in…';
@@ -2794,9 +2855,10 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.name === 'who') { S.loginPick = t.value; return; }
+  if (t.name === 'who') { S.loginPick = t.value; const b = $('#loginBtn'); if (b) b.textContent = 'Sign in as ' + pickedName(t); return; }
   if (t.name === 'dview') { S.dview = t.value; render(); return; }
   if (t.name === 'sview') { S.sview = t.value; render(); return; }
+  if (t.name === 'stview') { S.stview = t.value; render(); window.scrollTo(0, 0); return; }
   if (t.name === 'fview') { S.fview = t.value; if (t.value === 'rcpt') S.rcpts = null; render(); return; }
   if (t.name === 'fper') { S.fper = t.value; render(); return; }
   if (t.id === 's_book') { const b = guestsIn().find(x => x.id === t.value); if (b) $('#s_phone').value = b.guest.phone; return; }

@@ -324,7 +324,8 @@ body.practice .top{background:#5C4A12}
 .prguide li{margin-bottom:8px}
 
 /* ---------- Private mode, checkout charges, roster ---------- */
-.link.hat{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:4px;text-decoration:none}
+.link.hat{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:4px;text-decoration:none}
+.link.hat.on::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--brass);box-shadow:0 0 0 2px var(--desk)}
 .link.hat.on{color:#fff}
 body.priv .top{background:#163F37}
 .xrow{border-top:1px dashed var(--line);padding-top:6px}
@@ -350,6 +351,38 @@ body.priv .top{background:#163F37}
 .sobill{padding:10px 0;border-bottom:1px solid var(--line)}
 .sobill b{display:block;margin-bottom:6px}
 .sobill .seg{margin-bottom:6px}
+
+
+/* UI review: Reception */
+.plate .ty,.plate .st,.plate .dt,.prm .ty,.prm .st,.prm .dt{font-size:13px;line-height:1.2}
+html[lang=am] .plate .ty,html[lang=am] .plate .st,html[lang=am] .plate .dt{font-size:13.5px}
+.tabs button{flex-direction:column;gap:2px;font-size:13px;padding:4px 0 2px}
+.tabs .ti{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs .tl{line-height:1.1}
+.tabs .badge{position:absolute;margin-left:22px;margin-top:-30px}
+.tabs button{position:relative}
+body.sheet-open #toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}
+[aria-invalid="true"]{border-color:var(--bad) !important;box-shadow:0 0 0 2px var(--bad-bg)}
+.fold{margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.fold>summary{min-height:52px;display:flex;align-items:center;padding:10px 14px;font:600 18px/1.2 'Barlow Semi Condensed','Barlow',system-ui,sans-serif;cursor:pointer;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:'+';margin-left:auto;font-size:22px;color:var(--ink2)}
+.fold[open]>summary::after{content:'−'}
+.fold-in{padding:0 10px 2px}
+.fold-in .card{border:0;padding:6px 4px 10px;margin-bottom:0}
+/* Header menu */
+.top-row{flex-wrap:wrap;row-gap:6px}
+.top-row .who{gap:8px;flex-wrap:nowrap}
+.uname{font-weight:600;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbtn{min-height:44px;min-width:44px;padding:8px 12px;border:1.5px solid rgba(255,255,255,.4);border-radius:10px;background:transparent;color:var(--on-desk);font:inherit;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;list-style:none;text-decoration:none}
+.hmenu{position:relative}
+.hmenu summary::-webkit-details-marker{display:none}
+.hmenu summary::marker{content:''}
+.hmenu[open] summary{background:rgba(255,255,255,.18)}
+.hmenu-in{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.28);padding:6px;display:flex;flex-direction:column}
+.hmenu-in .mi{min-height:48px;text-align:left;justify-content:flex-start;padding:10px 14px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:500;border-radius:8px;display:flex;gap:5px;align-items:center;text-decoration:none;cursor:pointer}
+.hmenu-in .mi:hover,.hmenu-in .mi:focus-visible{background:var(--paper)}
+.hmenu-in .mi.warn{color:var(--bad)}
 /* Review fixes: hover and press feedback, steady number columns, theme button */
 button{touch-action:manipulation}
 button,a,label,summary{-webkit-tap-highlight-color:transparent}
@@ -462,8 +495,8 @@ function vatOn(amount) { return round2(amount * 0.15); }
 function withVat(amount, receipt) { return receipt && vatAdding() ? round2(amount + vatOn(amount)) : round2(amount); }
 function vatText(amount, receipt) {
   if (!receipt) return '';
-  if (vatAdding()) return 'W/ receipt: ' + money2(amount) + ' + ' + money2(vatOn(amount)) + ' VAT (15%) = ' + money2(withVat(amount, true)) + ' birr.';
-  const v = vatSplit(amount); return 'W/ receipt: ' + money2(v.base) + ' base + ' + money2(v.vat) + ' VAT = ' + money2(amount) + ' birr.';
+  if (vatAdding()) return 'With receipt: ' + money2(amount) + ' + ' + money2(vatOn(amount)) + ' VAT (15%) = ' + money2(withVat(amount, true)) + ' birr.';
+  const v = vatSplit(amount); return 'With receipt: ' + money2(v.base) + ' base + ' + money2(v.vat) + ' VAT = ' + money2(amount) + ' birr.';
 }
 /* Cash given back for a refund of net birr, as pay() works it out */
 function refundGross(b, net, receipt) {
@@ -921,7 +954,7 @@ function addNight(b, how) {
   b.nights += 1; b.exitAt = addDays(b.exitAt, 1); b.charges.push({ label: 'Extra night', amount: b.rate, at: t });
   if (how.receipt != null) b.nightReceipt = !!how.receipt;
   const p = how.later ? null : pay(b, b.rate, how, t, S.user.name);
-  logIt(S.user.name, 'Added a night to room ' + rl(b.roomNo) + (p ? ', paid ' + birr(p.amount) + ' by ' + PAYNAME[p.method] + (p.receipt ? ', W/ receipt' : ', W/o receipt') : ', to be paid before 7:00 PM'));
+  logIt(S.user.name, 'Added a night to room ' + rl(b.roomNo) + (p ? ', paid ' + birr(p.amount) + ' by ' + PAYNAME[p.method] + (p.receipt ? ', With receipt' : ', No receipt') : ', to be paid before 7:00 PM'));
   return p;
 }
 const PAYNAME = { cash: 'cash', bank: 'bank transfer', telebirr: 'Telebirr' };
@@ -1035,7 +1068,8 @@ function renderHeader() {
   const ticks = [[7.5, '7:30', '1:30'], [10, '10:00', '4:00'], [12, '12:00', '6:00'], [15, '3:00', '9:00']];
   el.hidden = false;
   el.innerHTML = practiceBar() + '<div class="top-in">' +
-    '<div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who">' + esc(S.user.name) + '<button class="link hat' + (S.priv ? ' on' : '') + '" data-a="priv" aria-label="Options">' + HAT + '</button>' + (practiceAllowed() && !S.priv ? '<button class="link" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + '<button class="link" data-a="lang" lang="' + (I18N.lang === 'am' ? 'en' : 'am') + '">' + I18N.otherName() + '</button>' + themeButton() + '<button class="link" data-a="pwopen">Password</button><button class="link" data-a="logout">Sign out</button></span></div>' +
+    '<div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="link hat' + (S.priv ? ' on' : '') + '" data-a="priv" aria-label="' + (S.priv ? 'Private mode is on' : 'Options') + '">' + HAT + '</button><button class="hbtn" data-a="lang" lang="' + (I18N.lang === 'am' ? 'en' : 'am') + '">' + I18N.otherName() + '</button>' +
+      headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div>' +
     '<div class="dayline" role="img" aria-label="Day line. Before 7:30 AM a booking belongs to last night. Short stays run from 7:30 AM to 3:00 PM. Exit is at 10:00 AM, with free extra time to 12:00 noon.">' +
@@ -1184,12 +1218,12 @@ function viewReport0() {
   if (!hideCash) h += '<div class="card"><h3>Transfers by bank</h3>' + (bankNames.length ? '<div class="scroll"><table class="t"><tr><th>Guest’s bank</th><th class="n">Transfers</th><th class="n">Birr</th><th class="n">By RTGS</th></tr>' +
     bankNames.map(k => '<tr><td>' + esc(k) + '</td><td class="n">' + d.banks[k].n + '</td><td class="n">' + money2(d.banks[k].total) + '</td><td class="n">' + money2(d.banks[k].rtgs) + '</td></tr>').join('') + '</table></div>'
     : '<p>No bank transfers yet. Each transfer is listed here under the guest’s bank.</p>') + '</div>';
-  if (admin && !hideCash) h += '<div class="card"><h3>Receipts</h3><table class="bill"><tr><td>W/ receipt</td><td>' + birr(d.withReceipt) + '</td></tr><tr><td>VAT inside that</td><td>' + birr(d.vat) + '</td></tr>' +
-    '<tr><td>W/o receipt</td><td>' + birr(d.without) + '</td></tr></table><p class="sub" style="margin-top:8px">Only the owner and the manager see this card.</p></div>';
+  if (admin && !hideCash) h += '<div class="card"><h3>Receipts</h3><table class="bill"><tr><td>With receipt</td><td>' + birr(d.withReceipt) + '</td></tr><tr><td>VAT inside that</td><td>' + birr(d.vat) + '</td></tr>' +
+    '<tr><td>No receipt</td><td>' + birr(d.without) + '</td></tr></table><p class="sub" style="margin-top:8px">Only the owner and the manager see this card.</p></div>';
   h += '<div class="card"><h3>Empty rooms now</h3><p>' + (d.freeRooms.length ? d.freeRooms.map(rl).join(', ') : 'No room is empty.') + '</p></div>';
   if (!hideCash) h += '<div class="card"><h3>Payments</h3>' + (d.tx.length ? '<div class="scroll"><table class="t"><tr>' + (admin ? '<th>ID</th>' : '') + '<th>Time</th><th>Room</th><th>How</th>' + (admin ? '<th>Receipt</th>' : '') + '<th class="n">Birr</th></tr>' +
     d.tx.map(p => '<tr>' + (admin ? '<td class="k">' + p.id + '</td>' : '') + '<td class="k">' + fmtTime(p.at) + '</td><td>' + rl(p.roomNo) + '</td><td>' + esc(howText(p)) + '</td>' +
-      (admin ? '<td>' + (p.receipt ? 'W/' : 'W/o') + '</td>' : '') + '<td class="n">' + money2(p.amount) + '</td></tr>').join('') + '</table></div>'
+      (admin ? '<td>' + (p.receipt ? 'With' : 'No') + '</td>' : '') + '<td class="n">' + money2(p.amount) + '</td></tr>').join('') + '</table></div>'
     : '<p>No payments yet. A booking or a check-out adds one here.</p>') + '</div>';
   if (S.shift && S.user.id === S.shift.by) h += '<button class="btn wide" data-a="doneday">Done for the day</button><p class="hint" style="margin-top:8px">This records your finishing time, sends the report and signs you out.</p>';
   return h;
@@ -1273,6 +1307,12 @@ function outreachCard() {
     '<a class="btn ghost" href="' + base + '/outreach/" target="_blank" rel="noopener">Open the lobby page</a>' +
     '<a class="btn ghost" href="' + base + '/wall/" target="_blank" rel="noopener">Open the TV screen</a></div></div>';
 }
+
+/* Long admin pages: closed sections, opened one at a time */
+S.fold = S.fold || {};
+function fold(key, title, html) { return foldOpen(key, title) + html + '</div></details>'; }
+function foldOpen(key, title) { return '<details class="fold" data-fold="' + key + '"' + (S.fold[key] ? ' open' : '') + '><summary>' + title + '</summary><div class="fold-in">'; }
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('fold')) S.fold[d.dataset.fold] = d.open; }, true);
 function viewAdmin() {
   const can = adminCanChange(), dis = can ? '' : ' disabled', types = Object.keys(TYPES);
   let h = '<h2 class="pg">Admin</h2><p class="pgsub">For the owner and the manager only. Every change here is logged under your name.</p>';
@@ -1306,16 +1346,16 @@ function viewAdmin() {
       '<button class="btn wide" type="submit">Unlock and set the password</button></fieldset></form></div>';
   }
   if (isOwner() && !window.PRACTICE) { P.staff += practiceCard(); P.hotel += identityCard() + startOverCard() + copiesCard(); if (COPIES === null && !S.copiesAsked) { S.copiesAsked = true; loadCopies(); } }
-  if (isOwner()) P.prices += numberingCard() + roomTypesCard();
-  P.prices += holidayCard();
-  if (isOwner()) P.prices += vatCard();
+  if (isOwner()) P.prices += fold('numbers', 'Room numbers', numberingCard()) + fold('types', 'Room types', roomTypesCard());
+  P.prices += fold('hol', 'Holiday prices', holidayCard());
+  if (isOwner()) P.prices += fold('vat', 'VAT', vatCard());
   P.prices += '<form id="priceForm" novalidate><div class="card"><h3>Price sheet</h3><div class="err" role="alert" hidden></div><div class="scroll"><table class="t"><tr><th>Room type</th><th class="n">Night</th><th class="n">Short stay</th></tr>' +
     types.map(k => '<tr><td>' + TYPES[k].name + '</td><td class="n"><input id="p_' + k + '_n" inputmode="numeric" aria-label="' + TYPES[k].name + ', price per night" value="' + TYPES[k].night + '"' + dis + '></td><td class="n">' +
       (TYPES[k].shortStay ? '<input id="p_' + k + '_s" inputmode="numeric" aria-label="' + TYPES[k].name + ', short-stay price" value="' + TYPES[k].shortStay + '"' + dis + '>' : 'None') + '</td></tr>').join('') +
     '</table></div><p class="sub" style="margin:8px 0 10px">Prices in birr. A booking keeps the price it was sold at. ' + (vatAdding() ? 'These prices are before VAT: 15% is added for guests who want a receipt.' : 'These prices include VAT.') + '</p>' + (can ? '<button class="btn wide" type="submit">Save prices</button>' : '') + '</div></form>';
-  P.prices += '<div class="card"><h3>Twin rooms</h3><p class="sub" style="margin-bottom:6px">A twin room can be set up as a queen room, and back. The room must be empty. Receptionists can do this too, from the room.</p>' +
+  P.prices += foldOpen('twin', 'Twin rooms') + '<div class="card"><h3>Twin rooms</h3><p class="sub" style="margin-bottom:6px">A twin room can be set up as a queen room, and back. The room must be empty. Receptionists can do this too, from the room.</p>' +
     S.rooms.filter(canSwap).map(r => { const busy = !!activeBooking(r.no) || r.status === 'out';
-      return '<div class="swap"><span>Room ' + rl(r.no) + ': ' + TYPES[r.type].name + '</span>' + (can && !busy ? '<button class="btn ghost" data-a="swap" data-no="' + r.no + '">Make it ' + TYPES[SWAP[r.type]].name.toLowerCase() + '</button>' : '<span class="sub">' + (busy ? 'In use' : '') + '</span>') + '</div>'; }).join('') + '</div>';
+      return '<div class="swap"><span>Room ' + rl(r.no) + ': ' + TYPES[r.type].name + '</span>' + (can && !busy ? '<button class="btn ghost" data-a="swap" data-no="' + r.no + '">Make it ' + TYPES[SWAP[r.type]].name.toLowerCase() + '</button>' : '<span class="sub">' + (busy ? 'In use' : '') + '</span>') + '</div>'; }).join('') + '</div></div></details>';
   P.guests += outreachCard();
   if (isOwner() && !window.PRACTICE) P.staff += securityCard();
   const tabs = ADMIN_TABS.filter(x => !x[3] || isOwner());
@@ -1377,7 +1417,7 @@ function viewLogin() {
     (S.lastClose ? '<p class="note ok top0">' + esc(String(S.lastClose).replace(/,? with [\d,.]+ birr taken/g, '')) + '</p>' : '') +
     (ho ? '<p class="note ' + (ho[0] ? 'bad' : 'warn') + ' top0">' + esc(ho[1]) + '</p>' : '') +
     '<fieldset><legend>Who is signing in?</legend><div class="pick">' +
-    USERS.map(u => '<label><input type="radio" name="who" value="' + u.id + '"' + (S.loginPick === u.id ? ' checked' : '') + '><span>' + u.name + '<small>' + u.line + '</small></span></label>').join('') +
+    USERS.map(u => '<label><input type="radio" name="who" value="' + u.id + '"' + '><span>' + u.name + '<small>' + u.line + '</small></span></label>').join('') +
     '</div></fieldset>' +
     '<label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>Three wrong tries lock the account.</small></label>' +
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div>' +
@@ -1393,6 +1433,7 @@ function renderMain() {
   const pc = $('.pclock', el);
   if (pc) pc.addEventListener('toggle', () => { S.clockOpen = pc.open; });
 }
+const TAB_ICON = {rooms: '<path d="M4 20V9l8-5 8 5v11h-5v-6H9v6z"/>', alerts: '<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0"/>', svc: '<path d="M4 17h16M6 17a6 6 0 0 1 12 0M12 8V6m-2 0h4"/>', report: '<path d="M6 3h9l3 3v15H6zM9 11h6M9 15h6M9 7h3"/>', log: '<path d="M5 5h14M5 10h14M5 15h9M5 20h6"/>', admin: '<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7-3 2-1-2-4-2 1-2-1-1-2h-4l-1 2-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1 1 2h4l1-2 2-1 2 1 2-4-2-1z"/>'};
 function renderTabs() {
   const el = $('#tabs');
   if (!S.user) { el.hidden = true; return; }
@@ -1400,7 +1441,7 @@ function renderTabs() {
   const tabs = [['rooms', 'Rooms'], ['alerts', 'Alerts'], ['svc', 'Services'], ['report', 'Report'], ['log', 'Log']];
   if (isAdmin()) tabs.push(['admin', 'Admin']);
   el.hidden = false;
-  el.innerHTML = '<div class="tabs-in">' + tabs.map(x => '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] || (S.view === 'cash' && x[0] === 'admin') ? ' aria-current="page"' : '') + '>' + x[1] +
+  el.innerHTML = '<div class="tabs-in">' + tabs.map(x => '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] || (S.view === 'cash' && x[0] === 'admin') ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + (TAB_ICON[x[0]] || '') + '</svg><span class="tl">' + x[1] + '</span>' +
     (x[0] === 'alerts' && n ? '<span class="badge" aria-label="' + n + ' alerts">' + n + '</span>' : '') + '</button>').join('') + '</div>';
 }
 function render() { renderHeader(); renderMain(); renderTabs(); save(); }
@@ -1486,8 +1527,8 @@ function bookingForm(r, t, tentative) {
     '<p class="hint">' + why + '</p>' +
     '<label class="f" id="l_nights">Nights<input id="f_nights" type="number" min="1" max="30" value="1" inputmode="numeric"></label>' +
     '</fieldset><fieldset><legend>Payment</legend>' +
-    '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no" checked><span>W/o receipt</span></label>' +
-    '<label><input type="radio" name="receipt" value="yes"><span>W/ receipt</span></label></div>' +
+    '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no" checked><span>No receipt</span></label>' +
+    '<label><input type="radio" name="receipt" value="yes"><span>With receipt</span></label></div>' +
     '<div id="tinBox" hidden><label class="f">Company name<input id="f_company" maxlength="80" autocomplete="organization"><small>Optional. Printed on the receipt.</small></label>' +
     '<label class="f">TIN number<input id="f_tin" inputmode="numeric" maxlength="10" autocomplete="off"><small>Optional. 10 digits.</small></label></div>' + payFields() +
     '</fieldset><div id="sum" class="sum"></div>' +
@@ -1522,7 +1563,16 @@ function showErrors(list, form) {
   const el = $('.err', form);
   el.innerHTML = 'Please fix this before you go on:<ul>' + list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
   el.hidden = false;
-  el.scrollIntoView({ block: 'center' });
+  const text = list.join(' ').toLowerCase();
+  let first = null;
+  form.querySelectorAll('[aria-invalid="true"]').forEach(x => x.removeAttribute('aria-invalid'));
+  form.querySelectorAll('label.f').forEach(l => {
+    const c = l.querySelector('input:not([type=hidden]),select,textarea'); if (!c || c.disabled || l.closest('[hidden]')) return;
+    const name = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : '').trim().toLowerCase();
+    if (name.length > 2 && text.indexOf(name) >= 0 && (!c.value || /must|enter|choose|at least|digits|number|name/.test(text))) { c.setAttribute('aria-invalid', 'true'); if (!first) first = c; }
+  });
+  if (first) { first.scrollIntoView({ block: 'center' }); first.focus({ preventScroll: true }); }
+  else { el.setAttribute('tabindex', '-1'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
 }
 
 function billTable(b) {
@@ -1546,7 +1596,7 @@ function occupiedCard(r, t) {
     '<dt>ID</dt><dd>' + esc(ID_TYPES[g.idType] || g.idType) + (g.idPlace ? ', ' + esc(g.idPlace) : '') + ': ' + esc(g.idNo) + '</dd>' +
     '<dt>From</dt><dd>' + esc(g.country) + '</dd>' + (g.others ? '<dt>With</dt><dd>' + esc(g.others) + '</dd>' : '') +
     '<dt>Stay</dt><dd>' + stayText + '</dd><dt>Came in</dt><dd>' + fmtDay(b.inAt) + ', ' + bothClocks(b.inAt) + '</dd>' +
-    (isAdmin() ? '<dt>Receipt</dt><dd>' + (b.receipt ? (vatAdded(b) ? 'W/ receipt, VAT added' : 'W/ receipt, VAT inside') : anyReceipt(b) ? 'W/o receipt, some nights W/ receipt' : 'W/o receipt') + '</dd>' : '') +
+    (isAdmin() ? '<dt>Receipt</dt><dd>' + (b.receipt ? (vatAdded(b) ? 'With receipt, VAT added' : 'With receipt, VAT inside') : anyReceipt(b) ? 'No receipt, some nights With receipt' : 'No receipt') + '</dd>' : '') +
     '<dt>Booking</dt><dd>' + b.id + ', by ' + esc(b.who) + '</dd>' +
     (g.note ? '<dt>Note</dt><dd>' + esc(g.note) + '</dd>' : '') + '</dl><p class="note ' + note[0] + '">' + esc(note[1]) + '</p></div>';
   if (w) h += '<div class="card"><h3>Booked for the next guest</h3><p>' + esc(guestName(w)) + ', ' + esc(w.guest.phone) + '. Paid ' + birr(paid(w)) + '.</p><p class="note ' + (w.needsRoom ? 'bad' : 'warn') + '">' +
@@ -1638,8 +1688,8 @@ function checkoutForm(r, t) {
   return h;
 }
 function receiptSeg(on) {
-  return '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no"' + (on ? '' : ' checked') + '><span>W/o receipt</span></label>' +
-    '<label><input type="radio" name="receipt" value="yes"' + (on ? ' checked' : '') + '><span>W/ receipt</span></label></div>';
+  return '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no"' + (on ? '' : ' checked') + '><span>No receipt</span></label>' +
+    '<label><input type="radio" name="receipt" value="yes"' + (on ? ' checked' : '') + '><span>With receipt</span></label></div>';
 }
 function lastReceipt(b) { return b.nightReceipt != null ? b.nightReceipt : !!b.receipt; }
 function payForm(r) {
@@ -1862,7 +1912,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 /* Security checks: ask for the password again when something looks unusual */
 const ACT = { times: [], risky: [], firstInput: {} };
-document.addEventListener('input', e => { const f = e.target && e.target.form; if (f && f.id && !ACT.firstInput[f.id]) ACT.firstInput[f.id] = Date.now(); }, true);
+document.addEventListener('input', e => { if (e.target && e.target.removeAttribute) e.target.removeAttribute('aria-invalid'); const f = e.target && e.target.form; if (f && f.id && !ACT.firstInput[f.id]) ACT.firstInput[f.id] = Date.now(); }, true);
 function paidOn(b) { return b ? round2((b.payments || []).reduce((a, p) => a + p.amount, 0)) : 0; }
 function riskyKind(id) {
   if (id === 'cancelForm') { const b = activeBooking(S.sheet && S.sheet.no); return paidOn(b) > 0 ? 'refund' : 'cancel'; }
@@ -1873,14 +1923,13 @@ function riskyKind(id) {
 function suspicion(id, e) {
   if (!S.user) return '';
   const C = sec().checks, t = Date.now(), kind = riskyKind(id);
-  if (C.bot && e && e.isTrusted === false) return 'this action did not come from a real tap';
-  if (C.bot && ACT.times.filter(x => t - x < 20000).length >= 4) return 'many changes were made within a few seconds';
-  if (C.bot && (id === 'bookForm' || id === 'editForm') && ACT.firstInput[id] && t - ACT.firstInput[id] < 2000) return 'the form was filled in faster than a person can type';
+  if (C.bot && e && e.isTrusted === false) return 'This step did not come from a tap on the screen.';
+  if (C.bot && ACT.times.filter(x => t - x < 20000).length >= 4) return 'Many changes were saved within a few seconds.';
   if (isOwner()) return '';
-  if (C.refund && kind === 'refund') return 'a booking that was paid is being cancelled or money is given back';
-  if (C.price && (id === 'priceForm' || id === 'holAddForm' || id === 'vatForm')) return 'prices are being changed';
-  if (C.fast && kind && ACT.risky.filter(x => t - x < 600000).length >= 2) return 'several cancellations or check-outs within 10 minutes';
-  if (C.night && !onShift() && now().getUTCHours() < 6) return 'a change at night by someone who is not on shift';
+  if (C.refund && kind === 'refund') return 'A paid booking is being cancelled, or money is being given back.';
+  if (C.price && (id === 'priceForm' || id === 'holAddForm' || id === 'vatForm')) return 'Room prices are being changed.';
+  if (C.fast && kind && ACT.risky.filter(x => t - x < 600000).length >= 2) return 'Several cancellations or check-outs in the last 10 minutes.';
+  if (C.night && !onShift() && now().getUTCHours() < 6) return 'A change at night by someone who is not on shift.';
   return '';
 }
 function noteAct(id) {
@@ -1892,8 +1941,8 @@ function noteAct(id) {
 async function securityGate(id, e) {
   const why = suspicion(id, e);
   if (!why) return true;
-  const ok = await askPassword({ kind: 'security check', title: 'Security check', text: 'Enter your password to go on.', reason: why, ok: 'Confirm', no: 'Cancel' });
-  logIt(S.user ? S.user.name : '?', (ok ? 'Passed a security check: ' : 'Stopped at a security check: ') + why);
+  const ok = await askPassword({ kind: 'security check', title: 'Please confirm it is you', text: 'This is a normal check that keeps the hotel’s money safe. Type your password to save this.', reason: why, ok: 'Confirm and save', no: 'Cancel' });
+  logIt(S.user ? S.user.name : '?', (ok ? 'Confirmed with password: ' : 'Did not confirm with password: ') + why);
   if (!ok) { render(); }
   return ok;
 }
@@ -2006,6 +2055,19 @@ async function bkLoad(form) {
     render(); toast('The backup from ' + b.by + ' is merged into the server.');
   } catch (e) { reset(); showErrors([(e && e.message) || 'No connection. Try again when the server works.'], form); }
 }
+
+/* Header: name, language and one Menu button, so nothing runs off small screens */
+function headerMenu(items) {
+  return '<details class="hmenu"' + (S.menuOpen ? ' open' : '') + '><summary class="hbtn" aria-label="Menu">Menu</summary><div class="hmenu-in">' + items + '</div></details>';
+}
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hmenu')) S.menuOpen = e.target.open; }, true);
+document.addEventListener('click', e => {
+  const m = document.querySelector('.hmenu[open]');
+  if (m && (!m.contains(e.target) || (e.target.closest('.mi') && !e.target.closest('[data-a="theme"]')))) { m.open = false; S.menuOpen = false; }
+}, true);
+document.addEventListener('keydown', e => { const m = document.querySelector('.hmenu[open]'); if (e.key === 'Escape' && m) { m.open = false; S.menuOpen = false; m.querySelector('summary').focus(); } });
+/* Sign-in: nobody is chosen at the start, and the button says who is signing in */
+function pickedName(t) { const l = t.closest('label'), sp = l && l.querySelector('span'); return sp ? (sp.firstChild ? sp.firstChild.textContent : sp.textContent) : ''; }
 
 let toastTimer;
 let toastUndo = null;
@@ -2628,6 +2690,7 @@ const HAT = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 const PRIV_OK = { room: 1, close: 1, tab: 1, priv: 1, lang: 1, filter: 1, privno: 1 };
 function privToggle() {
   if (!S.priv) {
+    if (!window.confirm(I18N.t('Turn on private mode? Every room will show as empty and alerts are hidden until you turn it off with your password.'))) return;
     S.priv = true; S.sheet = null; document.body.classList.add('priv');
     logIt(S.user.name, 'Turned on private mode');
     renderSheet(); render(); ringCheck(); return;
@@ -2748,7 +2811,7 @@ function receptionDrills() {
     { title: 'A guest walks in', limit: 300, setup() { this.n0 = S.bookings.length; const r = drPick(S.rooms.filter(x => x.status === 'free' && !x.cleanSince && !activeBooking(x.no))); this.r = r ? r.no : null; },
       text() { return 'Hiwot Alemu, phone 0912 345 678, Kebele ID AK-1234, wants a room for 2 nights. She needs a receipt for her company, Abay Trading, TIN 0012345678.' + (this.r ? ' Room ' + rl(this.r) + ' is free.' : ''); },
       check() { return S.bookings.slice(this.n0).some(b => /hiwot/i.test(b.guest.first) && b.receipt && b.nights === 2); },
-      hint: 'Tap a green (empty) room, fill in her names, phone and ID, choose 2 nights and W/ receipt, then type the company name and TIN before booking.' },
+      hint: 'Tap a green (empty) room, fill in her names, phone and ID, choose 2 nights and With receipt, then type the company name and TIN before booking.' },
     { title: 'The phone rings', setup() { this.b = guest(); this.t = now(); },
       text() { return 'The guest in ' + R(this.b) + ' calls: please wake me up at 6:30 tomorrow morning.'; },
       check() { return this.b && S.services.some(x => x.bookingId === this.b.id && x.kind === 'wake' && x.made >= this.t); },
@@ -2760,7 +2823,7 @@ function receptionDrills() {
     { title: 'One more night', setup() { this.b = guest(); if (this.b) { this.n = this.b.nights; this.p = this.b.payments.length; } },
       text() { return 'The guest in ' + R(this.b) + ' wants to stay one more night. They need a receipt and pay now in cash.'; },
       check() { return this.b && this.b.nights > this.n && this.b.payments.slice(this.p).some(p => p.method === 'cash' && p.receipt && p.amount > 0); },
-      hint: 'Open the room, tap “Add a night”, choose W/ receipt, Pays now and Cash, then tap the button to add the night.' },
+      hint: 'Open the room, tap “Add a night”, choose With receipt, Pays now and Cash, then tap the button to add the night.' },
     { title: 'A guest is leaving', setup() { this.b = guest(); },
       text() { return 'The guest in ' + R(this.b) + ' is leaving now. They had 2 soft drinks from the minibar: 120 birr.'; },
       check() { return this.b && this.b.status !== 'active' && this.b.charges.some(c => c.label === 'Minibar'); },
@@ -2826,7 +2889,8 @@ document.addEventListener('submit', async e => {
     noteAct(id);
   }
   if (id === 'loginForm') {
-    const who = $('input[name="who"]:checked'), u = USERS.find(x => x.id === (who ? who.value : '')) || USERS[0], pin = $('#pin').value, btn = $('#loginBtn');
+    const who = $('input[name="who"]:checked'), u = USERS.find(x => x.id === (who ? who.value : '')), pin = $('#pin').value, btn = $('#loginBtn');
+    if (!u) { S.loginError = 'Tap your name first, then type your password.'; renderMain(); return; }
     S.loginPick = u.id;
     if (!pin) { S.loginError = 'Enter your password.'; renderMain(); $('#pin').focus(); return; }
     btn.disabled = true; btn.textContent = 'Signing in…';
@@ -2897,7 +2961,7 @@ document.addEventListener('submit', async e => {
     const b = activeBooking(S.sheet.no), d = due(b), how = readPay(), errs = payErrors(how);
     how.receipt = radio('receipt') === 'yes';
     if (errs.length) { showErrors(errs, e.target); return; }
-    if (d > 0) { const p = pay(b, d, how, now(), S.user.name); logIt(S.user.name, 'Took ' + birr(p.amount) + ' for room ' + rl(b.roomNo) + ' by ' + PAYNAME[p.method] + (p.receipt ? ', W/ receipt' : ', W/o receipt')); toast('Payment of ' + birr(p.amount) + ' recorded.'); }
+    if (d > 0) { const p = pay(b, d, how, now(), S.user.name); logIt(S.user.name, 'Took ' + birr(p.amount) + ' for room ' + rl(b.roomNo) + ' by ' + PAYNAME[p.method] + (p.receipt ? ', With receipt' : ', No receipt')); toast('Payment of ' + birr(p.amount) + ' recorded.'); }
     S.sheet.mode = ''; renderSheet(); render();
   } else if (id === 'editForm') {
     const b = activeBooking(S.sheet.no), g = readGuest(), errs = guestErrors(g);
@@ -3129,7 +3193,7 @@ document.addEventListener('change', e => {
     }
     S.scheduled = t.value; logIt(S.user.name, 'Put ' + userName(t.value) + ' on shift'); render(); toast(userName(t.value) + ' is on shift.'); return;
   }
-  if (t.name === 'who') { S.loginPick = t.value; return; }
+  if (t.name === 'who') { S.loginPick = t.value; const b = $('#loginBtn'); if (b) b.textContent = 'Sign in as ' + pickedName(t); return; }
   if (t.name === 'numscheme') { S.numDraft = t.value; refreshMain(); const n = $('input[name="numscheme"]:checked'); if (n) n.focus({ preventScroll: true }); return; }
   if (t.name === 'rtype') {
     if (!isOwner() || !adminCanChange()) return;
