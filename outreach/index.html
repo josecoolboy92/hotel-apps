@@ -40,6 +40,8 @@ main{max-width:720px;margin:0 auto;padding:12px 16px 48px}
 @media (hover:hover){.pillbtn:hover{border-color:var(--ink2)}.btn:hover{filter:brightness(1.08)}.btn.ghost:hover{background:var(--line)}.ph:hover img{filter:brightness(1.06)}}
 .hero{background:#0E4F43;color:#FFFFFF;border-radius:16px;padding:22px 18px;margin-bottom:22px}
 .hero h1{font-size:40px;font-weight:700}
+.hero .logo{display:block;width:72px;height:72px;object-fit:contain;border-radius:14px;background:#fff;margin-bottom:12px}
+.hero .slogan{margin-top:6px;font-size:19px;font-weight:600;color:#E3B552}
 .hero .intro{margin-top:8px;font-size:18px;opacity:.95;white-space:pre-line}
 .hero .contact{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:16px}
 .hero a{color:#FFFFFF;font-weight:600}
@@ -197,14 +199,15 @@ const pick = o => o && typeof o === 'object' ? (o[lang] || o.en || o.am || '') :
 
 function renderPublic() {
   const t = T();
-  document.title = (D && D.content && D.content.name) || t.hotel;
+  document.title = (D && ((D.identity && D.identity.name) || (D.content && D.content.name))) || t.hotel;
   if (!D) {
     $('#main').innerHTML = topBar() + (loadErr ? '<div class="note bad" role="alert">' + t.offline + '</div><button class="btn" data-act="reload">' + t.retry + '</button>' : '<p>' + t.loading + '</p>');
     return;
   }
-  const c = D.content || {}, now = Date.now();
+  const c = D.content || {}, now = Date.now(), I = D.identity || {}, hname = I.name || c.name;
   let h = topBar();
-  h += '<header class="hero"><h1 translate="no">' + esc(c.name || t.hotel) + '</h1><p class="intro">' + esc(pick(c.intro) || t.welcome) + '</p>';
+  h += '<header class="hero">' + (I.logo ? '<img class="logo" src="' + esc(I.logo) + '" alt="" width="72" height="72">' : '') + '<h1 translate="no">' + esc(hname || t.hotel) + '</h1>' +
+    (I.slogan ? '<p class="slogan" translate="no">' + esc(I.slogan) + '</p>' : '') + '<p class="intro">' + esc(pick(c.intro) || t.welcome) + '</p>';
   const addr = pick(c.address);
   if (c.phone || addr) h += '<div class="contact">' + (c.phone ? '<span>' + t.call + ': <a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '" translate="no">' + esc(c.phone) + '</a></span>' : '') + (addr ? '<span>' + esc(addr) + '</span>' : '') + '</div>';
   h += '</header>';
@@ -259,7 +262,7 @@ function renderPublic() {
     }).join('') + '</section>';
   }
 
-  h += '<footer><span translate="no">' + esc(c.name || '') + '</span><button class="link" data-act="staff">' + t.staff + '</button></footer>';
+  h += '<footer><span translate="no">' + esc(hname || '') + '</span><button class="link" data-act="staff">' + t.staff + '</button></footer>';
   $('#main').innerHTML = h;
 }
 
@@ -290,7 +293,8 @@ function renderEdit() {
   let h = topBar() + '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px"><h1 style="font-size:32px">Edit the outreach page</h1>' +
     '<div class="row"><button class="btn ghost" data-act="public">View the page</button><a class="btn ghost" href="../wall/" target="_blank" rel="noopener">Open the TV screen</a><button class="btn ghost" data-act="signout">Sign out</button></div></div>';
   h += '<form id="contentForm" class="card" novalidate><h2>Hotel details</h2><p class="sub" style="margin-bottom:14px">Room prices and holiday prices come from the Reception app. Chosen reviews come from the Reviews screen in Reception.</p>' +
-    '<label class="f">Hotel name<input id="c_name" autocomplete="off" spellcheck="false" maxlength="60" value="' + esc(c.name || '') + '"></label>' +
+    '<div class="note ok" style="margin-bottom:14px"><b translate="no">' + esc(((D && D.identity) || {}).name || c.name || 'No hotel name yet') + '</b>' + ((((D && D.identity) || {}).slogan) ? '<br>' + esc(D.identity.slogan) : '') +
+    '<br><span style="font-size:14px">The hotel name, slogan and logo are set by the owner in Reception, Admin tab, Hotel section.</span></div>' +
     '<div class="two"><label class="f">Welcome text, English<textarea id="c_intro_en" maxlength="500">' + esc(intro.en || '') + '</textarea></label>' +
     '<label class="f">Welcome text, Amharic<textarea id="c_intro_am" lang="am" maxlength="500">' + esc(intro.am || '') + '</textarea></label></div>' +
     '<label class="f">Phone number<input id="c_phone" type="tel" inputmode="tel" autocomplete="off" maxlength="30" value="' + esc(c.phone || '') + '"></label>' +
@@ -426,7 +430,7 @@ document.addEventListener('submit', async e => {
     const en = lines($('#c_sv_en').value), am = lines($('#c_sv_am').value), n = Math.max(en.length, am.length), services = [];
     for (let i = 0; i < n; i++) services.push({ en: en[i] || '', am: am[i] || '' });
     const data = Object.assign({}, (D && D.content) || {}, {
-      name: $('#c_name').value.trim(), phone: $('#c_phone').value.trim(),
+      phone: $('#c_phone').value.trim(),
       intro: { en: $('#c_intro_en').value.trim(), am: $('#c_intro_am').value.trim() },
       address: { en: $('#c_addr_en').value.trim(), am: $('#c_addr_am').value.trim() }, services: services
     });

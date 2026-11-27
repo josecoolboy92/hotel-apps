@@ -830,7 +830,8 @@ async function netPush() {
       if (NET.dirty === data) { NET.dirty = null; NET.acted = false; clearPending(); }
       netStatus('saved');
     } else if (r.error === 'conflict') {
-      if (r.data && NET.lastSent) {
+      const newEra = !!(r.data && NET.lastSent && (r.data.epoch || 0) !== (JSON.parse(NET.lastSent).epoch || 0));
+      if (r.data && NET.lastSent && !newEra) {
         const joined = mergeVal(JSON.parse(NET.lastSent), JSON.parse(data), r.data, []);
         APP.apply(unpack(joined));
         NET.version = r.version; NET.lastSent = JSON.stringify(pack(APP.collect()));
@@ -841,9 +842,9 @@ async function netPush() {
         if (NET.dirty) writePending(NET.dirty); else clearPending();
         APP.refresh(); netStatus(NET.dirty ? 'saving' : 'saved');
       } else {
-        const warn = NET.acted;
+        const warn = NET.acted || newEra;
         takeServer(r.data, r.version);
-        if (warn) APP.notify('Another phone saved a change at the same moment. The screen now shows the latest. Check your last step and do it again if it is missing.');
+        if (warn) APP.notify(newEra ? 'The owner started the hotel over or brought back a saved copy. The screen now shows that. Your last change was not kept.' : 'Another phone saved a change at the same moment. The screen now shows the latest. Check your last step and do it again if it is missing.');
       }
     } else if (r.error === 'paused') {
       NET.dirty = null; clearPending(); netStatus('paused'); await netReload();
@@ -1080,7 +1081,8 @@ function mgReply(q, text, when) {
 function billEntries(b, key) { return S.expenses.filter(e => !e.void && e.bill === b.id && e.ekey === key); }
 function billStatus(b, key, t) {
   const p = keyParts(key), entries = billEntries(b, key), due = ethDate(p.y, p.m, Math.min(b.dueDay, 30));
-  return { entries: entries, done: entries.length > 0, due: due, late: !entries.length && dayStart(t) > due, total: round2(entries.reduce((s, e) => s + e.amount, 0)) };
+  const skip = !!(S.since && due < S.since);
+  return { entries: entries, done: entries.length > 0, due: due, skip: skip, late: !entries.length && !skip && dayStart(t) > due, total: round2(entries.reduce((s, e) => s + e.amount, 0)) };
 }
 function laundryState(l, t) {
   const today = dayStart(t);
@@ -1341,7 +1343,7 @@ function viewBills(t) {
   if (p.m === 13) h += '<p class="note plain">Pagume is short, so no bills are due. They start again in Meskerem.</p>';
   else h += S.bills.filter(b => b.active).map(b => {
     const s = billStatus(b, key, t);
-    const line = s.done ? s.entries.map(e => birr(e.amount) + ' on ' + ethShort(e.at) + ', ' + howText(e)).join('. ') : (s.late ? 'Not entered. It was due ' + ethShort(s.due) + '.' : 'Enter it by ' + ethShort(s.due) + '.');
+    const line = s.done ? s.entries.map(e => birr(e.amount) + ' on ' + ethShort(e.at) + ', ' + howText(e)).join('. ') : (s.skip ? 'Not needed this month: it was due before the hotel started over.' : s.late ? 'Not entered. It was due ' + ethShort(s.due) + '.' : 'Enter it by ' + ethShort(s.due) + '.');
     return '<div class="swap"><span>' + esc(b.name) + (b.prepaid ? ', prepaid' : '') + ' <span class="pill ' + (s.done ? 'pa' : s.late ? 'pr' : 'pw') + '">' + (s.done ? 'Entered' : s.late ? 'Late' : 'To enter') + '</span><small class="sub" style="display:block">' + esc(line) + '</small></span>' +
       '<button class="btn ' + (s.done ? 'ghost' : '') + '" data-a="bill" data-id="' + b.id + '">' + (b.prepaid ? 'Add a top-up' : s.done ? 'Add another' : 'Enter') + '</button></div>';
   }).join('');
@@ -1349,7 +1351,7 @@ function viewBills(t) {
   const prev = prevKey(key) === key ? null : prevKey(key);
   if (prev && keyParts(prev).m !== 13) {
     h += '<div class="card"><h3>' + mName(prev) + '</h3>' + S.bills.filter(b => b.active).map(b => { const s = billStatus(b, prev, t);
-      return '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (s.done ? birr(s.total) + ' in ' + plural(s.entries.length, 'payment', 'payments') : 'Not entered') + '</small></span>' + (s.done ? '' : '<button class="btn ghost" data-a="bill" data-id="' + b.id + '" data-key="' + prev + '">Enter</button>') + '</div>'; }).join('') + '</div>';
+      return '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (s.done ? birr(s.total) + ' in ' + plural(s.entries.length, 'payment', 'payments') : s.skip ? 'Not needed: before the hotel started over' : 'Not entered') + '</small></span>' + (s.done ? '' : '<button class="btn ghost" data-a="bill" data-id="' + b.id + '" data-key="' + prev + '">Enter</button>') + '</div>'; }).join('') + '</div>';
   }
   if (isOwner()) h += '<div class="card"><h3>Bill list</h3>' + S.bills.map(b => '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (b.prepaid ? 'Prepaid. ' : '') + 'Due day ' + b.dueDay + ' of each Ethiopian month' + (b.active ? '' : '. Reminders off') + '</small></span><button class="btn ghost" data-a="billedit" data-id="' + b.id + '">Change</button></div>').join('') +
     '<div class="stack" style="margin:12px 0 0"><button class="btn ghost" data-a="billedit" data-id="">Add a monthly bill</button></div></div>';
@@ -1678,7 +1680,7 @@ function amountOf(s) { const v = String(s).trim().replace(/,/g, ''); if (!v) ret
 function counts(prefix) { const o = {}; let any = 0; LITEMS.forEach(x => { const n = amountOf($('#' + prefix + x[0]).value); o[x[0]] = n > 0 ? Math.round(n) : 0; any += o[x[0]]; }); o.any = any; return o; }
 
 /* ---------- What is shared between phones ---------- */
-const KEEP = ['since', 'expenses', 'staff', 'pays', 'requests', 'bills', 'laundry', 'slippers', 'issues', 'cameras', 'log', 'settings', 'seq'];
+const KEEP = ['epoch', 'since', 'expenses', 'staff', 'pays', 'requests', 'bills', 'laundry', 'slippers', 'issues', 'cameras', 'log', 'settings', 'seq'];
 const APP = {
   name: 'costs',
   collect() { const d = { v: 2 }; KEEP.forEach(k => { d[k] = k === 'log' ? S.log.slice(-600) : S[k]; }); return d; },

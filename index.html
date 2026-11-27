@@ -27,6 +27,7 @@ a.app b{display:block;font:600 22px/1.2 'Barlow Semi Condensed','Barlow',system-
 a.app span{font-size:15px;opacity:.9}
 .r{background:#0E4F43}.c{background:#22324A}.w{background:#3B4A2A}.o{background:#7A4A12}
 @media (hover:hover){a.app:hover{filter:brightness(1.1)}.theme:hover{border-color:var(--ink2)}}
+.ident{display:flex;align-items:center;gap:14px;margin-bottom:16px}.ident img{width:56px;height:56px;object-fit:contain;border-radius:12px;background:#fff}.ident b{display:block;font:700 22px/1.2 'Barlow Semi Condensed','Barlow',system-ui,sans-serif}.ident span{color:var(--ink2);font-size:15px}
 .top{display:flex;justify-content:flex-end;margin:-24px 0 12px}
 .theme{min-height:40px;padding:6px 14px;border:1.5px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;touch-action:manipulation}
 .theme:focus-visible{outline:3px solid #1565D8;outline-offset:2px}
@@ -36,6 +37,7 @@ a.app:focus-visible{outline:3px solid #1565D8;outline-offset:3px}
 <body>
 <main>
 <div class="top"><button class="theme" id="theme" type="button"></button></div>
+<div id="ident"></div>
 <h1>Hotel apps</h1>
 <p>Open the app for your job. On a phone, add it to the home screen from the browser menu.</p>
 <a class="app r" href="reception/"><img src="reception/icon-192.png" alt=""><div><b>Reception</b><span>Rooms, bookings, check-out and shift reports</span></div></a>
@@ -54,6 +56,18 @@ document.getElementById('theme').addEventListener('click', () => {
   show();
 });
 show();
+/* Hotel name, slogan and logo set by the owner */
+(async () => {
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let I = null;
+  try { I = JSON.parse(localStorage.getItem('hotel-identity') || 'null'); } catch (e) { /* none saved */ }
+  const draw = () => { if (!I || (!I.name && !I.logo)) return; document.getElementById('ident').innerHTML = '<div class="ident">' + (I.logo ? '<img src="' + esc(I.logo) + '" alt="" width="56" height="56">' : '') + '<div><b translate="no">' + esc(I.name || '') + '</b>' + (I.slogan ? '<span translate="no">' + esc(I.slogan) + '</span>' : '') + '</div></div>'; };
+  draw();
+  try {
+    const r = await fetch('https://kaacqwqjzautbfwuwjef.supabase.co/rest/v1/rpc/get_identity', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImthYWNxd3FqemF1dGJmd3V3amVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODY4MTQsImV4cCI6MjEwOTk2MjgxNH0.hj299DvfPiDtuPnDDB1rAQyJe1h1Pp4HrkffmopVdbE', Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImthYWNxd3FqemF1dGJmd3V3amVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODY4MTQsImV4cCI6MjEwOTk2MjgxNH0.hj299DvfPiDtuPnDDB1rAQyJe1h1Pp4HrkffmopVdbE' }, body: '{}' });
+    if (r.ok) { I = await r.json(); try { localStorage.setItem('hotel-identity', JSON.stringify(I)); } catch (e) { /* kept for this visit */ } draw(); }
+  } catch (e) { /* the saved copy is used */ }
+})();
 </script>
 </body>
 </html>
