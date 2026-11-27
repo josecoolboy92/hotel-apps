@@ -184,7 +184,7 @@ function dayText(ms) {
 const birr = n => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n);
 
 /* ---------- State ---------- */
-let D = null, loadErr = false, view = 'public', who = null, pin = '', loginErr = '', photosForEdit = [];
+let D = null, loadErr = false, view = P.get('edit') === '1' ? 'login' : 'public', who = P.get('who') === 'ow' ? 'ow' : null, pin = '', loginErr = '', photosForEdit = [];
 function toast(m) { const el = $('#toast'); el.innerHTML = '<div>' + esc(m) + '</div>'; clearTimeout(toast.t); toast.t = setTimeout(() => { el.innerHTML = ''; }, 3200); }
 
 function topBar() {
