@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -403,6 +403,8 @@ table.t td.n,.bill td:last-child,.tile b,.chip b,.big{font-variant-numeric:tabul
 .langrow{gap:8px}
 button[data-a="theme"]{gap:5px}
 </style>
+<script src="../shared/update.js"></script>
+<script src="../shared/backup.js"></script>
 </head>
 <body>
 <div id="app">
@@ -1863,6 +1865,7 @@ function viewHome() {
   h += '<div class="card"><h3>Week by week</h3><p class="sub">The last eight weeks, by the Ethiopian date each week starts.</p><div class="legend2"><span><i class="kin"></i>Money in</span><span><i class="kout"></i>Spent</span></div>' +
     pairChart(rows, 'Money in and spent for each of the last eight weeks.') + '</div>';
   h += '<div class="card"><h3>Spending in ' + mName(key) + '</h3><p class="sub" style="margin-bottom:8px">By kind of cost, so far this month.</p>' + groupBars(mStart(key), mEnd(key)) + '</div>';
+  if (!window.PRACTICE) h += backupCard(isOwner() || (S.user && S.user.id === 'mg'));
   return h;
 }
 
@@ -2283,6 +2286,46 @@ function renderSheet() {
 }
 function openSheet(s) { S.sheet = s; renderSheet(); $('#sh-title').focus({ preventScroll: true }); }
 function closeSheet() { S.sheet = null; renderSheet(); render(); }
+/* ---------- Backup by Telegram (see shared/backup.js) ---------- */
+function backupCard(canLoad) {
+  let h = '<div class="card"><h3>Backup by Telegram</h3><p class="sub" style="margin-bottom:10px">' + (NET.dirty ? '<b>This phone has changes that are not uploaded yet.</b> ' : '') +
+    'If the server or the internet is not working, send everything on this phone to the owner or the manager as a file. Choose Telegram, then their name.</p>' +
+    '<button class="btn wide" data-a="bkshare">Send backup by Telegram</button>';
+  if (canLoad) h += '<form id="bkForm" novalidate style="margin-top:14px"><div class="err" role="alert" hidden></div><label class="f">Load a backup file someone sent you<small>It is merged into the server, like a phone coming back online. Nothing is lost.</small><input id="bk_file" type="file" accept=".json,application/json"></label>' +
+    '<button class="btn ghost wide" type="submit" id="bk_go">Load into the server</button></form>';
+  return h + '</div>';
+}
+async function bkShare() {
+  if (!S.user || !window.HotelBackup) return;
+  try {
+    const file = HotelBackup.make({ app: APP.name, by: S.user.name, user: S.user.id, version: NET.version, unsent: !!NET.dirty, base: NET.lastSent ? JSON.parse(NET.lastSent) : null, data: JSON.parse(serialState()) });
+    const how = await HotelBackup.share(file, 'Hotel ' + APP.name + ' backup from ' + S.user.name);
+    if (how !== 'cancelled') logIt(S.user.name, 'Made a backup file' + (NET.dirty ? ' (with changes not yet uploaded)' : ''));
+    toast(how === 'saved' ? 'Backup file saved in Downloads. Send it to the manager with Telegram.' : how === 'shared' ? 'Backup ready. Choose Telegram, then the manager or the owner.' : 'Nothing was sent.');
+  } catch (e) { toast('The backup could not be made. ' + ((e && e.message) || '')); }
+}
+async function bkLoad(form) {
+  const btn = $('#bk_go'), reset = () => { btn.disabled = false; btn.textContent = 'Load into the server'; };
+  let b;
+  try { b = await HotelBackup.read($('#bk_file')); } catch (e) { showErrors([e.message], form); return; }
+  if (b.app !== APP.name) { showErrors(['That backup is from the ' + b.app + ' app. Load it in that app.'], form); return; }
+  btn.disabled = true; btn.textContent = 'Merging…';
+  try {
+    queueSave(); await netFlush();
+    const r = await rpc('get_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name });
+    if (!r.ok) throw new Error(loginMessage(r));
+    const server = r.data || {};
+    if ((server.epoch || 0) !== (b.epoch || 0) && !window.confirm('This backup was made before the hotel started over or a saved copy was brought back. Merge it anyway?')) { reset(); return; }
+    const joined = mergeVal(b.base || server, b.data, server, []);
+    const p = await rpc('put_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name, p_data: joined, p_base: r.version });
+    if (!p.ok) throw new Error(p.error === 'conflict' ? 'Another phone saved at the same moment. Tap again.' : loginMessage(p));
+    const r2 = await rpc('get_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name });
+    if (r2.ok) takeServer(r2.data, r2.version);
+    logIt(S.user.name, 'Merged a backup file from ' + b.by + ', made ' + new Date(b.at).toLocaleString('en-GB'));
+    render(); toast('The backup from ' + b.by + ' is merged into the server.');
+  } catch (e) { reset(); showErrors([(e && e.message) || 'No connection. Try again when the server works.'], form); }
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $('#toast');
@@ -2372,6 +2415,7 @@ document.addEventListener('click', e => {
     if (ar === 'staff') S.view = 'staff'; else { S.view = 'duties'; S.dview = ar; }
     render(); window.scrollTo(0, 0);
   }
+  else if (a === 'bkshare') bkShare();
   else if (a === 'logout') signOut();
   else if (a === 'pwopen') openSheet({ kind: 'pw' });
   else if (a === 'close') askCloseSheet();
@@ -2671,6 +2715,9 @@ document.addEventListener('submit', async e => {
     try { r = await tgCall('setup', { token: token }); } catch (x) { r = { error: 'offline' }; }
     if (!r.ok) { $('#tgBtn').disabled = false; $('#tgBtn').textContent = I18N.t('Connect the bot'); errs.push(r.error === 'token_refused' ? 'Telegram did not accept that token. Copy it again from BotFather.' : r.error === 'offline' ? 'No connection. Try again.' : 'The bot could not be connected. Try again.'); fail(); return; }
     logIt(who, 'Connected Telegram bot @' + r.username, t); S.tg = null; render(); toast('Connected. Now link your phone and the manager’s.');
+  } else if (id === 'bkForm') {
+    if (window.PRACTICE || !(isOwner() || (S.user && S.user.id === 'mg'))) return;
+    await bkLoad(f);
   } else if (id === 'resetFormC') {
     const key = $('#rz_key').value, note = $('#rz_note').value.trim(), apps = [['costs', $('#rz_costs').checked], ['store', $('#rz_store').checked], ['finance', $('#rz_fin').checked]].filter(x => x[1]).map(x => x[0]);
     if (!apps.length) errs.push('Tick at least one part to clear.');

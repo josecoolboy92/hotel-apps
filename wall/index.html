@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="icon-192.png">
@@ -65,6 +65,7 @@ footer{margin:0 5vw;padding:1.8vh 0 3.4vh;border-top:1px solid var(--line);color
 .empty{text-align:center;color:var(--ink2);font-size:3.4vh}
 @media (prefers-reduced-motion:reduce){.slide{transition:none}}
 </style>
+<script src="../shared/update.js"></script>
 </head>
 <body>
 <header style="align-items:center"><p class="brand" id="brand" translate="no">Welcome <span lang="am">· እንኳን ደህና መጡ</span></p><span class="phone" id="phone" translate="no"></span></header>
@@ -176,9 +177,12 @@ function show() {
   if (slides.length > 1) timer = setTimeout(() => { const el = document.getElementById('sl'); if (el) el.classList.add('fade'); setTimeout(() => { i = (i + 1) % slides.length; show(); }, 600); }, s.secs * 1000);
 }
 
+function cached() { try { return JSON.parse(localStorage.getItem('hotel-tv-last') || 'null'); } catch (e) { return null; } }
 async function load() {
+  let r = null;
+  try { r = await rpc('public_outreach'); if (r && r.ok) { try { localStorage.setItem('hotel-tv-last', JSON.stringify(r)); } catch (e) { /* storage full: shown live only */ } } }
+  catch (e) { r = D ? null : cached(); } /* no internet: keep showing the last content */
   try {
-    const r = await rpc('public_outreach');
     if (r && r.ok) {
       const first = !D; D = r; header();
       const keep = slides[i % (slides.length || 1)];
@@ -190,6 +194,9 @@ async function load() {
 }
 load();
 setInterval(load, 120000);
+/* Keep the screen awake */
+async function wake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ } }
+wake(); document.addEventListener('visibilitychange', wake);
 // Reload the whole page once a day so the TV always runs the newest version.
 setTimeout(() => location.reload(), 24 * 3600000);
 </script>

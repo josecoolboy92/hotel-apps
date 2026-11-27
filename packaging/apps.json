@@ -1,0 +1,6 @@
+[
+  { "key": "reception", "name": "Hotel Reception", "id": "et.hotelapps.reception", "dir": "reception", "start": "reception/", "icon": "reception/icon-512.png", "orientation": "portrait", "kiosk": false },
+  { "key": "costs", "name": "Hotel Costs", "id": "et.hotelapps.costs", "dir": "costs", "start": "costs/", "icon": "costs/icon-512.png", "orientation": "portrait", "kiosk": false },
+  { "key": "outreach", "name": "Hotel Outreach", "id": "et.hotelapps.outreach", "dir": "outreach", "start": "outreach/admin.html", "icon": "outreach/icon-512.png", "orientation": "portrait", "kiosk": false },
+  { "key": "tv", "name": "Hotel TV Screen", "id": "et.hotelapps.tv", "dir": "wall", "start": "wall/", "icon": "outreach/icon-512.png", "orientation": "sensorLandscape", "kiosk": true }
+]

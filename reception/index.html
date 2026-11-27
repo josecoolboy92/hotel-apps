@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -366,6 +366,8 @@ table.t td.n,.bill td:last-child,.tile b,.chip b,.big{font-variant-numeric:tabul
 .langrow{gap:8px}
 button[data-a="theme"]{gap:5px}
 </style>
+<script src="../shared/update.js"></script>
+<script src="../shared/backup.js"></script>
 </head>
 <body>
 <div id="app">
@@ -1166,7 +1168,7 @@ function reportData(t) {
     freeRooms: S.rooms.filter(r => plateState(r, t0).cls === 'free').map(r => r.no) };
 }
 function viewReport() {
-  return rosterCard() + '<div class="stack" style="margin-bottom:14px"><button class="btn ghost" data-a="photo">Send a receipt photo or screenshot</button></div>' + viewReport0();
+  return rosterCard() + '<div class="stack" style="margin-bottom:14px"><button class="btn ghost" data-a="photo">Send a receipt photo or screenshot</button></div>' + viewReport0() + (window.PRACTICE ? '' : backupCard(isAdmin()));
 }
 function viewReport0() {
   const t = now(), d = reportData(t), admin = isAdmin(), bankNames = Object.keys(d.banks).sort();
@@ -1265,7 +1267,7 @@ function copiesCard() {
 }
 
 function outreachCard() {
-  const base = location.pathname.replace(/\/reception\/.*$/, '');
+  const base = window.HOTEL_PUBLIC_BASE;
   return '<div class="card"><h3>Outreach page</h3><p class="sub" style="margin-bottom:8px">The lobby page for guests: photos, rooms and prices, holiday prices, guest services and the reviews you choose. Reviews, photos and the lobby text are managed on its staff screen.</p>' +
     '<div class="stack" style="margin:0"><a class="btn" href="' + base + '/outreach/admin.html" target="_blank" rel="noopener">Edit the outreach page</a>' +
     '<a class="btn ghost" href="' + base + '/outreach/" target="_blank" rel="noopener">Open the lobby page</a>' +
@@ -1965,6 +1967,46 @@ const THEME = {
 };
 function themeButton(cls) { return '<button class="' + (cls || 'link') + '" type="button" data-a="theme" aria-label="Colours: ' + THEME.names[THEME.get()] + '. Tap to change."><span>Colours</span> · <span>' + THEME.names[THEME.get()] + '</span></button>'; }
 
+/* ---------- Backup by Telegram (see shared/backup.js) ---------- */
+function backupCard(canLoad) {
+  let h = '<div class="card"><h3>Backup by Telegram</h3><p class="sub" style="margin-bottom:10px">' + (NET.dirty ? '<b>This phone has changes that are not uploaded yet.</b> ' : '') +
+    'If the server or the internet is not working, send everything on this phone to the owner or the manager as a file. Choose Telegram, then their name.</p>' +
+    '<button class="btn wide" data-a="bkshare">Send backup by Telegram</button>';
+  if (canLoad) h += '<form id="bkForm" novalidate style="margin-top:14px"><div class="err" role="alert" hidden></div><label class="f">Load a backup file someone sent you<small>It is merged into the server, like a phone coming back online. Nothing is lost.</small><input id="bk_file" type="file" accept=".json,application/json"></label>' +
+    '<button class="btn ghost wide" type="submit" id="bk_go">Load into the server</button></form>';
+  return h + '</div>';
+}
+async function bkShare() {
+  if (!S.user || !window.HotelBackup) return;
+  try {
+    const file = HotelBackup.make({ app: APP.name, by: S.user.name, user: S.user.id, version: NET.version, unsent: !!NET.dirty, base: NET.lastSent ? JSON.parse(NET.lastSent) : null, data: JSON.parse(serialState()) });
+    const how = await HotelBackup.share(file, 'Hotel ' + APP.name + ' backup from ' + S.user.name);
+    if (how !== 'cancelled') logIt(S.user.name, 'Made a backup file' + (NET.dirty ? ' (with changes not yet uploaded)' : ''));
+    toast(how === 'saved' ? 'Backup file saved in Downloads. Send it to the manager with Telegram.' : how === 'shared' ? 'Backup ready. Choose Telegram, then the manager or the owner.' : 'Nothing was sent.');
+  } catch (e) { toast('The backup could not be made. ' + ((e && e.message) || '')); }
+}
+async function bkLoad(form) {
+  const btn = $('#bk_go'), reset = () => { btn.disabled = false; btn.textContent = 'Load into the server'; };
+  let b;
+  try { b = await HotelBackup.read($('#bk_file')); } catch (e) { showErrors([e.message], form); return; }
+  if (b.app !== APP.name) { showErrors(['That backup is from the ' + b.app + ' app. Load it in that app.'], form); return; }
+  btn.disabled = true; btn.textContent = 'Merging…';
+  try {
+    queueSave(); await netFlush();
+    const r = await rpc('get_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name });
+    if (!r.ok) throw new Error(loginMessage(r));
+    const server = r.data || {};
+    if ((server.epoch || 0) !== (b.epoch || 0) && !window.confirm('This backup was made before the hotel started over or a saved copy was brought back. Merge it anyway?')) { reset(); return; }
+    const joined = mergeVal(b.base || server, b.data, server, []);
+    const p = await rpc('put_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name, p_data: joined, p_base: r.version });
+    if (!p.ok) throw new Error(p.error === 'conflict' ? 'Another phone saved at the same moment. Tap again.' : loginMessage(p));
+    const r2 = await rpc('get_state', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name });
+    if (r2.ok) takeServer(r2.data, r2.version);
+    logIt(S.user.name, 'Merged a backup file from ' + b.by + ', made ' + new Date(b.at).toLocaleString('en-GB'));
+    render(); toast('The backup from ' + b.by + ' is merged into the server.');
+  } catch (e) { reset(); showErrors([(e && e.message) || 'No connection. Try again when the server works.'], form); }
+}
+
 let toastTimer;
 let toastUndo = null;
 document.addEventListener('click', e => {
@@ -2056,6 +2098,7 @@ document.addEventListener('click', async e => {
     S.sheet = { kind: 'startover', costs: costs }; renderSheet(); $('#sh-title').focus({ preventScroll: true });
   }
   else if (a === 'restore') { if (!isOwner() || window.PRACTICE) return; S.sheet = { kind: 'restore', id: el.dataset.id }; renderSheet(); $('#sh-title').focus({ preventScroll: true }); }
+  else if (a === 'bkshare') bkShare();
   else if (a === 'logout') {
     if (S.user.role === 'reception' && S.shift && S.shift.by === S.user.id) { S.sheet = { kind: 'leave' }; renderSheet(); $('#sh-title').focus({ preventScroll: true }); }
     else { logIt(S.user.name, 'Signed out'); signOut(); }
@@ -2069,6 +2112,11 @@ document.addEventListener('click', async e => {
     S.lastClose = S.user.name + ' was done for the day at ' + fmtTime(t) + ', with ' + birr(d.total) + ' taken. The report is saved for the next worker and the manager.';
     S.handover = { from: S.user.id, to: next, at: t };
     logIt(S.user.name, 'Done for the day. Shift total ' + birr(d.total), t);
+    if (!window.PRACTICE) {
+      const msg = '\u{1F6CE} Done for the day at ' + fmtTime(t) + '\nTaken: ' + birr(d.total) + ' (cash ' + birr(d.cash) + ', accounts ' + birr(d.first + d.second) + ', Telebirr ' + birr(d.telebirr) + ')' +
+        (d.refunds ? '\nGiven back: ' + birr(d.refunds) : '') + '\nRooms: ' + d.counts.occ + ' occupied, ' + d.counts.free + ' empty, ' + d.counts.clean + ' cleaning, ' + d.counts.out + ' out of order';
+      rpc('tg_report', { p_user: NET.user, p_pin: NET.pin, p_text: msg }).catch(() => {});
+    }
     S.shift = null; S.scheduled = next; signOut();
   }
   else if (a === 'jump') { const t = now(); let target = at(t, Number(el.dataset.h), Number(el.dataset.m)); if (target <= t) target = addDays(target, 1); jump(target - t); }
@@ -2373,7 +2421,7 @@ function ringCheck() {
 }
 
 /* ---------- Review QR code: one code per guest, good for one review within 14 days ---------- */
-const REVIEW_URL = location.origin + location.pathname.replace(/\/reception\/.*$/, '') + '/outreach/review.html?t=';
+const REVIEW_URL = window.HOTEL_PUBLIC_BASE + '/outreach/review.html?t=';
 function qrSvg(text) {
   if (typeof qrcode !== 'function') return '';
   const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -3046,6 +3094,9 @@ document.addEventListener('submit', async e => {
       clearPending(); NET.dirty = null;
       await reloadAfterReset((r.app === 'costs' ? 'The Costs app' : 'Reception') + ' is back as it was in that copy. Today’s data was saved as a copy first.');
     } catch (err) { btn.disabled = false; btn.textContent = 'Bring this copy back'; showErrors(['No connection. Try again.'], e.target); }
+  } else if (id === 'bkForm') {
+    if (!isAdmin() || window.PRACTICE) return;
+    await bkLoad(e.target);
   } else if (id === 'priceForm') {
     if (!adminCanChange()) return;
     const errs = [], changes = [];
