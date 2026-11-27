@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="same-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Outreach</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#6B2D3C">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+main{max-width:760px;margin:0 auto;padding:18px 16px 110px}
+.filebtn{position:relative;cursor:pointer}
+.filebtn.sm{min-height:40px;padding:6px 10px;font-size:14px}
+.tilerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0}
+.tilerow .check{flex:1 1 180px}
+.tilerow .check span{font-size:20px;margin-right:4px}
+.tilerow img{width:56px;height:42px;object-fit:cover;border-radius:6px}
+h1{font-size:30px;margin-bottom:6px}
+h2{font-size:26px;margin-bottom:6px}
+.lead{color:var(--ink2);margin-bottom:16px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.pick label{position:relative}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:flex;align-items:center;justify-content:center;min-height:56px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600}
+.pick input:checked + span{border-color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.pick input:focus-visible + span{outline:3px solid var(--focus);outline-offset:2px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
+nav.tabs div{display:flex;max-width:760px;margin:0 auto}
+nav.tabs button{flex:1;min-height:58px;border:0;background:none;font-weight:500;color:var(--ink2);border-top:3px solid transparent;cursor:pointer}
+nav.tabs button[aria-current="page"]{color:var(--ink);border-top-color:var(--brass);font-weight:600}
+.rv .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--ink2);font-size:14px}
+.rv blockquote{margin:8px 0;font-size:18px}
+.rv .private{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:15px;margin:8px 0}
+.rv .badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.badge{font-size:13px;font-weight:600;padding:3px 8px;border-radius:20px;background:var(--paper);color:var(--ink2)}
+.badge.on{background:var(--ok-bg);color:var(--ok)}
+.rv .row{margin-top:10px}
+.rv .btn{min-height:44px;font-size:15px;padding:8px 10px}
+.score{display:flex;gap:18px;flex-wrap:wrap}
+.score b{display:block;font:700 26px/1.1 'Barlow Semi Condensed','Barlow','Noto Sans Ethiopic',system-ui,sans-serif}
+.score div{font-size:14px;color:var(--ink2)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px}
+.photo .f{margin-bottom:8px;font-size:14px}
+.photo .row .btn{min-height:42px;font-size:14px;padding:6px 8px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
+.check input{width:22px;height:22px}
+.seg{display:flex;gap:8px;margin-bottom:14px}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);font-weight:500;font-size:15px;text-align:center;padding:4px}
+.seg input:checked + span{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+</style>
+</head>
+<body>
+<header class="top" id="top" hidden></header>
+<main id="main"></main>
+<nav class="tabs" id="tabs" hidden aria-label="Sections"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="../shared/am.js"></script>
+<script src="../shared/i18n.js"></script>
+<script src="common.js"></script>
+<script>
+const USERS = [['ow', 'Owner'], ['mg', 'Manager']];
+const S = { user: null, pin: '', view: 'reviews', rfilter: 'new', reviews: null, pub: null, content: {}, numbering: null, busy: false, loginError: '', pick: 'ow' };
+let toastTimer;
+function toast(m) { const el = $('#toast'); el.innerHTML = '<div>' + esc(I18N.t(m)) + '</div>'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.innerHTML = ''; }, 3500); }
+function failText(r) { return r && r.error === 'paused' ? 'Your account is paused by the owner.' : r && r.error === 'too_many' ? 'There are already 60 photos. Delete some first.' : 'That did not work. Try again.'; }
+function roomLabel(no) {
+  if (!no) return '';
+  const n = S.numbering || { scheme: 'plain' }, f = no <= 7 ? 1 : 2 + Math.floor((no - 8) / 9), i = no <= 7 ? no : (no - 8) % 9 + 1;
+  const wing = no <= 2 || (no >= 8 && (no - 8) % 9 < 4) ? 'R' : 'L';
+  if (n.scheme === 'custom') return (n.custom && n.custom[no]) || String(no);
+  if (n.scheme === 'floor') return String(f * 100 + i);
+  if (n.scheme === 'dash') return f + '-' + String(i).padStart(2, '0');
+  if (n.scheme === 'wing') return wing + (f * 100 + i);
+  return String(no);
+}
+function A(fn, args) { return rpc(fn, Object.assign({ p_user: S.user.id, p_pin: S.pin }, args || {})); }
+
+/* ---------- Screens ---------- */
+function viewLogin() {
+  return '<form id="loginForm" novalidate style="max-width:440px;margin:20px auto 0"><div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" type="button" data-a="lang" style="flex:0 0 auto">' + I18N.otherName() + '</button></div>' +
+    '<h1>Outreach</h1><p class="lead">Reviews, photos and the lobby screen. For the owner and the manager.</p>' +
+    '<fieldset><legend>Who is signing in?</legend><div class="pick">' + USERS.map(u => '<label><input type="radio" name="who" value="' + u[0] + '"' + (S.pick === u[0] ? ' checked' : '') + '><span>' + u[1] + '</span></label>').join('') + '</div></fieldset>' +
+    '<label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>The same password as in the other hotel apps.</small></label>' +
+    '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
+    '<p style="margin-top:18px"><a href="./">Open the lobby screen</a></p></form>';
+}
+function revCard(r) {
+  const at = new Date(r.created_at), canShow = !!(r.comment && r.comment.trim());
+  return '<div class="card rv"><div class="meta"><span>' + at.getUTCDate() + ' ' + MO[at.getUTCMonth()] + ' ' + at.getUTCFullYear() + (r.room_no ? ', room ' + esc(roomLabel(r.room_no)) : '') + '</span><span><span data-notr>' + esc(r.guest_name || '') + '</span>' + (r.guest_name ? '' : 'No name') + '</span></div>' +
+    '<div class="badges">' + (r.public ? '<span class="badge on">In the lobby</span>' : '<span class="badge">Not shown</span>') + (r.pinned ? '<span class="badge on">Pinned to the top</span>' : '') + (r.recommend === true ? '<span class="badge">Would recommend</span>' : r.recommend === false ? '<span class="badge">Would not recommend</span>' : '') + '</div>' +
+    '<div class="score"><div>Room ' + stars(r.rating_room) + '</div><div>Services ' + stars(r.rating_services) + '</div><div>Staff ' + stars(r.rating_staff) + '</div></div>' +
+    (r.comment ? '<blockquote data-notr>“' + esc(r.comment) + '”</blockquote>' : '<p class="sub" style="margin:8px 0">No written review.</p>') +
+    (r.improve ? '<div class="private"><b>Private, to do better:</b> <span data-notr>' + esc(r.improve) + '</span></div>' : '') +
+    '<div class="row">' + (canShow ? '<button class="btn' + (r.public ? ' ghost' : '') + '" data-a="pub" data-id="' + r.id + '">' + (r.public ? 'Remove from the lobby' : 'Show in the lobby') + '</button>' : '') +
+    (r.public ? '<button class="btn ghost" data-a="pin" data-id="' + r.id + '">' + (r.pinned ? 'Unpin' : 'Pin to the top') + '</button>' : '') + '</div>' +
+    (!canShow ? '<p class="sub" style="margin-top:8px">Only reviews with written words can be shown in the lobby.</p>' : '') +
+    '<form class="replyForm" data-id="' + r.id + '" novalidate style="margin-top:12px"><label class="f">Reply from the hotel<textarea name="reply" maxlength="600" style="min-height:80px">' + esc(r.reply || '') + '</textarea><small>Shown under the review in the lobby, marked as the hotel’s reply. The guest’s own words cannot be changed.</small></label>' +
+    '<div class="row"><button class="btn ghost" type="submit">Save reply</button></div></form></div>';
+}
+function viewReviews() {
+  if (!S.reviews) return '<h2>Reviews</h2><p class="lead">Loading…</p>';
+  const list = S.reviews, f = S.rfilter, shown = list.filter(r => f === 'all' ? true : f === 'lobby' ? r.public : !r.public);
+  const avg = k => { const v = list.map(r => r[k]).filter(Boolean); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length) : 0; };
+  let h = '<h2>Reviews</h2><p class="lead">Guests send these from the QR code that reception gives them. You choose which ones the lobby shows.</p>';
+  if (list.length) h += '<div class="card score"><div><b>' + list.length + '</b>Reviews</div><div><b>' + avg('rating_room').toFixed(1) + '</b>Room</div><div><b>' + avg('rating_services').toFixed(1) + '</b>Services</div><div><b>' + avg('rating_staff').toFixed(1) + '</b>Staff</div></div>';
+  h += '<div class="seg" role="radiogroup" aria-label="Which reviews">' + [['new', 'Not shown yet'], ['lobby', 'In the lobby'], ['all', 'All']].map(o => '<label><input type="radio" name="rfilter" value="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
+  return h + (shown.length ? shown.map(revCard).join('') : '<p class="note plain">No reviews here yet.</p>');
+}
+const KIND_OPTS = () => Object.keys(PHOTO_KINDS).map(k => [k, PHOTO_KINDS[k]]);
+function viewPhotos() {
+  const ph = S.pub ? S.pub.photos || [] : null;
+  let h = '<h2>Photos</h2><p class="lead">Photos of the rooms and the amenities for the lobby screen. They are made smaller on this phone before they are sent.</p>' +
+    '<form id="upForm" class="card" novalidate><div class="err" role="alert" hidden></div><label class="f">What is in the photo?<select id="up_kind">' + KIND_OPTS().map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></label>' +
+    '<label class="f">Caption<input id="up_cap" maxlength="120" autocomplete="off"><small>Optional. For example: Rooftop view, or Fresh towels every day.</small></label>' +
+    '<div class="row" style="margin-bottom:12px"><label class="btn ghost filebtn">Take a photo<input id="up_cam" type="file" accept="image/*" capture="environment" class="sr"></label><label class="btn ghost filebtn">Choose photos<input id="up_files" type="file" accept="image/*" multiple class="sr"></label></div>' +
+    '<p class="sub" id="up_count" style="margin-bottom:10px">No photo chosen yet. Up to 60 photos in total.</p>' +
+    '<button class="btn wide" type="submit" id="upBtn">Upload</button></form>';
+  if (!ph) return h + '<p class="lead">Loading…</p>';
+  if (!ph.length) return h + '<p class="note plain">No photos yet.</p>';
+  return h + '<div class="photos">' + ph.map((p, i) => '<form class="card photo photoForm" data-id="' + p.id + '" novalidate><img src="' + p.data + '" alt="">' +
+    '<label class="f">Shown as<select name="kind">' + KIND_OPTS().map(o => '<option value="' + o[0] + '"' + (p.category === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+    '<label class="f">Caption<input name="cap" maxlength="120" value="' + esc(p.caption || '') + '"></label>' +
+    '<div class="row"><button class="btn ghost" type="submit" name="go" value="save">Save</button>' + (i > 0 ? '<button class="btn ghost" type="submit" name="go" value="up">Move up</button>' : '') + (i < ph.length - 1 ? '<button class="btn ghost" type="submit" name="go" value="down">Move down</button>' : '') + '<button class="btn warn" type="submit" name="go" value="del">Delete</button></div></form>').join('') + '</div>';
+}
+function viewText() {
+  const c = S.content || {}, am = c.amenities || {}, sv = c.services || {};
+  return '<h2>Lobby text</h2><p class="lead">What the lobby screen says. Prices and holiday prices come from the reception app by themselves.</p>' +
+    '<form id="textForm" novalidate><div class="err" role="alert" hidden></div><div class="card">' +
+    '<label class="f">Hotel name<input id="t_name" maxlength="60" value="' + esc(c.name || '') + '"></label>' +
+    '<label class="f">Short line under the name<input id="t_tag" maxlength="120" value="' + esc(c.tagline || '') + '"><small>For example: Your home in the heart of the city.</small></label>' +
+    '<label class="f">A word from the hotel<textarea id="t_about" maxlength="1500">' + esc(c.about || '') + '</textarea><small>Shown as “From the hotel”, so guests know it is your text.</small></label>' +
+    '<label class="check"><input type="checkbox" id="t_prices"' + (c.showPrices === false ? '' : ' checked') + '>Show room prices on the lobby screen</label></div>' +
+    '<div class="card"><h3 style="margin-bottom:6px">Amenity tiles</h3><p class="sub" style="margin-bottom:10px">Tick what the hotel offers. Each tile shows on the lobby screen; add a photo to make it stand out.</p>' +
+      Object.keys(TILES).map(k => { const ph = S.pub ? (S.pub.photos || []).find(p => p.category === 'tile_' + k) : null;
+        return '<div class="tilerow"><label class="check"><input type="checkbox" id="tl_' + k + '"' + ((c.tiles || []).indexOf(k) >= 0 ? ' checked' : '') + '><span aria-hidden="true">' + TILES[k][0] + '</span>' + TILES[k][1] + '</label>' +
+          (ph ? '<img src="' + ph.data + '" alt="">' : '') + '<label class="btn ghost filebtn sm">' + (ph ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" class="sr tilefile" data-k="' + k + '"></label></div>'; }).join('') + '</div>' +
+    '<div class="card"><h3 style="margin-bottom:10px">What is in each room</h3>' + Object.keys(TYPES).map(k => '<label class="f">' + TYPES[k] + '<input id="am_' + k + '" maxlength="200" value="' + esc(am[k] || '') + '"><small>For example: Hot shower, DSTV, desk, free Wi-Fi.</small></label>').join('') + '</div>' +
+    '<div class="card"><h3 style="margin-bottom:10px">Guest services on the screen</h3>' + Object.keys(SERVICES).map(k => '<label class="check"><input type="checkbox" id="so_' + k + '"' + (sv[k] && sv[k].on === false ? '' : ' checked') + '>' + SERVICES[k][0] + '</label>' +
+      '<label class="f">Words for ' + SERVICES[k][0].toLowerCase() + '<input id="st_' + k + '" maxlength="160" value="' + esc(sv[k] && sv[k].text || '') + '" placeholder="' + esc(SERVICES[k][1]) + '"><small>Leave empty to use the words shown in grey.</small></label>').join('') + '</div>' +
+    '<button class="btn wide" type="submit">Save the lobby text</button><p style="margin-top:14px"><a href="./" target="_blank" rel="noopener">Open the lobby screen</a></p></form>';
+}
+function render() {
+  const top = $('#top'), tabs = $('#tabs'), m = $('#main');
+  if (!S.user) { top.hidden = true; tabs.hidden = true; m.innerHTML = viewLogin(); return; }
+  top.hidden = false;
+  top.innerHTML = '<div class="top-in"><b>Outreach</b><span>' + esc(S.user.name) + ' <button class="link" data-a="lang">' + I18N.otherName() + '</button><button class="link" data-a="logout">Sign out</button></span></div>';
+  tabs.hidden = false;
+  const n = S.reviews ? S.reviews.filter(r => !r.public).length : 0;
+  tabs.innerHTML = '<div>' + [['reviews', 'Reviews'], ['photos', 'Photos'], ['text', 'Lobby text']].map(t => '<button data-a="tab" data-v="' + t[0] + '"' + (S.view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'reviews' && n ? ' (' + n + ')' : '') + '</button>').join('') + '</div>';
+  m.innerHTML = S.view === 'photos' ? viewPhotos() : S.view === 'text' ? viewText() : viewReviews();
+}
+
+/* ---------- Data ---------- */
+async function loadReviews() { try { const r = await A('list_reviews'); if (r.ok) { S.reviews = r.reviews || []; render(); } else toast(failText(r)); } catch (e) { toast('No connection. Try again.'); } }
+async function loadPublic() { try { const r = await rpc('public_outreach'); if (r.ok) { S.pub = r; S.content = r.content || {}; render(); } } catch (e) { toast('No connection. Try again.'); } }
+async function loadNumbering() { try { const r = await A('get_state', { p_app: 'reception' }); if (r.ok && r.data) { S.numbering = r.data.numbering || null; render(); } } catch (e) { /* plain numbers */ } }
+/* Make a photo smaller: at most 1280 pixels wide, JPEG, under about 450 kB */
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let q = 0.8, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 600000 && q > 0.35) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+      ok(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad')); };
+    img.src = url;
+  });
+}
+
+/* ---------- Taps and forms ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, id = Number(el.dataset.id);
+  if (a === 'lang') { I18N.toggle(); return; }
+  if (a === 'logout') { S.user = null; S.pin = ''; S.reviews = null; render(); return; }
+  if (a === 'tab') { S.view = el.dataset.v; render(); window.scrollTo(0, 0); if (S.view !== 'reviews' && !S.pub) loadPublic(); return; }
+  if (a === 'pub' || a === 'pin') {
+    const r = S.reviews.find(x => x.id === id); if (!r) return;
+    el.disabled = true;
+    try {
+      const res = a === 'pub' ? await A('set_review_public', { p_id: id, p_public: !r.public }) : await A('set_review_pin', { p_id: id, p_pinned: !r.pinned });
+      if (!res.ok) { toast(failText(res)); el.disabled = false; return; }
+      if (a === 'pub') { r.public = !r.public; if (!r.public) r.pinned = false; toast(r.public ? 'The review is now in the lobby.' : 'The review is no longer shown.'); }
+      else { r.pinned = !r.pinned; toast(r.pinned ? 'Pinned to the top of the lobby.' : 'Unpinned.'); }
+      render();
+    } catch (x) { toast('No connection. Try again.'); el.disabled = false; }
+  }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'up_files' || e.target.id === 'up_cam') { const n = ($('#up_files').files || []).length + ($('#up_cam').files || []).length; $('#up_count').textContent = I18N.t(n ? n + (n === 1 ? ' photo chosen.' : ' photos chosen.') : 'No photo chosen yet. Up to 60 photos in total.'); }
+  if (e.target.classList && e.target.classList.contains('tilefile') && e.target.files[0]) {
+    const k = e.target.dataset.k; toast('Sending…');
+    try {
+      const old = (S.pub.photos || []).find(p => p.category === 'tile_' + k);
+      const d = await shrink(e.target.files[0]); const r = await A('add_photo', { p_data: d, p_caption: TILES[k][1], p_category: 'tile_' + k });
+      if (!r.ok) { toast(failText(r)); return; }
+      if (old) await A('delete_photo', { p_id: old.id });
+      if (!$('#tl_' + k).checked) { $('#tl_' + k).checked = true; }
+      toast('Photo added. Save the lobby text to show the tile.'); const keep = Object.keys(TILES).filter(x => $('#tl_' + x).checked); await loadPublic(); keep.forEach(x => { const el = $('#tl_' + x); if (el) el.checked = true; });
+    } catch (x) { toast('No connection. Try again.'); }
+  } if (e.target.name === 'who') S.pick = e.target.value; if (e.target.name === 'rfilter') { S.rfilter = e.target.value; render(); } });
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'loginForm') {
+    const who = ($('input[name="who"]:checked') || {}).value || 'ow', pin = $('#pin').value;
+    if (!pin) { S.loginError = I18N.t('Enter your password.'); render(); return; }
+    $('#loginBtn').disabled = true;
+    try {
+      const r = await rpc('login', { p_user: who, p_pin: pin });
+      if (!r.ok) { S.loginError = I18N.t(r.error === 'wrong' ? 'That password is not right. ' + r.left + ' tries left before the account locks.' : r.error === 'locked' || r.error === 'locked_now' ? 'This account is locked. The owner can unlock it in the reception app with the master key.' : 'Sign-in failed. Try again.'); render(); return; }
+      if (r.role !== 'admin') { S.loginError = I18N.t('This account cannot use this app.'); render(); return; }
+      S.user = { id: who, name: r.name }; S.pin = pin; S.loginError = ''; render(); loadReviews(); loadPublic(); loadNumbering();
+    } catch (x) { S.loginError = I18N.t('No connection. Check the mobile data or the Wi-Fi, then try again.'); render(); }
+    return;
+  }
+  if (f.classList.contains('replyForm')) {
+    const id = Number(f.dataset.id), v = f.querySelector('textarea').value, btn = f.querySelector('button');
+    btn.disabled = true;
+    try { const r = await A('set_review_reply', { p_id: id, p_reply: v }); if (!r.ok) { toast(failText(r)); btn.disabled = false; return; } const x = S.reviews.find(y => y.id === id); if (x) x.reply = v.trim() || null; toast(v.trim() ? 'Reply saved.' : 'Reply removed.'); render(); }
+    catch (x) { toast('No connection. Try again.'); btn.disabled = false; }
+    return;
+  }
+  if (f.id === 'upForm') {
+    const files = Array.prototype.slice.call($('#up_files').files || []).concat(Array.prototype.slice.call($('#up_cam').files || [])), err = $('.err', f), btn = $('#upBtn');
+    if (!files.length) { err.textContent = I18N.t('Choose at least one photo.'); err.hidden = false; return; }
+    err.hidden = true; btn.disabled = true;
+    let done = 0;
+    for (const file of files) {
+      btn.textContent = I18N.t('Sending') + ' ' + (done + 1) + ' / ' + files.length + '…';
+      try { const d = await shrink(file); const r = await A('add_photo', { p_data: d, p_caption: $('#up_cap').value, p_category: $('#up_kind').value }); if (!r.ok) { toast(failText(r)); break; } done++; }
+      catch (x) { toast('A photo could not be sent. Try again.'); break; }
+    }
+    if (done) toast(done + (done === 1 ? ' photo added.' : ' photos added.'));
+    await loadPublic();
+    return;
+  }
+  if (f.classList.contains('photoForm')) {
+    const id = Number(f.dataset.id), go = e.submitter ? e.submitter.value : 'save', list = S.pub.photos;
+    try {
+      let r;
+      if (go === 'del') { if (!confirm(I18N.t('Delete this photo?'))) return; r = await A('delete_photo', { p_id: id }); }
+      else if (go === 'up' || go === 'down') {
+        const i = list.findIndex(p => p.id === id), j = go === 'up' ? i - 1 : i + 1; if (j < 0 || j >= list.length) return;
+        const order = list.map(p => p.id); order.splice(j, 0, order.splice(i, 1)[0]);
+        for (let k = 0; k < order.length; k++) { const p = list.find(x => x.id === order[k]); r = await A('update_photo', { p_id: p.id, p_caption: p.caption, p_category: p.category, p_sort: k + 1 }); if (!r.ok) break; }
+      } else r = await A('update_photo', { p_id: id, p_caption: f.querySelector('[name="cap"]').value, p_category: f.querySelector('[name="kind"]').value, p_sort: null });
+      if (!r || !r.ok) { toast(failText(r)); return; }
+      toast(go === 'del' ? 'Photo deleted.' : go === 'up' ? 'Photo moved up.' : go === 'down' ? 'Photo moved down.' : 'Photo saved.'); loadPublic();
+    } catch (x) { toast('No connection. Try again.'); }
+    return;
+  }
+  if (f.id === 'textForm') {
+    const tiles = Object.keys(TILES).filter(k => $('#tl_' + k).checked);
+    const c = { tiles: tiles, name: $('#t_name').value.trim(), tagline: $('#t_tag').value.trim(), about: $('#t_about').value.trim(), showPrices: $('#t_prices').checked, amenities: {}, services: {} };
+    Object.keys(TYPES).forEach(k => { const v = $('#am_' + k).value.trim(); if (v) c.amenities[k] = v; });
+    Object.keys(SERVICES).forEach(k => { c.services[k] = { on: $('#so_' + k).checked, text: $('#st_' + k).value.trim() }; });
+    try { const r = await A('set_outreach', { p_data: c }); if (!r.ok) { toast(failText(r)); return; } S.content = c; toast('Saved. The lobby screen shows it within 5 minutes.'); }
+    catch (x) { toast('No connection. Try again.'); }
+  }
+});
+I18N.onChange = render;
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
