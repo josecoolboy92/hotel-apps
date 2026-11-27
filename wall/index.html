@@ -72,6 +72,7 @@ footer{margin:0 5vw;padding:1.8vh 0 3vh;border-top:1px solid var(--line);color:v
 .slide h2{margin-bottom:1.8vh}
 .rule{margin-top:1.4vh}
 @media (prefers-reduced-motion:reduce){.slide{transition:none}}
+/* stress: long words */ body{overflow-wrap:break-word}
 </style>
 <script src="../shared/update.js"></script>
 </head>
@@ -85,7 +86,8 @@ footer{margin:0 5vw;padding:1.8vh 0 3vh;border-top:1px solid var(--line);color:v
    Add ?only=reviews to the address to show reviews only. */
 const SB_URL = 'https://kaacqwqjzautbfwuwjef.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImthYWNxd3FqemF1dGJmd3V3amVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODY4MTQsImV4cCI6MjEwOTk2MjgxNH0.hj299DvfPiDtuPnDDB1rAQyJe1h1Pp4HrkffmopVdbE';
 async function rpc(fn, args) {
-  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, body: JSON.stringify(args || {}) });
+  const ctl = new AbortController(); setTimeout(() => ctl.abort(), 30000);
+  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, body: JSON.stringify(args || {}) });
   if (!r.ok) throw new Error('Server error ' + r.status);
   return r.json();
 }
@@ -185,11 +187,28 @@ function show() {
   if (slides.length > 1) timer = setTimeout(() => { const el = document.getElementById('sl'); if (el) el.classList.add('fade'); setTimeout(() => { i = (i + 1) % slides.length; show(); }, 600); }, s.secs * 1000);
 }
 
-function cached() { try { return JSON.parse(localStorage.getItem('hotel-tv-last') || 'null'); } catch (e) { return null; } }
+/* The last content is kept on the TV (photos included) so it keeps showing everything without internet */
+async function cached() {
+  try { if (window.caches) { const m = await (await caches.open('hotel-tv')).match('/tv-last'); if (m) return await m.json(); } } catch (e) { /* fall back below */ }
+  try { return JSON.parse(localStorage.getItem('hotel-tv-last') || 'null'); } catch (e) { return null; }
+}
+async function keep(r) {
+  const txt = JSON.stringify(r);
+  try { if (window.caches) { await (await caches.open('hotel-tv')).put('/tv-last', new Response(txt, { headers: { 'Content-Type': 'application/json' } })); try { localStorage.removeItem('hotel-tv-last'); } catch (e) { /* none */ } return; } } catch (e) { /* fall back below */ }
+  try { localStorage.setItem('hotel-tv-last', txt); } catch (e) { try { localStorage.setItem('hotel-tv-last', JSON.stringify(Object.assign({}, r, { photos: [] }))); } catch (e2) { /* shown live only */ } }
+}
+/* Photos are downloaded again only when something changed (checked every 2 minutes with a tiny request) */
+let STAMP = '', FULL_AT = 0;
 async function load() {
   let r = null;
-  try { r = await rpc('public_outreach'); if (r && r.ok) { try { localStorage.setItem('hotel-tv-last', JSON.stringify(r)); } catch (e) { /* storage full: shown live only */ } } }
-  catch (e) { r = D ? null : cached(); } /* no internet: keep showing the last content */
+  try {
+    let st = '';
+    try { st = await rpc('public_outreach_stamp'); } catch (e) { if (D) throw e; }
+    if (D && st && st === STAMP && Date.now() - FULL_AT < 6 * 3600000) return;
+    r = await rpc('public_outreach');
+    if (r && r.ok) { STAMP = typeof st === 'string' ? st : ''; FULL_AT = Date.now(); keep(r); }
+  }
+  catch (e) { r = D ? null : await cached(); } /* no internet: keep showing the last content */
   try {
     if (r && r.ok) {
       const first = !D; D = r; header();
@@ -206,7 +225,9 @@ setInterval(load, 120000);
 async function wake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ } }
 wake(); document.addEventListener('visibilitychange', wake);
 // Reload the whole page once a day so the TV always runs the newest version.
-setTimeout(() => location.reload(), 24 * 3600000);
+/* Only when the page itself can be loaded again, so a TV without internet never ends on an error page */
+function dailyReload() { setTimeout(async () => { try { const r = await fetch(location.href, { cache: 'no-store' }); if (r.ok) { location.reload(); return; } } catch (e) { /* offline: try again in an hour */ } setTimeout(dailyReload, 0); }, FIRST_RELOAD ? 24 * 3600000 : 3600000); FIRST_RELOAD = false; }
+let FIRST_RELOAD = true; dailyReload();
 </script>
 </body>
 </html>

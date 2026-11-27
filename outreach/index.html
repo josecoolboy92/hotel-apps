@@ -144,13 +144,17 @@ function startShow() {
 }
 document.addEventListener('click', e => { const d = e.target.closest('.dots button'); if (d) { showSlide(Number(d.dataset.i)); startShow(); showSlide(Number(d.dataset.i)); } });
 async function load() {
-  try { const r = await rpc('public_outreach'); if (r && r.ok) { D = r; render(); } }
+  try {
+    let st = ''; try { st = await rpc('public_outreach_stamp'); } catch (e) { /* the full download decides */ }
+    if (D && st && st === STAMP) return; /* nothing changed: no need to download the photos again */
+    const r = await rpc('public_outreach'); if (r && r.ok) { STAMP = typeof st === 'string' ? st : ''; D = r; render(); } }
   catch (e) { if (!D) $('#main').innerHTML = '<p class="note bad" style="margin-top:20px">No connection. The screen tries again by itself.</p>'; }
 }
 function langBtn() { $('#langBtn').textContent = I18N.otherName(); }
 $('#langBtn').addEventListener('click', () => I18N.toggle());
 I18N.onChange = () => { langBtn(); if (D) render(); };
 langBtn();
+let STAMP = '';
 load();
 setInterval(load, 5 * 60000);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HOTEL_INSTALLED) navigator.serviceWorker.register('sw.js').catch(() => {});

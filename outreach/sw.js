@@ -1,5 +1,5 @@
 /* Keeps the outreach screens on the device so they open without internet. Data always comes from Supabase. */
-const CACHE = 'hotel-outreach-v6-gh2';
+const CACHE = 'hotel-outreach-v7-gh2';
 const SHELL = ['./', './index.html', './admin.html', './review.html', './common.js', './style.css', './manifest.webmanifest', './icon-192.png', './icon-512.png', '../shared/i18n.js', '../shared/am.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

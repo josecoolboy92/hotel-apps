@@ -427,6 +427,7 @@ table.t td.n,.bill td:last-child,.tile b,.chip b,.big{font-variant-numeric:tabul
 #toast .undo{pointer-events:auto;min-height:44px;padding:6px 14px;border:1.5px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:600}
 .langrow{gap:8px}
 button[data-a="theme"]{gap:5px}
+/* stress: long words */ body{overflow-wrap:break-word}
 </style>
 <script src="../shared/update.js"></script>
 <script src="../shared/backup.js"></script>
@@ -645,7 +646,15 @@ function netStatus(s) {
 }
 function pendKey() { return 'hotel-' + APP.name + '-pending'; }
 function readPending() { try { const v = localStorage.getItem(pendKey()); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-function writePending(s) { try { localStorage.setItem(pendKey(), JSON.stringify({ base: NET.version, user: NET.user, at: Date.now(), data: s })); } catch (e) { /* storage full: the change still goes when online */ } }
+/* The last copy both phones agreed on is kept beside the unsent change, so offline work can be joined with other phones' saves after the app is reopened */
+function baseKey() { return 'hotel-' + APP.name + '-base'; }
+function readBase() { try { const v = localStorage.getItem(baseKey()); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function writeBase() { try { const b = readBase(); if (NET.lastSent && (!b || b.v !== NET.version)) localStorage.setItem(baseKey(), JSON.stringify({ v: NET.version, data: NET.lastSent })); } catch (e) { /* no room: the change is still sent when online */ } }
+function writePending(s) {
+  writeBase();
+  try { localStorage.setItem(pendKey(), JSON.stringify({ base: NET.version, user: NET.user, at: Date.now(), data: s })); NET.full = false; }
+  catch (e) { if (!NET.full) { NET.full = true; APP.notify('This phone’s storage is full, so changes are not kept on the phone. Keep the internet on until it says “Saved”, and free some space on the phone.'); } }
+}
 function clearPending() { try { localStorage.removeItem(pendKey()); } catch (e) { /* nothing to clear */ } }
 function serialState() { return JSON.stringify(pack(APP.collect())); }
 function loginMessage(r) {
@@ -716,7 +725,19 @@ async function netConnect(user, pin) {
   NET.version = r.version;
   NET.lastSent = r.data ? serialState() : '';
   if (pend && pend.base === r.version) { APP.apply(unpack(JSON.parse(pend.data))); NET.dirty = pend.data; note = 'resent'; }
-  else if (pend) { try { localStorage.setItem('hotel-' + APP.name + '-unsent-' + pend.at, JSON.stringify(pend)); } catch (e) { /* kept as is */ } clearPending(); note = 'unsent'; }
+  else if (pend) {
+    try { localStorage.setItem('hotel-' + APP.name + '-unsent-' + pend.at, JSON.stringify(pend)); } catch (e) { /* kept as is */ }
+    const base = readBase(), mine = JSON.parse(pend.data), theirs = r.data;
+    /* Join the offline work with what other phones saved, unless the owner started over in between */
+    if (base && base.v === pend.base && theirs && (mine.epoch || 0) === (theirs.epoch || 0)) {
+      try {
+        APP.apply(unpack(mergeVal(JSON.parse(base.data), mine, theirs, [])));
+        const s2 = serialState(); NET.dirty = s2 === NET.lastSent ? null : s2; note = 'joined';
+        try { localStorage.removeItem('hotel-' + APP.name + '-unsent-' + pend.at); } catch (e) { /* kept */ }
+      } catch (e) { APP.apply(unpack(theirs)); note = 'unsent'; }
+    } else note = 'unsent';
+    clearPending(); if (NET.dirty) writePending(NET.dirty);
+  }
   if (!r.data) NET.dirty = serialState();
   netStatus('saved');
   if (NET.dirty) schedulePush(50);
@@ -747,7 +768,7 @@ async function netPush() {
     if (lost && r.error === 'conflict' && r.data && r.data._push === lost.tag) NET.lastSent = lost.data;
     NET.offline = false;
     if (r.ok) {
-      NET.version = r.version; NET.lastSent = data; NET.offline = false;
+      NET.version = r.version; NET.lastSent = data; NET.offline = false; NET.bigWarned = false;
       if (NET.dirty === data) { NET.dirty = null; NET.acted = false; clearPending(); }
       netStatus('saved');
     } else if (r.error === 'conflict') {
@@ -768,6 +789,9 @@ async function netPush() {
         takeServer(r.data, r.version);
         if (warn) APP.notify(newEra ? 'The owner started the hotel over or brought back a saved copy. The screen now shows that. Your last change was not kept.' : 'Another phone saved a change at the same moment. The screen now shows the latest. Check your last step and do it again if it is missing.');
       }
+    } else if (r.error === 'too_big') {
+      NET.offline = true; netStatus('offline'); schedulePush(600000);
+      if (!NET.bigWarned) { NET.bigWarned = true; APP.notify('The hotel’s records have grown too big to save online. Everything is kept on this phone. Tell the owner at once.'); }
     } else if (r.error === 'paused') {
       NET.dirty = null; clearPending(); netStatus('paused'); await netReload();
       APP.notify('Your account is paused by the owner, so your change was not saved.');
@@ -793,7 +817,7 @@ async function netReload() {
 }
 async function netPoll() {
   if (!NET.user || NET.busy || window.PRACTICE) return;
-  if (NET.dirty) { if (NET.offline) netPush(); return; }
+  if (NET.dirty) { if (NET.offline && !NET.bigWarned) netPush(); return; }
   try {
     const r = await rpc('get_version', { p_user: NET.user, p_pin: NET.pin, p_app: APP.name });
     if (!r.ok) { APP.notify(loginMessage(r)); APP.forceSignOut(); return; }
@@ -2511,6 +2535,7 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, id = f.id, t = now(), who = S.user ? S.user.name : '', errs = [];
   const fail = () => { if (errs.length) { showErrors(errs, f); return true; } return false; };
+  if (!f.isConnected) return; /* a second tap after the form already closed */
   if (window.PRACTICE && /^(pwForm|masterForm|unlockForm)$/.test(id)) { errs.push('Passwords and the master key cannot be changed in practice.'); fail(); return; }
   if (id === 'loginForm') {
     const w = $('input[name="who"]:checked'), u = USERS.find(x => x.id === (w ? w.value : '')), pin = $('#pin').value, btn = $('#loginBtn');
@@ -2529,6 +2554,7 @@ document.addEventListener('submit', async e => {
     loadSide(); if (u.id === 'ow') rpc('list_resets', { p_user: u.id, p_pin: pin }).then(x => { if (x.ok) S.resets = x.resets; }).catch(() => {});
     logIt(u.name, 'Signed in' + (r.master ? ' with the master key' : ''), t);
     render(); window.scrollTo(0, 0); loadIncome();
+    if (c.note === 'joined') toast('Changes made offline on this phone were joined with the other phones’ changes and are being saved.');
     if (c.note === 'unsent') toast('Changes made offline on this phone could not be sent, because another phone saved first. They are kept on this phone.');
   } else if (id === 'addExpForm') {
     const d = dayIn('x_date', 'date paid', errs, t, true), item = $('#x_item').value.trim();
