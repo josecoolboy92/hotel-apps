@@ -288,7 +288,7 @@ function renderEdit() {
   const c = (D && D.content) || {}, sv = Array.isArray(c.services) ? c.services : [];
   const intro = c.intro || {}, addr = c.address || {};
   let h = topBar() + '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px"><h1 style="font-size:32px">Edit the outreach page</h1>' +
-    '<div class="row"><button class="btn ghost" data-act="public">View the page</button><button class="btn ghost" data-act="signout">Sign out</button></div></div>';
+    '<div class="row"><button class="btn ghost" data-act="public">View the page</button><a class="btn ghost" href="../wall/" target="_blank" rel="noopener">Open the TV screen</a><button class="btn ghost" data-act="signout">Sign out</button></div></div>';
   h += '<form id="contentForm" class="card" novalidate><h2>Hotel details</h2><p class="sub" style="margin-bottom:14px">Room prices and holiday prices come from the Reception app. Chosen reviews come from the Reviews screen in Reception.</p>' +
     '<label class="f">Hotel name<input id="c_name" autocomplete="off" spellcheck="false" maxlength="60" value="' + esc(c.name || '') + '"></label>' +
     '<div class="two"><label class="f">Welcome text, English<textarea id="c_intro_en" maxlength="500">' + esc(intro.en || '') + '</textarea></label>' +

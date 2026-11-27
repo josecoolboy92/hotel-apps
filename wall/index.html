@@ -9,43 +9,69 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
-<title>What our guests say · እንግዶቻችን ምን ይላሉ</title>
+<title>Welcome · እንኳን ደህና መጡ</title>
 <meta name="robots" content="noindex">
 <style>
-:root{color-scheme:dark;--bg:#0B2A23;--ink:#F3EFE3;--ink2:#C8D3CC;--brass:#E3B552;--line:rgba(243,239,227,.18)}
+:root{color-scheme:dark;--bg:#0B2A23;--ink:#F3EFE3;--ink2:#C8D3CC;--brass:#E3B552;--line:rgba(243,239,227,.18);--card:rgba(243,239,227,.07)}
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#145244 0%,var(--bg) 60%);color:var(--ink);font:400 2.2vh/1.45 'Barlow','Noto Sans Ethiopic',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-header{padding:4vh 6vw 0;display:flex;justify-content:space-between;align-items:baseline;gap:3vw;flex-wrap:wrap}
-h1{margin:0;font:700 6vh/1.05 'Barlow Semi Condensed','Barlow',sans-serif;letter-spacing:.01em}
-h1 .am{display:block;font:600 4vh/1.3 'Noto Sans Ethiopic',sans-serif;color:var(--brass)}
-.count{color:var(--ink2);font-size:2.4vh}
-main{flex:1;display:flex;align-items:center;justify-content:center;padding:2vh 8vw}
-figure{margin:0;max-width:1400px;width:100%;transition:opacity .6s ease}
-figure.fade{opacity:0}
+body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#145244 0%,var(--bg) 60%);color:var(--ink);font:400 2.2vh/1.45 'Barlow','Noto Sans Ethiopic',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;cursor:none}
+[lang=am]{font-family:'Noto Sans Ethiopic','Barlow',sans-serif}
+header{padding:3.5vh 5vw 0;display:flex;justify-content:space-between;align-items:baseline;gap:3vw}
+.brand{font:700 4.6vh/1.05 'Barlow Semi Condensed','Barlow',sans-serif;letter-spacing:.01em;margin:0}
+.phone{color:var(--brass);font:600 3.4vh/1 'Barlow Semi Condensed','Barlow',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:2vh 5vw;min-height:0}
+.slide{width:100%;max-width:1600px;max-height:100%;transition:opacity .6s ease}
+.slide.fade{opacity:0}
+h2{margin:0 0 3vh;font:700 6vh/1.05 'Barlow Semi Condensed','Barlow',sans-serif}
+h2 .am{display:block;font:600 3.8vh/1.35 'Noto Sans Ethiopic',sans-serif;color:var(--brass)}
+/* Prices */
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(40vh,1fr));gap:1.6vh 2.4vw}
+.pr{background:var(--card);border:1px solid var(--line);border-radius:1.4vh;padding:1.8vh 2vw;display:flex;justify-content:space-between;align-items:center;gap:2vw}
+.pr .n{font-size:3vh;font-weight:600;line-height:1.2}
+.pr .n span{display:block;font-size:2.4vh;font-weight:400;color:var(--ink2)}
+.pr .p{text-align:right;font:700 4.6vh/1 'Barlow Semi Condensed','Barlow',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pr .p small{display:block;font:400 2.1vh/1.3 'Barlow',sans-serif;color:var(--ink2);margin-top:.6vh}
+.rule{margin-top:2.4vh;color:var(--ink2);font-size:2.5vh;display:flex;justify-content:space-between;gap:3vw}
+/* Holiday */
+.hol{background:rgba(227,181,82,.14);border:2px solid var(--brass);border-radius:2vh;padding:4vh 4vw;text-align:center}
+.hol .big{font:700 9vh/1 'Barlow Semi Condensed','Barlow',sans-serif;color:var(--brass);margin:2vh 0}
+.hol p{font-size:3.4vh;margin:.6vh 0}
+/* Photos */
+.photo{position:relative;height:72vh;border-radius:2vh;overflow:hidden;background:var(--card)}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:6vh 3vw 2.6vh;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:3.4vh;font-weight:600}
+.photo figcaption span{display:block;font-size:2.4vh;font-weight:400;color:var(--brass)}
+/* Services */
+.svc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(50vh,1fr));gap:1.6vh 2.4vw}
+.svc li{background:var(--card);border:1px solid var(--line);border-radius:1.4vh;padding:2vh 2vw;font-size:3.2vh;font-weight:600;line-height:1.25}
+.svc li span{display:block;font-size:2.7vh;font-weight:400;color:var(--ink2)}
+.ask{margin-top:2.4vh;color:var(--ink2);font-size:2.6vh}
+/* Reviews */
 .st{color:var(--brass);font-size:5vh;letter-spacing:.3em}
-blockquote{margin:2vh 0 3vh;font:500 5.4vh/1.3 'Barlow','Noto Sans Ethiopic',sans-serif;text-wrap:balance}
-blockquote[lang=am]{font-family:'Noto Sans Ethiopic',sans-serif;font-size:4.8vh;line-height:1.45}
-figcaption{font-size:3vh;color:var(--ink2)}
-figcaption b{color:var(--ink);font-weight:600}
-.dots{display:flex;gap:1vh;justify-content:center;padding:0 0 3vh}
-.dots i{width:1.2vh;height:1.2vh;border-radius:50%;background:var(--line)}
-.dots i.on{background:var(--brass)}
-footer{padding:0 6vw 4vh;color:var(--ink2);font-size:2.4vh;display:flex;justify-content:space-between;gap:2vw;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:2vh;margin:0 6vw}
-footer span[lang=am]{font-family:'Noto Sans Ethiopic',sans-serif}
-.empty{text-align:center;color:var(--ink2);font-size:3.4vh}
+blockquote{margin:2vh 0 3vh;font:500 5.4vh/1.3 'Barlow','Noto Sans Ethiopic',sans-serif;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
+blockquote[lang=am]{font-size:4.8vh;line-height:1.45}
 blockquote.long{font-size:4.2vh}blockquote.long[lang=am]{font-size:3.8vh}
 blockquote.xlong{font-size:3.2vh}blockquote.xlong[lang=am]{font-size:3vh}
-blockquote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:9;overflow:hidden}
-@media (prefers-reduced-motion:reduce){figure{transition:none}}
+.who{font-size:3vh;color:var(--ink2)}
+.who b{color:var(--ink);font-weight:600}
+.reply{margin-top:2vh;padding-left:1.4vw;border-left:.5vh solid var(--brass);color:var(--ink2);font-size:2.6vh}
+.dots{display:flex;gap:1vh;justify-content:center;padding:0 0 2.4vh}
+.dots i{width:1.1vh;height:1.1vh;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--brass)}
+footer{margin:0 5vw;padding:1.8vh 0 3.4vh;border-top:1px solid var(--line);color:var(--ink2);font-size:2.4vh;display:flex;justify-content:space-between;gap:2vw}
+.empty{text-align:center;color:var(--ink2);font-size:3.4vh}
+@media (prefers-reduced-motion:reduce){.slide{transition:none}}
 </style>
 </head>
 <body>
-<header><h1>What our guests say<span class="am" lang="am">እንግዶቻችን ምን ይላሉ</span></h1><span class="count" id="count"></span></header>
+<header><p class="brand" id="brand" translate="no">Welcome <span lang="am">· እንኳን ደህና መጡ</span></p><span class="phone" id="phone" translate="no"></span></header>
 <main id="main"><p class="empty">Loading… · <span lang="am">በመጫን ላይ…</span></p></main>
 <div class="dots" id="dots" aria-hidden="true"></div>
 <footer><span>Stayed with us? Ask the reception for a review code.</span><span lang="am">ከእኛ ጋር ቆይተዋል? ከእንግዳ መቀበያው የግምገማ ኮድ ይጠይቁ።</span></footer>
 <script>
+/* Counter and lobby TV: rotates through room prices, holiday prices, photos, guest services and chosen reviews.
+   Add ?only=reviews to the address to show reviews only. */
 const SB_URL = 'https://kaacqwqjzautbfwuwjef.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImthYWNxd3FqemF1dGJmd3V3amVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODY4MTQsImV4cCI6MjEwOTk2MjgxNH0.hj299DvfPiDtuPnDDB1rAQyJe1h1Pp4HrkffmopVdbE';
 async function rpc(fn, args) {
   const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, body: JSON.stringify(args || {}) });
@@ -53,7 +79,12 @@ async function rpc(fn, args) {
   return r.json();
 }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let list = [], i = 0;
+const ONLY_REVIEWS = new URLSearchParams(location.search).get('only') === 'reviews';
+const TYPE_ORDER = ['suite_b', 'suite', 'twin_b', 'twin', 'queen_b', 'standard', 'small'];
+const TYPES = { suite_b: ['Suite with balcony', 'ስዊት በረንዳ ያለው'], suite: ['Suite', 'ስዊት'], twin_b: ['Twin with balcony', 'ባለሁለት አልጋ በረንዳ ያለው'], twin: ['Twin', 'ሁለት አልጋ'],
+  queen_b: ['Queen with balcony', 'ኩዊን በረንዳ ያለው'], standard: ['Standard queen', 'ስታንዳርድ ኩዊን'], small: ['Small room', 'ትንሽ ክፍል'] };
+const CATS = { rooms: ['Our rooms', 'ክፍሎቻችን'], hotel: ['The hotel', 'ሆቴሉ'], restaurant: ['Restaurant and bar', 'ምግብ ቤት እና ባር'], amenities: ['Amenities', 'መገልገያዎች'] };
+const DEF_SVC = [['Wake-up calls', 'የማንቂያ ጥሪ'], ['Shuttle on request', 'ሹትል በጥያቄ'], ['Meter taxi on request', 'ሜትር ታክሲ በጥያቄ'], ['Food delivered to your room', 'ምግብ ወደ ክፍልዎ ማድረስ'], ['Help with special occasions', 'ለልዩ ዝግጅቶች እገዛ']];
 const ETH = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miyazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
 const ETH_AM = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'];
 function toEth(date) {
@@ -61,22 +92,103 @@ function toEth(date) {
   const jdn = d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045, r = (jdn - 1723856) % 1461, n = (r % 365) + 365 * Math.floor(r / 1460);
   return { y: 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460), m: Math.floor(n / 30) + 1, d: (n % 30) + 1 };
 }
+const msOf = v => v && typeof v === 'object' && v.$d !== undefined ? Number(v.$d) : Number(new Date(v));
+const eth = (ms, am) => { const e = toEth(new Date(ms + 3 * 3600000)); return (am ? ETH_AM : ETH)[e.m - 1] + ' ' + e.d; };
+const birr = n => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n);
+const pick = (o, l) => o && typeof o === 'object' ? (o[l] || '') : (o || '');
+const title = (en, am) => '<h2>' + en + '<span class="am" lang="am">' + am + '</span></h2>';
+
+let D = null, slides = [], i = 0, timer = null;
+
+function build() {
+  const out = [], c = (D && D.content) || {}, now = Date.now();
+  const reviews = ((D && D.reviews) || []).filter(v => v.comment);
+  if (ONLY_REVIEWS) return reviews.map(v => ({ kind: 'review', v: v, secs: 12 }));
+  const types = D.types || {}, prices = D.prices || {}, list = TYPE_ORDER.filter(k => types[k] && prices[k] && prices[k][0]);
+  if (list.length) out.push({ kind: 'prices', list: list, secs: 16 });
+  (D.holidays || []).filter(h => h.pct).forEach(h => out.push({ kind: 'holiday', h: h, live: msOf(h.from) <= now && now <= msOf(h.to) + 86400000, secs: 12 }));
+  const photos = D.photos || [];
+  const svc = Array.isArray(c.services) && c.services.length ? c.services.map(x => [x.en || '', x.am || '']).filter(x => x[0] || x[1]) : DEF_SVC;
+  // Mix photos and reviews so the screen keeps changing, with services and prices coming back each round.
+  const n = Math.max(photos.length, reviews.length);
+  for (let k = 0; k < n; k++) {
+    if (photos[k]) out.push({ kind: 'photo', p: photos[k], secs: 9 });
+    if (reviews[k]) out.push({ kind: 'review', v: reviews[k], secs: 12 });
+    if (k === 3) out.push({ kind: 'services', svc: svc, secs: 14 });
+  }
+  if (n <= 3) out.push({ kind: 'services', svc: svc, secs: 14 });
+  return out;
+}
+
+function slideHtml(s) {
+  if (s.kind === 'prices') {
+    const p = D.prices;
+    return title('Rooms and prices', 'ክፍሎች እና ዋጋዎች') + '<div class="prices">' + s.list.map(k =>
+      '<div class="pr"><div class="n">' + TYPES[k][0] + '<span lang="am">' + TYPES[k][1] + '</span></div><div class="p">' + birr(p[k][0]) + ' <small>birr a night · <span lang="am">ብር ለሌሊት</span></small>' +
+      (p[k][1] ? '<small>Short stay ' + birr(p[k][1]) + ' · <span lang="am">አጭር ቆይታ</span></small>' : '') + '</div></div>').join('') + '</div>' +
+      '<div class="rule"><span>Check-out 10:00 AM, free until 12:00 noon. Short stays 7:30 AM to 3:00 PM.</span><span lang="am">መውጫ ከጠዋቱ 4:00፣ እስከ ቀኑ 6:00 ያለ ክፍያ።</span></div>';
+  }
+  if (s.kind === 'holiday') {
+    const h = s.h, f = msOf(h.from), t = msOf(h.to);
+    return '<div class="hol">' + title(esc(h.name || 'Holiday'), s.live ? 'የበዓል ዋጋዎች አሁን ተግባራዊ ናቸው' : 'የበዓል ዋጋዎች') +
+      '<div class="big">+' + esc(h.pct) + '%</div><p>' + (s.live ? 'Holiday prices are in effect now.' : 'Holiday prices') + ' ' + eth(f) + ' to ' + eth(t) + '</p>' +
+      '<p lang="am">ከ' + eth(f, true) + ' እስከ ' + eth(t, true) + ' ዋጋዎች በ' + esc(h.pct) + '% ይጨምራሉ።</p></div>';
+  }
+  if (s.kind === 'photo') {
+    const c = CATS[s.p.category] || [s.p.category, ''];
+    return '<figure class="photo" style="margin:0"><img src="' + esc(s.p.data) + '" alt=""><figcaption>' + esc(s.p.caption || c[0]) +
+      '<span>' + esc(c[0]) + (c[1] ? ' · <span lang="am" style="display:inline;color:inherit">' + c[1] + '</span>' : '') + '</span></figcaption></figure>';
+  }
+  if (s.kind === 'services') {
+    return title('Guest services', 'የእንግዳ አገልግሎቶች') + '<ul class="svc">' + s.svc.map(x => '<li>' + esc(x[0]) + (x[1] ? '<span lang="am">' + esc(x[1]) + '</span>' : '') + '</li>').join('') + '</ul>' +
+      '<p class="ask">Ask the reception for any of these. · <span lang="am">ከእነዚህ ማንኛውንም ከእንግዳ መቀበያው ይጠይቁ።</span></p>';
+  }
+  const v = s.v, rates = [v.room, v.services, v.staff].filter(x => x), avg = rates.length ? Math.round(rates.reduce((a, x) => a + x, 0) / rates.length) : 0;
+  const d = v.at ? toEth(new Date(Date.parse(v.at) + 3 * 3600000)) : null, am = /[ሀ-፿]/.test(v.comment || ''), len = (v.comment || '').length;
+  return title('What our guests say', 'እንግዶቻችን ምን ይላሉ') + (avg ? '<div class="st" role="img" aria-label="' + avg + ' of 5 stars">' + '★★★★★'.slice(0, avg) + '<span style="opacity:.25">' + '★★★★★'.slice(0, 5 - avg) + '</span></div>' : '') +
+    '<blockquote' + (am ? ' lang="am"' : '') + (len > 550 ? ' class="xlong"' : len > 240 ? ' class="long"' : '') + ' translate="no">“' + esc(v.comment) + '”</blockquote>' +
+    '<p class="who"><b translate="no">' + (v.name ? esc(v.name) : 'A guest · <span lang="am">አንድ እንግዳ</span>') + '</b>' +
+    (d ? ' · ' + ETH[d.m - 1] + ' ' + d.y + ' / <span lang="am">' + ETH_AM[d.m - 1] + ' ' + d.y + '</span>' : '') + (v.recommend ? ' · Would recommend us · <span lang="am">ለሌሎች ይመክሩናል</span>' : '') + '</p>' +
+    (v.reply ? '<p class="reply">Our reply · <span lang="am">የእኛ መልስ</span>: <span translate="no">' + esc(v.reply) + '</span></p>' : '');
+}
+
+function header() {
+  const c = (D && D.content) || {};
+  document.getElementById('brand').innerHTML = c.name ? esc(c.name) : 'Welcome <span lang="am">· እንኳን ደህና መጡ</span>';
+  document.getElementById('phone').textContent = c.phone || '';
+  document.title = c.name || 'Welcome · እንኳን ደህና መጡ';
+}
+
 function show() {
   const main = document.getElementById('main'), dots = document.getElementById('dots');
-  document.getElementById('count').textContent = list.length ? list.length + (list.length === 1 ? ' review' : ' reviews') + ' · ' + list.length + ' ግምገማ' : '';
-  if (!list.length) { main.innerHTML = '<p class="empty">Guest reviews will appear here.<br><span lang="am">የእንግዶች አስተያየቶች እዚህ ይታያሉ።</span></p>'; dots.innerHTML = ''; return; }
-  const v = list[i % list.length], rates = [v.room, v.services, v.staff].filter(x => x), avg = rates.length ? Math.round(rates.reduce((s, x) => s + x, 0) / rates.length) : 0;
-  const d = v.at ? toEth(new Date(Date.parse(v.at) + 3 * 3600000)) : null, am = /[\u1200-\u137F]/.test(v.comment || '');
-  main.innerHTML = '<figure id="fig" class="fade">' + (avg ? '<div class="st" aria-label="' + avg + ' of 5 stars">' + '★★★★★'.slice(0, avg) + '<span style="opacity:.25">' + '★★★★★'.slice(0, 5 - avg) + '</span></div>' : '') +
-    '<blockquote' + (am ? ' lang="am"' : '') + ((v.comment || '').length > 550 ? ' class="xlong"' : (v.comment || '').length > 240 ? ' class="long"' : '') + '>“' + esc(v.comment) + '”</blockquote><figcaption><b>' + (v.name ? esc(v.name) : 'A guest · <span lang="am">አንድ እንግዳ</span>') + '</b>' +
-    (d ? ' · ' + ETH[d.m - 1] + ' ' + d.y + ' / <span lang="am">' + ETH_AM[d.m - 1] + ' ' + d.y + '</span>' : '') + (v.recommend ? ' · Would recommend us · <span lang="am">ለሌሎች ይመክሩናል</span>' : '') + '</figcaption></figure>';
-  requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('fig'); if (f) f.classList.remove('fade'); }));
-  dots.innerHTML = list.length > 1 ? list.map((x, k) => '<i' + (k === i % list.length ? ' class="on"' : '') + '></i>').join('') : '';
+  clearTimeout(timer);
+  if (!slides.length) {
+    main.innerHTML = '<p class="empty">' + (ONLY_REVIEWS ? 'Guest reviews will appear here.<br><span lang="am">የእንግዶች አስተያየቶች እዚህ ይታያሉ።</span>' : 'Welcome · <span lang="am">እንኳን ደህና መጡ</span>') + '</p>';
+    dots.innerHTML = ''; return;
+  }
+  const s = slides[i % slides.length];
+  main.innerHTML = '<div class="slide fade" id="sl">' + slideHtml(s) + '</div>';
+  requestAnimationFrame(() => requestAnimationFrame(() => { const el = document.getElementById('sl'); if (el) el.classList.remove('fade'); }));
+  dots.innerHTML = slides.length > 1 && slides.length <= 30 ? slides.map((x, k) => '<i' + (k === i % slides.length ? ' class="on"' : '') + '></i>').join('') : '';
+  if (slides.length > 1) timer = setTimeout(() => { const el = document.getElementById('sl'); if (el) el.classList.add('fade'); setTimeout(() => { i = (i + 1) % slides.length; show(); }, 600); }, s.secs * 1000);
 }
-async function load() { try { const r = await rpc('public_reviews'); if (Array.isArray(r)) { list = r; if (i >= list.length) i = 0; show(); } } catch (e) { if (!list.length) show(); } }
+
+async function load() {
+  try {
+    const r = await rpc('public_outreach');
+    if (r && r.ok) {
+      const first = !D; D = r; header();
+      const keep = slides[i % (slides.length || 1)];
+      slides = build();
+      if (first || !slides.length) { i = 0; show(); }
+      else if (keep) { const k = slides.findIndex(x => x.kind === keep.kind && (x.p || x.v || x.h || null) && ((x.p && keep.p && x.p.id === keep.p.id) || (x.v && keep.v && x.v.id === keep.v.id))); if (k >= 0) i = k; else if (i >= slides.length) i = 0; }
+    }
+  } catch (e) { if (!D) show(); }
+}
 load();
 setInterval(load, 120000);
-setInterval(() => { if (list.length > 1) { const f = document.getElementById('fig'); if (f) f.classList.add('fade'); setTimeout(() => { i++; show(); }, 600); } }, 12000);
+// Reload the whole page once a day so the TV always runs the newest version.
+setTimeout(() => location.reload(), 24 * 3600000);
 </script>
 </body>
 </html>
