@@ -796,7 +796,7 @@ async function netFlush() {
 }
 function netForget() { clearInterval(NET.poll); clearTimeout(NET.timer); NET.user = ''; NET.pin = ''; NET.version = 0; NET.lastSent = ''; NET.dirty = null; netStatus(''); }
 async function changePin(current, next) { return rpc('set_pin', { p_user: NET.user, p_pin: current, p_new: next }); }
-if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HOTEL_INSTALLED) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 window.addEventListener('online', () => { if (NET.dirty) netPush(); });
 
 </script>

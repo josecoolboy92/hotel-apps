@@ -6,6 +6,16 @@
   window.HOTEL_PUBLIC_BASE = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/\/(reception|costs|outreach|wall|review)\/.*$/, '') : PUBLIC;
   window.HOTEL_INSTALLED = !/github\.io$/.test(location.hostname) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'app:';
   if (!window.HOTEL_INSTALLED) return;
+  /* In the installed app, links to the website and other sites open in the phone's browser */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (/^https?:/i.test(href) && href.indexOf(location.origin) !== 0) {
+      e.preventDefault();
+      var C = window.Capacitor, P = C && C.Plugins;
+      if (P && P.Browser && P.Browser.open) P.Browser.open({ url: href }); else window.open(href, '_system') || (location.href = href);
+    }
+  }, true);
   function here(cb) {
     var x = new XMLHttpRequest(); x.open('GET', '../version.json', true);
     x.onload = function () { try { cb(JSON.parse(x.responseText).version); } catch (e) { cb(''); } }; x.onerror = function () { cb(''); }; x.send();

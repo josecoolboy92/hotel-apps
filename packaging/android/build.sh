@@ -14,7 +14,7 @@ bash "$ROOT/packaging/stage.sh" "$KEY" "$WORK"
 cd "$WORK"
 command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null
 npm init -y >/dev/null
-npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/share@6 @capacitor/filesystem@6 >/dev/null
+npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/share@6 @capacitor/filesystem@6 @capacitor/browser@6 >/dev/null
 cat > capacitor.config.json <<JSON
 { "appId": "$ID", "appName": "$NAME", "webDir": "www",
   "server": { "androidScheme": "https", "hostname": "hotel.app" },

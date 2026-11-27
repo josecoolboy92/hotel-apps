@@ -106,7 +106,7 @@ function viewLogin() {
     '<fieldset><legend>Who is signing in?</legend><div class="pick">' + USERS.map(u => '<label><input type="radio" name="who" value="' + u[0] + '"' + '><span>' + u[1] + '</span></label>').join('') + '</div></fieldset>' +
     '<label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>The same password as in the other hotel apps.</small></label>' +
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
-    '<p style="margin-top:18px"><a href="./">Open the lobby screen</a></p></form>';
+    '<p style="margin-top:18px"><a href="index.html">Open the lobby screen</a></p></form>';
 }
 function revCard(r) {
   const at = new Date(r.created_at), canShow = !!(r.comment && r.comment.trim());
@@ -161,7 +161,7 @@ function viewText() {
     '<div class="card"><h3 style="margin-bottom:10px">What is in each room</h3>' + Object.keys(TYPES).map(k => '<label class="f">' + TYPES[k] + '<input id="am_' + k + '" maxlength="200" value="' + esc(am[k] || '') + '"><small>For example: Hot shower, DSTV, desk, free Wi-Fi.</small></label>').join('') + '</div>' +
     '<div class="card"><h3 style="margin-bottom:10px">Guest services on the screen</h3>' + Object.keys(SERVICES).map(k => '<label class="check"><input type="checkbox" id="so_' + k + '"' + (sv[k] && sv[k].on === false ? '' : ' checked') + '>' + SERVICES[k][0] + '</label>' +
       '<label class="f">Words for ' + SERVICES[k][0].toLowerCase() + '<input id="st_' + k + '" maxlength="160" value="' + esc(sv[k] && sv[k].text || '') + '" placeholder="' + esc(SERVICES[k][1]) + '"><small>Leave empty to use the words shown in grey.</small></label>').join('') + '</div>' +
-    '<button class="btn wide" type="submit">Save the lobby text</button><p style="margin-top:14px"><a href="./" target="_blank" rel="noopener">Open the lobby screen</a></p></form>';
+    '<button class="btn wide" type="submit">Save the lobby text</button><p style="margin-top:14px"><a href="index.html" target="_blank" rel="noopener">Open the lobby screen</a></p></form>';
 }
 function render() {
   const top = $('#top'), tabs = $('#tabs'), m = $('#main');
@@ -291,7 +291,7 @@ document.addEventListener('submit', async e => {
 });
 I18N.onChange = render;
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HOTEL_INSTALLED) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
