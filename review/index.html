@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,7 +16,9 @@
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;
   --paper:#F3F1EA;--surface:#FFFFFF;--ink:#1B2620;--ink2:#56625B;--line:#D6D2C4;--green:#0E4F43;--brass:#B98A1F;--star:#D49A17;--bad:#A8221B;--bad-bg:#F9DDDA;--focus:#1565D8}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#121815;--surface:#1B231F;--ink:#ECF0EC;--ink2:#A9B5AE;--line:#33403A;--green:#2F8F78;--brass:#E3B552;--star:#E3B552;--bad:#F6ABA5;--bad-bg:#571A16;--focus:#8AB4F8}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121815;--surface:#1B231F;--ink:#ECF0EC;--ink2:#A9B5AE;--line:#33403A;--green:#2F8F78;--brass:#E3B552;--star:#E3B552;--bad:#F6ABA5;--bad-bg:#571A16;--focus:#8AB4F8}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#121815;--surface:#1B231F;--ink:#ECF0EC;--ink2:#A9B5AE;--line:#33403A;--green:#2F8F78;--brass:#E3B552;--star:#E3B552;--bad:#F6ABA5;--bad-bg:#571A16;--focus:#8AB4F8}
+:root[data-theme=light]{color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.5 'Barlow','Noto Sans Ethiopic',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
 html[lang=am] body{font-family:'Noto Sans Ethiopic','Barlow',system-ui,sans-serif;line-height:1.6}

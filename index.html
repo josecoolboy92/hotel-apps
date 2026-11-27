@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +13,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--paper:#EDF1EE;--ink:#17232B;--ink2:#4A5A64;--line:#C9D3CD;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#0F1719;--ink:#E7EFEB;--ink2:#A5B5AF;--line:#2D3D43}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#0F1719;--ink:#E7EFEB;--ink2:#A5B5AF;--line:#2D3D43}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#0F1719;--ink:#E7EFEB;--ink2:#A5B5AF;--line:#2D3D43}
+:root[data-theme=light]{color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.45 'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
 main{max-width:480px;margin:0 auto;padding:40px 16px}
@@ -22,17 +25,35 @@ a.app{display:flex;align-items:center;gap:16px;padding:16px;margin-bottom:12px;b
 a.app img{width:56px;height:56px;border-radius:12px;flex:none}
 a.app b{display:block;font:600 22px/1.2 'Barlow Semi Condensed','Barlow',system-ui,sans-serif}
 a.app span{font-size:15px;opacity:.9}
-.r{background:#0E4F43}.c{background:#22324A}.w{background:#3B4A2A}
+.r{background:#0E4F43}.c{background:#22324A}.w{background:#3B4A2A}.o{background:#7A4A12}
+@media (hover:hover){a.app:hover{filter:brightness(1.1)}.theme:hover{border-color:var(--ink2)}}
+.top{display:flex;justify-content:flex-end;margin:-24px 0 12px}
+.theme{min-height:40px;padding:6px 14px;border:1.5px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;touch-action:manipulation}
+.theme:focus-visible{outline:3px solid #1565D8;outline-offset:2px}
 a.app:focus-visible{outline:3px solid #1565D8;outline-offset:3px}
 </style>
 </head>
 <body>
 <main>
+<div class="top"><button class="theme" id="theme" type="button"></button></div>
 <h1>Hotel apps</h1>
 <p>Open the app for your job. On a phone, add it to the home screen from the browser menu.</p>
 <a class="app r" href="reception/"><img src="reception/icon-192.png" alt=""><div><b>Reception</b><span>Rooms, bookings, check-out and shift reports</span></div></a>
 <a class="app w" href="wall/"><img src="reception/icon-192.png" alt=""><div><b>Lobby screen</b><span>Guest reviews chosen by the owner or the manager, for a TV in the lobby</span></div></a>
+<a class="app o" href="outreach/"><img src="outreach/icon-192.png" alt=""><div><b>Outreach</b><span>Public page for guests: rooms and prices, photos, holiday prices, guest services and reviews</span></div></a>
 <a class="app c" href="costs/"><img src="costs/icon-192.png" alt=""><div><b>Costs, staff and duties</b><span>For the owner and the manager</span></div></a>
 </main>
+<script>
+const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+function getT() { try { const t = localStorage.getItem('hotel-theme'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } }
+function show() { const b = document.getElementById('theme'), t = getT(); b.textContent = 'Colours · ' + NAMES[t]; b.setAttribute('aria-label', 'Colours: ' + NAMES[t] + '. Tap to change.'); }
+document.getElementById('theme').addEventListener('click', () => {
+  const o = ['auto', 'light', 'dark'], n = o[(o.indexOf(getT()) + 1) % 3];
+  try { if (n === 'auto') localStorage.removeItem('hotel-theme'); else localStorage.setItem('hotel-theme', n); } catch (e) { /* kept for this visit */ }
+  if (n === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', n);
+  show();
+});
+show();
+</script>
 </body>
 </html>
