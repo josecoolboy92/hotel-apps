@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="same-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<title>What our guests say · እንግዶቻችን ምን ይላሉ</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark;--bg:#0B2A23;--ink:#F3EFE3;--ink2:#C8D3CC;--brass:#E3B552;--line:rgba(243,239,227,.18)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#145244 0%,var(--bg) 60%);color:var(--ink);font:400 2.2vh/1.45 'Barlow','Noto Sans Ethiopic',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:4vh 6vw 0;display:flex;justify-content:space-between;align-items:baseline;gap:3vw;flex-wrap:wrap}
+h1{margin:0;font:700 6vh/1.05 'Barlow Semi Condensed','Barlow',sans-serif;letter-spacing:.01em}
+h1 .am{display:block;font:600 4vh/1.3 'Noto Sans Ethiopic',sans-serif;color:var(--brass)}
+.count{color:var(--ink2);font-size:2.4vh}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:2vh 8vw}
+figure{margin:0;max-width:1400px;width:100%;transition:opacity .6s ease}
+figure.fade{opacity:0}
+.st{color:var(--brass);font-size:5vh;letter-spacing:.3em}
+blockquote{margin:2vh 0 3vh;font:500 5.4vh/1.3 'Barlow','Noto Sans Ethiopic',sans-serif;text-wrap:balance}
+blockquote[lang=am]{font-family:'Noto Sans Ethiopic',sans-serif;font-size:4.8vh;line-height:1.45}
+figcaption{font-size:3vh;color:var(--ink2)}
+figcaption b{color:var(--ink);font-weight:600}
+.dots{display:flex;gap:1vh;justify-content:center;padding:0 0 3vh}
+.dots i{width:1.2vh;height:1.2vh;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--brass)}
+footer{padding:0 6vw 4vh;color:var(--ink2);font-size:2.4vh;display:flex;justify-content:space-between;gap:2vw;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:2vh;margin:0 6vw}
+footer span[lang=am]{font-family:'Noto Sans Ethiopic',sans-serif}
+.empty{text-align:center;color:var(--ink2);font-size:3.4vh}
+blockquote.long{font-size:4.2vh}blockquote.long[lang=am]{font-size:3.8vh}
+blockquote.xlong{font-size:3.2vh}blockquote.xlong[lang=am]{font-size:3vh}
+blockquote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:9;overflow:hidden}
+@media (prefers-reduced-motion:reduce){figure{transition:none}}
+</style>
+</head>
+<body>
+<header><h1>What our guests say<span class="am" lang="am">እንግዶቻችን ምን ይላሉ</span></h1><span class="count" id="count"></span></header>
+<main id="main"><p class="empty">Loading… · <span lang="am">በመጫን ላይ…</span></p></main>
+<div class="dots" id="dots" aria-hidden="true"></div>
+<footer><span>Stayed with us? Ask the reception for a review code.</span><span lang="am">ከእኛ ጋር ቆይተዋል? ከእንግዳ መቀበያው የግምገማ ኮድ ይጠይቁ።</span></footer>
+<script>
+const SB_URL = 'https://kaacqwqjzautbfwuwjef.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImthYWNxd3FqemF1dGJmd3V3amVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODY4MTQsImV4cCI6MjEwOTk2MjgxNH0.hj299DvfPiDtuPnDDB1rAQyJe1h1Pp4HrkffmopVdbE';
+async function rpc(fn, args) {
+  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, body: JSON.stringify(args || {}) });
+  if (!r.ok) throw new Error('Server error ' + r.status);
+  return r.json();
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let list = [], i = 0;
+const ETH = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miyazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
+const ETH_AM = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'];
+function toEth(date) {
+  const y = date.getUTCFullYear(), m = date.getUTCMonth() + 1, d = date.getUTCDate(), a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+  const jdn = d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045, r = (jdn - 1723856) % 1461, n = (r % 365) + 365 * Math.floor(r / 1460);
+  return { y: 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460), m: Math.floor(n / 30) + 1, d: (n % 30) + 1 };
+}
+function show() {
+  const main = document.getElementById('main'), dots = document.getElementById('dots');
+  document.getElementById('count').textContent = list.length ? list.length + (list.length === 1 ? ' review' : ' reviews') + ' · ' + list.length + ' ግምገማ' : '';
+  if (!list.length) { main.innerHTML = '<p class="empty">Guest reviews will appear here.<br><span lang="am">የእንግዶች አስተያየቶች እዚህ ይታያሉ።</span></p>'; dots.innerHTML = ''; return; }
+  const v = list[i % list.length], rates = [v.room, v.services, v.staff].filter(x => x), avg = rates.length ? Math.round(rates.reduce((s, x) => s + x, 0) / rates.length) : 0;
+  const d = v.at ? toEth(new Date(Date.parse(v.at) + 3 * 3600000)) : null, am = /[\u1200-\u137F]/.test(v.comment || '');
+  main.innerHTML = '<figure id="fig" class="fade">' + (avg ? '<div class="st" aria-label="' + avg + ' of 5 stars">' + '★★★★★'.slice(0, avg) + '<span style="opacity:.25">' + '★★★★★'.slice(0, 5 - avg) + '</span></div>' : '') +
+    '<blockquote' + (am ? ' lang="am"' : '') + ((v.comment || '').length > 550 ? ' class="xlong"' : (v.comment || '').length > 240 ? ' class="long"' : '') + '>“' + esc(v.comment) + '”</blockquote><figcaption><b>' + (v.name ? esc(v.name) : 'A guest · <span lang="am">አንድ እንግዳ</span>') + '</b>' +
+    (d ? ' · ' + ETH[d.m - 1] + ' ' + d.y + ' / <span lang="am">' + ETH_AM[d.m - 1] + ' ' + d.y + '</span>' : '') + (v.recommend ? ' · Would recommend us · <span lang="am">ለሌሎች ይመክሩናል</span>' : '') + '</figcaption></figure>';
+  requestAnimationFrame(() => requestAnimationFrame(() => { const f = document.getElementById('fig'); if (f) f.classList.remove('fade'); }));
+  dots.innerHTML = list.length > 1 ? list.map((x, k) => '<i' + (k === i % list.length ? ' class="on"' : '') + '></i>').join('') : '';
+}
+async function load() { try { const r = await rpc('public_reviews'); if (Array.isArray(r)) { list = r; if (i >= list.length) i = 0; show(); } } catch (e) { if (!list.length) show(); } }
+load();
+setInterval(load, 120000);
+setInterval(() => { if (list.length > 1) { const f = document.getElementById('fig'); if (f) f.classList.add('fade'); setTimeout(() => { i++; show(); }, 600); } }, 12000);
+</script>
+</body>
+</html>
