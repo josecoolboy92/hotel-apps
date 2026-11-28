@@ -5,6 +5,8 @@
   var PUBLIC = 'https://josecoolboy92.github.io/hotel-apps';
   window.HOTEL_PUBLIC_BASE = /github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/\/(reception|costs|outreach|wall|review)\/.*$/, '') : PUBLIC;
   window.HOTEL_INSTALLED = !/github\.io$/.test(location.hostname) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'app:';
+  /* The Lessons page: inside the website it opens next to the app; in an installed app it opens the website in the browser */
+  window.lessonsLink = function (role) { return (window.HOTEL_INSTALLED ? PUBLIC + '/learn/' : '../learn/') + '#' + role; };
   if (!window.HOTEL_INSTALLED) return;
   /* In the installed app, links to the website and other sites open in the phone's browser */
   document.addEventListener('click', function (e) {

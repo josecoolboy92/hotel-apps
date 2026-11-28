@@ -1,5 +1,5 @@
 /* Keeps the app's own files on the phone so it opens without internet. Data always comes from Supabase. */
-const CACHE = 'hotel-costs-v13-gh2';
+const CACHE = 'hotel-costs-v14-gh2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', '../shared/i18n.js', '../shared/update.js', '../shared/backup.js', '../shared/am.js', '../shared/drills.js', '../shared/qr.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

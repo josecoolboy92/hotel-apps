@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E5A43">
+<title>Hotel apps lessons</title>
+<link rel="icon" href="../favicon.ico">
+<style>
+:root{--bg:#F3F5F2;--card:#fff;--ink:#16211C;--sub:#55625B;--line:#DCE3DE;--acc:#0E5A43;--hl:#ff2d55;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1512;--card:#18201C;--ink:#E9EFEB;--sub:#A3B1A9;--line:#2A3530;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 Inter,"Noto Sans Ethiopic",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;overflow-wrap:break-word}
+a{color:inherit}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px}
+header .in{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+header h1{font-size:20px;margin:0;text-wrap:balance}
+header p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{max-width:980px;margin:0 auto;padding:16px 14px calc(40px + env(safe-area-inset-bottom))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;border-radius:10px;border:1.5px solid var(--acc);background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;touch-action:manipulation}
+.btn.ghost{background:transparent;color:var(--acc)}
+@media (prefers-color-scheme:dark){.btn.ghost{color:#8FD3B6;border-color:#8FD3B6}}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #E3B552;outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+header .btn.ghost{color:#fff;border-color:rgba(255,255,255,.7)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.role{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-decoration:none;border-top:6px solid var(--c)}
+.role h2{margin:0 0 4px;font-size:20px}.role p{margin:0;color:var(--sub);font-size:14px}
+.role .meta{margin-top:10px;font-size:13px;color:var(--sub)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:17px}
+.dl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.list{list-style:none;padding:0;margin:0}
+.list li{border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list button{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:center;width:100%;padding:12px 4px;cursor:pointer;min-height:52px}
+.list button:focus-visible{outline:3px solid #E3B552;border-radius:8px}
+.num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--line);font-variant-numeric:tabular-nums}
+.done .num{background:var(--c);color:#fff}
+.lt{flex:1;min-width:0}.lt b{display:block}.lt small{color:var(--sub)}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:#E3B552;color:#2A1A00;margin-left:6px}
+.player{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.player{grid-template-columns:1fr}}
+.shot{background:#000;border-radius:22px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);max-width:360px;margin:0 auto;width:100%}
+.shot.wide{max-width:none}
+.shot img{display:block;width:100%;height:auto;border-radius:16px;aspect-ratio:var(--ar)}
+.say{font-size:19px;line-height:1.55;margin:0 0 14px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prog{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:12px 0}
+.prog i{display:block;height:100%;background:var(--c);transition:width .3s}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+.box{border-radius:12px;padding:12px 14px;margin:10px 0}
+.box b{display:block;margin-bottom:2px}
+.mn{background:#FFF4D6;color:#3A2A00}.se{background:#FDE7EA;color:#5A0D1C}.fi{background:#E4F1FB;color:#0D2C45}
+.q{margin:14px 0}.q p{font-weight:600;margin:0 0 8px}
+.q label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer}
+.q label.ok{border-color:#1F8A5B;background:rgba(31,138,91,.12)}.q label.no{border-color:#C0392B;background:rgba(192,57,43,.1)}
+.q .why{font-size:14px;color:var(--sub);margin:4px 0 0}
+.crumb{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.speed{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit}
+.sub{color:var(--sub)}
+.credit{font-size:12px;color:var(--sub);margin-top:24px}
+</style>
+</head>
+<body>
+<header><div class="in"><div><h1 id="title">Hotel apps lessons</h1><p id="subtitle">Learn your job in the apps, one short lesson at a time.</p></div><a class="btn ghost" id="homeBtn" href="#">All roles</a></div></header>
+<main id="main" aria-live="polite"></main>
+<audio id="aud" preload="auto"></audio>
+<script src="data.js"></script>
+<script>
+'use strict';
+const R = window.LESSONS || [], $ = s => document.querySelector(s), aud = $('#aud');
+const RELEASE = 'video/';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const P = { role: null, lesson: null, i: 0, auto: true, rate: 1 };
+function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('learn-' + k) || 'null'); localStorage.setItem('learn-' + k, JSON.stringify(v)); } catch (e) { return null; } }
+function doneSet(rid) { return new Set(store('done-' + rid) || []); }
+function markDone(rid, lid) { const s = doneSet(rid); s.add(lid); store('done-' + rid, [...s]); }
+try { P.rate = Number(store('rate')) || 1; } catch (e) { P.rate = 1; }
+function stop() { try { aud.pause(); } catch (e) { /* none */ } }
+function go(hash) { if (location.hash !== hash) location.hash = hash; else route(); }
+function setHead(t, s, c) { $('#title').textContent = t; $('#subtitle').textContent = s; document.querySelector('header').style.background = c || '#0E5A43'; document.querySelector('meta[name=theme-color]').content = c || '#0E5A43'; }
+
+function home() {
+  setHead('Hotel apps lessons', 'Pick your job. Each lesson is short, with a voice, real screens and a quiz.');
+  $('#homeBtn').hidden = true;
+  $('#main').innerHTML = '<div class="grid">' + R.map(r => { const d = doneSet(r.id).size;
+    return '<a class="role" href="#' + r.id + '" style="--c:' + r.color + '"><h2>' + esc(r.name) + '</h2><p>' + esc(r.intro) + '</p><div class="meta">' + r.lessons.length + ' lessons · ' + d + ' done</div></a>'; }).join('') + '</div>' +
+    '<div class="card" style="margin-top:14px"><h3>How to learn</h3><p class="sub">Watch one lesson a day. Then practise it in the app’s Practice mode (Menu, Practice) until you can do it without looking. The last two lessons of each job are training days: an easy day and the hardest day.</p></div>' +
+    '<p class="credit">Voice: Piper text-to-speech (github.com/rhasspy/piper), voice “Alba” (CC BY 4.0, University of Edinburgh). Screens show made-up practice guests.</p>';
+}
+function roleView(r) {
+  setHead(r.name + ' lessons', r.lessons.length + ' lessons. Tap one to start.', r.color);
+  $('#homeBtn').hidden = false;
+  const d = doneSet(r.id), file = r.name.replace(/\s+/g, '-');
+  $('#main').innerHTML = '<div class="card" style="--c:' + r.color + '"><p style="margin:0">' + esc(r.intro) + '</p>' +
+    '<div class="dl"><button class="btn" data-go="' + r.id + '/' + (r.lessons.find(l => !d.has(l.id)) || r.lessons[0]).id + '">' + (d.size ? 'Continue' : 'Start the first lesson') + '</button>' +
+    '<a class="btn ghost" href="pdf/' + file + '-guide.pdf" target="_blank" rel="noopener">Read the PDF guide</a>' +
+    '<a class="btn ghost" href="' + RELEASE + file + '-lessons.mp4" target="_blank" rel="noopener">Watch the full video</a></div></div>' +
+    '<div class="card" style="--c:' + r.color + '"><ul class="list">' + r.lessons.map((l, n) =>
+      '<li class="' + (d.has(l.id) ? 'done' : '') + '"><button data-go="' + r.id + '/' + l.id + '"><span class="num">' + (d.has(l.id) ? '✓' : n + 1) + '</span><span class="lt"><b>' + esc(l.title) + (l.kind === 'day' ? '<span class="tag">Training day</span>' : '') + '</b><small>' + l.slides.length + ' steps · ' + esc(l.find) + '</small></span></button></li>').join('') + '</ul></div>';
+}
+function lessonView(r, l) {
+  setHead(r.name + ': ' + l.title, 'Lesson ' + (r.lessons.indexOf(l) + 1) + ' of ' + r.lessons.length, r.color);
+  $('#homeBtn').hidden = false; P.role = r; P.lesson = l;
+  if (P.i >= l.slides.length) return endView(r, l);
+  const s = l.slides[P.i], wide = /\/m\d+_\d+\.webp$/.test(s.web) && s.shot_wide;
+  $('#main').innerHTML = '<div class="crumb"><a class="btn ghost" href="#' + r.id + '">‹ ' + esc(r.name) + ' lessons</a><span class="sub">Step ' + (P.i + 1) + ' of ' + l.slides.length + '</span></div>' +
+    '<div class="player" style="--c:' + r.color + '"><div class="shot"><img src="img/' + esc(s.web) + '" alt="' + esc(s.say) + '" width="390" height="844" style="--ar:auto"></div>' +
+    '<div><p class="say">' + esc(s.say) + '</p><div class="prog" aria-hidden="true"><i style="width:' + Math.round((P.i + 1) / l.slides.length * 100) + '%"></i></div>' +
+    '<div class="ctrl"><button class="btn ghost" data-a="prev"' + (P.i ? '' : ' disabled') + '>‹ Back</button><button class="btn" data-a="play" id="playBtn">Pause</button><button class="btn ghost" data-a="next">Next ›</button>' +
+    '<label class="sub" style="display:flex;align-items:center;gap:6px">Speed <select class="speed" id="spd"><option value="0.85">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></label>' +
+    '<label class="sub" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="autoN"' + (P.auto ? ' checked' : '') + '> Go on by itself</label></div>' +
+    '<div class="box fi" style="margin-top:16px"><b>Where to find it</b>' + esc(l.find) + '</div></div></div>';
+  const img = document.querySelector('.shot img'); img.onload = () => { if (img.naturalWidth > img.naturalHeight) { img.closest('.shot').classList.add('wide'); img.removeAttribute('height'); } };
+  $('#spd').value = String(P.rate);
+  playAudio(P.i === 0 && !P.introDone ? l.intro_audio : null, s.audio);
+}
+function playAudio(first, src) {
+  stop();
+  const list = [first, src].filter(Boolean);
+  let k = 0;
+  const playNext = () => {
+    if (k >= list.length) { $('#playBtn') && ($('#playBtn').textContent = 'Play again'); if (P.auto) setTimeout(() => { if (!aud.paused) return; if (P.lesson && document.contains($('#playBtn'))) next(); }, 900); return; }
+    aud.src = 'audio/' + list[k++]; aud.playbackRate = P.rate;
+    aud.play().catch(() => { $('#playBtn') && ($('#playBtn').textContent = 'Play'); });
+  };
+  aud.onended = playNext; P.introDone = true; playNext();
+}
+function next() { stop(); P.i++; route(true); }
+function endView(r, l) {
+  stop(); markDone(r.id, l.id);
+  const n = r.lessons.indexOf(l), nx = r.lessons[n + 1];
+  $('#main').innerHTML = '<div class="crumb"><a class="btn ghost" href="#' + r.id + '">‹ ' + esc(r.name) + ' lessons</a></div><div class="card" style="--c:' + r.color + '"><h3>Remember</h3>' +
+    '<div class="box mn"><b>Memory trick</b>' + esc(l.mnemonic) + '</div><div class="box se"><b>Take this seriously</b>' + esc(l.serious) + '</div><div class="box fi"><b>Where to find it</b>' + esc(l.find) + '</div>' +
+    '<div class="ctrl" style="margin-top:8px"><button class="btn ghost" data-a="hear">Hear this again</button></div></div>' +
+    '<div class="card"><h3>Quick check</h3>' + l.quiz.map((q, qi) => '<fieldset class="q" style="border:0;padding:0"><p>' + esc(q.q) + '</p>' + q.a.map((a, ai) =>
+      '<label><input type="radio" name="q' + qi + '" value="' + ai + '"> <span>' + esc(a) + '</span></label>').join('') + '<p class="why" id="why' + qi + '" hidden></p></fieldset>').join('') + '</div>' +
+    '<div class="ctrl"><button class="btn ghost" data-a="again">Watch again</button>' + (nx ? '<button class="btn" data-go="' + r.id + '/' + nx.id + '">Next lesson: ' + esc(nx.title) + '</button>' : '<a class="btn" href="#' + r.id + '">All done. Back to the list</a>') + '</div>';
+  playAudio(null, l.outro_audio); P.auto = P.auto;
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'spd') { P.rate = Number(e.target.value); store('rate', P.rate); aud.playbackRate = P.rate; }
+  if (e.target.id === 'autoN') P.auto = e.target.checked;
+  const m = /^q(\d+)$/.exec(e.target.name || '');
+  if (m) { const q = P.lesson.quiz[+m[1]], ok = +e.target.value === q.c;
+    e.target.closest('fieldset').querySelectorAll('label').forEach((lb, i) => { lb.classList.toggle('ok', i === q.c && ok); lb.classList.toggle('no', i === +e.target.value && !ok); });
+    const w = $('#why' + m[1]); w.hidden = false; w.textContent = (ok ? 'Right. ' : 'Not quite. ') + q.why; }
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { go('#' + g.dataset.go); return; }
+  const a = e.target.closest('[data-a]'); if (!a) return;
+  const k = a.dataset.a;
+  if (k === 'next') next();
+  else if (k === 'prev') { stop(); P.i = Math.max(0, P.i - 1); route(true); }
+  else if (k === 'play') { if (aud.paused) { if (aud.ended || !aud.src) playAudio(null, P.lesson.slides[P.i].audio); else aud.play(); a.textContent = 'Pause'; } else { aud.pause(); a.textContent = 'Play'; } }
+  else if (k === 'again') { P.i = 0; P.introDone = false; route(true); }
+  else if (k === 'hear') playAudio(null, P.lesson.outro_audio);
+});
+$('#homeBtn').addEventListener('click', e => { e.preventDefault(); stop(); go('#'); });
+function route(keep) {
+  const [rid, lid] = location.hash.slice(1).split('/');
+  const r = R.find(x => x.id === rid);
+  if (!r) { stop(); home(); return; }
+  const l = lid && r.lessons.find(x => x.id === lid);
+  if (!l) { stop(); roleView(r); return; }
+  if (!keep || P.lesson !== l) { if (P.lesson !== l) { P.i = 0; P.introDone = false; } }
+  lessonView(r, l); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => { stop(); P.lesson = null; route(); });
+const q = new URLSearchParams(location.search).get('r');
+if (q && !location.hash) location.hash = q;
+route();
+</script>
+</body>
+</html>
