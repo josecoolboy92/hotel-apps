@@ -1392,6 +1392,7 @@ function viewAdmin() {
       '<label class="f">New password for that person<input id="u_pw" type="password" inputmode="numeric" autocomplete="off"><small>At least 4 characters. Only the owner holds the master key.</small></label>' +
       '<button class="btn wide" type="submit">Unlock and set the password</button></fieldset></form></div>';
   }
+  if (isOwner()) P.hotel += '<div class="card"><h3>Telegram bot</h3><p class="sub">The hotel’s Telegram bot sends receipt photos, shift and daily reports, and alerts such as a room booked twice. Set it up, or link more phones, in the Costs app: Staff, then Accounts and settings, then Telegram.</p></div>';
   if (isOwner() && !window.PRACTICE) { P.staff += practiceCard(); P.hotel += identityCard() + startOverCard() + copiesCard(); if (COPIES === null && !S.copiesAsked) { S.copiesAsked = true; loadCopies(); } }
   if (isOwner()) P.prices += fold('numbers', 'Room numbers', numberingCard()) + fold('types', 'Room types', roomTypesCard());
   P.prices += fold('hol', 'Holiday prices', holidayCard());

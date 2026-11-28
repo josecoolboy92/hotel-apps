@@ -1850,12 +1850,13 @@ function telegramCard() {
   const t = S.tg;
   if (t.error) return '<div class="card"><h3>Telegram</h3><p class="note bad">' + (t.error === 'offline' ? 'No connection. Try again later.' : 'Telegram could not be checked.') + '</p><button class="btn ghost" data-a="tgreload">Try again</button></div>';
   if (!t.enabled) return '<form id="tgForm" class="card" novalidate><h3>Telegram</h3><div class="err" role="alert" hidden></div>' +
-    '<p class="sub" style="margin-bottom:10px">Send every receipt photo and screenshot to your Telegram, and to the manager’s. First make a bot, once:</p>' +
+    '<p class="sub" style="margin-bottom:10px">Get receipt photos, end-of-shift and daily reports, and alerts on your Telegram and the manager’s. You can also ask the bot /today, /rooms and /guests. First make the hotel’s own bot, once:</p>' +
     '<ol class="tgsteps"><li>In Telegram, search for <b>@BotFather</b> and open it.</li><li>Send <b>/newbot</b>. Give it a name, for example: Addis Garden Receipts.</li><li>Give it a username ending in “bot”, for example: addisgarden_receipts_bot.</li><li>BotFather replies with a long token. Copy it and paste it here.</li></ol>' +
     '<label class="f">Bot token<input id="tg_token" autocomplete="off" spellcheck="false" placeholder="123456789:AA…"><small>Only you see this. It is kept on the server, never in the apps.</small></label>' +
     '<button class="btn wide" type="submit" id="tgBtn">Connect the bot</button></form>';
   const chats = t.chats || [];
   return '<div class="card"><h3>Telegram</h3><p class="note ok top0">Connected to @' + esc(t.username) + '.</p>' +
+    '<p class="sub" style="margin-top:8px">On a linked phone, send the bot <b>/today</b> for today’s money, <b>/rooms</b> for the rooms and <b>/guests</b> for who is staying. Only linked phones get answers.</p>' +
     '<p style="margin:10px 0 6px"><b>Phones getting the photos</b></p>' + (chats.length ? chats.map(c => '<div class="swap"><span>' + esc(c.name) + '</span><button class="btn ghost" data-a="tgremove" data-id="' + esc(String(c.id)) + '">Remove</button></div>').join('') : '<p class="sub">None yet. Link your phone and the manager’s below.</p>') +
     '<p style="margin:14px 0 6px"><b>Link a phone</b></p><p class="sub">Open this link on the phone that should get the photos, then press Start in Telegram. Or scan the code with that phone’s camera.</p>' +
     (typeof qrcode === 'function' ? '<div class="tgqr">' + (() => { const q = qrcode(0, 'M'); q.addData(t.link); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); })() + '</div>' : '') +

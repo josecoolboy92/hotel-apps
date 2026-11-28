@@ -1,6 +1,10 @@
 /* Amharic word list for the hotel apps. English text on the left, Amharic on the right.
    Built from every piece of screen text in the apps. To fix a word, change the Amharic side only. */
 window.AM_DICT = {
+"Get receipt photos, end-of-shift and daily reports, and alerts on your Telegram and the manager’s. You can also ask the bot /today, /rooms and /guests. First make the hotel’s own bot, once:": "የደረሰኝ ፎቶዎችን፣ የፈረቃ መጨረሻ እና የዕለት ሪፖርቶችን እንዲሁም ማስጠንቀቂያዎችን በእርስዎና በሥራ አስኪያጁ ቴሌግራም ያግኙ። ቦቱን /today፣ /rooms እና /guests ብለው መጠየቅም ይችላሉ። መጀመሪያ የሆቴሉን የራሱ ቦት አንድ ጊዜ ይሥሩ፦",
+"On a linked phone, send the bot /today for today’s money, /rooms for the rooms and /guests for who is staying. Only linked phones get answers.": "በተገናኘ ስልክ ላይ ለዛሬው ገንዘብ /today፣ ለክፍሎቹ /rooms፣ ለሚያርፉት እንግዶች ደግሞ /guests ብለው ለቦቱ ይላኩ። መልስ የሚያገኙት የተገናኙ ስልኮች ብቻ ናቸው።",
+"Telegram bot": "የቴሌግራም ቦት",
+"The hotel’s Telegram bot sends receipt photos, shift and daily reports, and alerts such as a room booked twice. Set it up, or link more phones, in the Costs app: Staff, then Accounts and settings, then Telegram.": "የሆቴሉ የቴሌግራም ቦት የደረሰኝ ፎቶዎችን፣ የፈረቃና የዕለት ሪፖርቶችን እንዲሁም አንድ ክፍል ሁለት ጊዜ መያዙን የመሰሉ ማስጠንቀቂያዎችን ይልካል። በወጪ መተግበሪያው ውስጥ፦ ሠራተኞች፣ ከዚያም መለያዎችና ቅንብሮች፣ ከዚያም ቴሌግራም — ያዋቅሩት ወይም ተጨማሪ ስልኮችን ያገናኙ።",
 "Past guests": "ያለፉ እንግዶች",
 "Find earlier stays by name, phone or ID number, and print or send the guest list for a day.": "የቀድሞ ቆይታዎችን በስም፣ በስልክ ወይም በመታወቂያ ቁጥር ይፈልጉ፤ የአንድ ቀን የእንግዶች ዝርዝርንም ያትሙ ወይም ይላኩ።",
 "Find a past guest": "ያለፈ እንግዳ ይፈልጉ",
