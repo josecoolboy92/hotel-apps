@@ -754,7 +754,7 @@ async function netConnect(user, pin) {
         const s2 = serialState(); NET.dirty = s2 === NET.lastSent ? null : s2; note = 'joined';
         try { localStorage.removeItem('hotel-' + APP.name + '-unsent-' + pend.at); } catch (e) { /* kept */ }
       } catch (e) { APP.apply(unpack(theirs)); note = 'unsent'; }
-    } else note = 'unsent';
+    } else note = base && theirs && (mine.epoch || 0) !== (theirs.epoch || 0) ? 'unsent_era' : 'unsent';
     clearPending(); if (NET.dirty) writePending(NET.dirty);
   }
   if (!r.data) NET.dirty = serialState();
@@ -2363,6 +2363,7 @@ function renderMain() {
   const v = S.view;
   el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : viewHome())
     : (v === 'new' ? viewNew() : v === 'mine' ? viewMine() : viewDuties());
+  if (!isOwner() && !window.PRACTICE && keptCopies().length) el.innerHTML += backupCard(S.user.id === 'mg');
   if ($('#newReqForm')) updateNew();
 }
 function render() { renderHeader(); renderMain(); renderTabs(); save(); }
@@ -2631,7 +2632,8 @@ document.addEventListener('submit', async e => {
     logIt(u.name, 'Signed in' + (r.master ? ' with the master key' : ''), t);
     REC_AT = 0; render(); window.scrollTo(0, 0); loadIncome(true);
     if (c.note === 'joined') toast('Changes made offline on this phone were joined with the other phones’ changes and are being saved.');
-    if (c.note === 'unsent') toast('Changes made offline on this phone could not be sent, because another phone saved first. They are kept on this phone.');
+    if (c.note === 'unsent') toast('Changes made offline on this phone could not be joined, because another phone saved first. They are kept on this phone. They are listed under Backup by Telegram.');
+    if (c.note === 'unsent_era') toast('The owner started the hotel over, or brought back a saved copy, while this phone was offline. Your changes from before are kept on this phone. They are listed under Backup by Telegram.');
   } else if (id === 'addExpForm') {
     const d = dayIn('x_date', 'date paid', errs, t, true), item = $('#x_item').value.trim();
     if (!item) errs.push('Say what it was for.');

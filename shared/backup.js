@@ -14,16 +14,17 @@
     return { name: 'hotel-' + opts.app + '-backup-' + stamp(new Date()) + '.json', text: JSON.stringify(o) };
   }
   /* Share the file: Telegram (or any app) on phones; a saved file on computers */
-  async function share(file, title) {
+  async function share(file, title, type) {
+    type = type || 'application/json';
     const C = window.Capacitor, P = C && C.Plugins;
     if (C && C.isNativePlatform && C.isNativePlatform() && P && P.Filesystem && P.Share) {
       const w = await P.Filesystem.writeFile({ path: file.name, data: file.text, directory: 'CACHE', encoding: 'utf8' });
-      await P.Share.share({ title: title, text: title, files: [w.uri], dialogTitle: 'Send with Telegram' });
+      await P.Share.share({ title: title, text: title, files: [w.uri], dialogTitle: type === 'application/json' ? 'Send with Telegram' : title });
       return 'shared';
     }
-    const blob = new Blob([file.text], { type: 'application/json' });
+    const blob = new Blob([file.text], { type: type });
     try {
-      const f = new File([blob], file.name, { type: 'application/json' });
+      const f = new File([blob], file.name, { type: type });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: title, text: title }); return 'shared'; }
     } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;

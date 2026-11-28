@@ -740,7 +740,7 @@ async function netConnect(user, pin) {
         const s2 = serialState(); NET.dirty = s2 === NET.lastSent ? null : s2; note = 'joined';
         try { localStorage.removeItem('hotel-' + APP.name + '-unsent-' + pend.at); } catch (e) { /* kept */ }
       } catch (e) { APP.apply(unpack(theirs)); note = 'unsent'; }
-    } else note = 'unsent';
+    } else note = base && theirs && (mine.epoch || 0) !== (theirs.epoch || 0) ? 'unsent_era' : 'unsent';
     clearPending(); if (NET.dirty) writePending(NET.dirty);
   }
   if (!r.data) NET.dirty = serialState();
@@ -1285,6 +1285,7 @@ function statusOf(id) { const a = S.acct[id]; if (!a) return 'Checking…'; retu
 const ADMIN_TABS = [
   ['shifts', 'Shifts', 'Who is on shift, work times, late entries and penalties.'],
   ['prices', 'Prices & rooms', 'Room prices, room numbers and types, holiday prices, VAT and twin rooms.'],
+  ['past', 'Past guests', 'Find earlier stays by name, phone or ID number, and print or send the guest list for a day.'],
   ['guests', 'Guests', 'The outreach lobby page, guest reviews and photos, and the TV screen.'],
   ['staff', 'Staff & security', 'Pause or unlock accounts, practice mode, auto-lock, security checks and who needs a password to see money totals. Only the owner sees this.', true],
   ['hotel', 'Hotel', 'Hotel name and logo, the cash flow sheet, starting the hotel over and saved copies. Only the owner sees this.', true]
@@ -1363,7 +1364,7 @@ function viewAdmin() {
   const can = adminCanChange(), dis = can ? '' : ' disabled', types = Object.keys(TYPES);
   let h = '<h2 class="pg">Admin</h2><p class="pgsub">For the owner and the manager only. Every change here is logged under your name.</p>';
   if (!can) h += '<p class="note bad top0">The owner has paused your account, so you cannot make changes.</p>';
-  const P = { shifts: '', prices: '', guests: '', staff: '', hotel: '' };
+  const P = { shifts: '', prices: '', past: '', guests: '', staff: '', hotel: '' };
   if (isOwner()) P.hotel += '<div class="card"><h3>Cash flow</h3><p>Money in by day, by how it was paid, and rooms sold, in charts. Only the owner sees this sheet.</p><div class="stack" style="margin:10px 0 0"><button class="btn" data-a="tab" data-v="cash">Open the cash flow sheet</button></div></div>';
   P.shifts += '<div class="card"><h3>Who is on shift</h3><div class="seg" role="radiogroup" aria-label="Who is on shift">' +
     ['ra', 'rb'].map(id => '<label><input type="radio" name="sched" value="' + id + '"' + (S.scheduled === id ? ' checked' : '') + dis + '><span>' + userName(id) + '</span></label>').join('') +
@@ -1403,6 +1404,7 @@ function viewAdmin() {
     S.rooms.filter(canSwap).map(r => { const busy = !!activeBooking(r.no) || r.status === 'out';
       return '<div class="swap"><span>Room ' + rl(r.no) + ': ' + TYPES[r.type].name + '</span>' + (can && !busy ? '<button class="btn ghost" data-a="swap" data-no="' + r.no + '">Make it ' + TYPES[SWAP[r.type]].name.toLowerCase() + '</button>' : '<span class="sub">' + (busy ? 'In use' : '') + '</span>') + '</div>'; }).join('') + '</div></div></details>';
   P.guests += outreachCard();
+  P.past += historyCard();
   if (isOwner() && !window.PRACTICE) P.staff += securityCard();
   const tabs = ADMIN_TABS.filter(x => !x[3] || isOwner());
   if (!tabs.some(x => x[0] === S.atab)) S.atab = tabs[0][0];
@@ -1410,6 +1412,116 @@ function viewAdmin() {
   h += '<div class="atabs" role="tablist" aria-label="Admin sections">' + tabs.map(x => '<button role="tab" data-a="atab" data-v="' + x[0] + '" aria-selected="' + (S.atab === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
     '<p class="atab-sub">' + cur[2] + '</p>' + P[S.atab];
   return h;
+}
+
+/* ---------- Past guests and the guest list for a day (owner and manager) ----------
+   Searches every stay: those on the phones and the older ones the server keeps apart. */
+const HIST = { q: '', day: '', rows: null, busy: false, note: '', title: '' };
+function histStatus(x) { return x.status === 'cancelled' ? 'Cancelled' : x.status === 'closed' ? 'Left' : x.tentative ? 'Booked, not arrived' : 'Staying'; }
+function histRowsLocal(q, from, to) {
+  const ql = q.toLowerCase().trim(), k = q.replace(/\D/g, '').slice(-9), id = ql.replace(/\s/g, '');
+  return S.bookings.filter(b => {
+    const g = b.guest || {}, name = [g.first, g.father, g.grand].join(' ').toLowerCase(), end = b.outAt || b.exitAt;
+    if (from != null) return b.status !== 'cancelled' && !b.tentative && b.inAt.getTime() < to && (!end || end.getTime() > from);
+    return (ql && name.indexOf(ql) >= 0) || (k.length >= 6 && String(g.phone || '').replace(/\D/g, '').slice(-9).endsWith(k)) || (id && String(g.idNo || '').replace(/\s/g, '').toLowerCase() === id);
+  }).map(b => ({ id: b.id, room: b.roomNo, status: b.status, tentative: !!b.tentative, inAt: b.inAt.getTime(), outAt: (b.outAt || b.exitAt) ? (b.outAt || b.exitAt).getTime() : null,
+    guest: b.guest, paid: round2(b.payments.reduce((a, p) => a + p.amount, 0)), receipt: !!b.receipt })).sort((a, b) => b.inAt - a.inAt);
+}
+async function histRun(byDay) {
+  let from = null, to = null;
+  if (byDay) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(HIST.day); if (!m) { toast('Choose a day first.'); return; } from = Date.UTC(+m[1], m[2] - 1, +m[3]); to = from + 86400000; }
+  else if (HIST.q.trim().length < 2) { toast('Type at least 2 letters of a name, or a phone or ID number.'); return; }
+  HIST.busy = true; HIST.note = ''; HIST.title = byDay ? 'Guests in the hotel on ' + fmtDate(new Date(from)) : 'Stays matching “' + HIST.q.trim() + '”'; render();
+  try {
+    if (window.PRACTICE) HIST.rows = histRowsLocal(byDay ? '' : HIST.q, from, to);
+    else {
+      const r = await rpc('guest_search', { p_user: NET.user, p_pin: NET.pin, p_q: byDay ? '' : HIST.q.trim(), p_from: from, p_to: to });
+      if (!r.ok) throw new Error(loginMessage(r));
+      HIST.rows = r.rows || [];
+    }
+  } catch (e) { HIST.rows = histRowsLocal(byDay ? '' : HIST.q, from, to); HIST.note = 'No internet: only the stays kept on this phone are shown.'; }
+  HIST.busy = false; render();
+}
+function histDate(ms) { return ms ? fmtDay(new Date(ms)) + ', ' + fmtTime(new Date(ms)) : ''; }
+function historyCard() {
+  let h = '<div class="card"><h3>Find a past guest</h3><form id="histForm" novalidate><label class="f">Name, phone or ID number<input id="h_q" autocomplete="off" spellcheck="false" value="' + esc(HIST.q) + '" placeholder="For example Abebe or 0911…"></label>' +
+    '<button class="btn wide" type="submit">' + (HIST.busy ? 'Searching…' : 'Search') + '</button></form></div>';
+  h += '<div class="card"><h3>Guest list for a day</h3><p class="sub" style="margin-bottom:6px">Everyone who stayed in the hotel that day, with their ID, for the police or a tax check.</p><form id="histDayForm" novalidate>' +
+    '<label class="f">Day<input id="h_day" type="date" value="' + esc(HIST.day || isoDay(now())) + '"></label><button class="btn wide" type="submit">Show the guest list</button></form></div>';
+  if (HIST.rows) {
+    h += '<div class="card"><h3>' + esc(HIST.title) + '</h3>' + (HIST.note ? '<p class="note warn top0">' + HIST.note + '</p>' : '') +
+      (HIST.rows.length ? '<p class="sub" style="margin-bottom:8px">' + HIST.rows.length + (HIST.rows.length === 1 ? ' stay' : ' stays') + (HIST.rows.length >= 300 ? ' (the first 300)' : '') + '</p>' +
+        '<div class="stack" style="margin-bottom:10px"><button class="btn ghost" data-a="histprint">Print</button><button class="btn ghost" data-a="histsend">Send as a file</button></div>' +
+        HIST.rows.map(x => { const g = x.guest || {};
+          return '<div class="swap"><span><b>' + esc([g.first, g.father, g.grand].join(' ')) + '</b><small class="sub" style="display:block">Room ' + esc(rl(x.room)) + ' · ' + histStatus(x) + ' · ' + histDate(x.inAt) + (x.outAt ? ' to ' + histDate(x.outAt) : '') + '</small>' +
+            '<small class="sub" style="display:block">' + esc(g.phone || 'No phone') + ' · ' + esc(ID_TYPES[g.idType] || 'ID') + ' ' + esc(g.idNo || '') + (g.country && g.country !== 'Ethiopia' ? ' · ' + esc(g.country) : '') + ' · Paid ' + birr(x.paid) + '</small></span></div>'; }).join('')
+      : '<p>No stays found.</p>') + '</div>';
+  }
+  return h;
+}
+function isoDay(d) { return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+function histHtml() {
+  const name = (IDENT && IDENT.name) || 'Hotel', rows = HIST.rows || [];
+  return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(HIST.title) + '</title><style>body{font:13px/1.4 Arial,sans-serif;margin:24px;color:#000}h1{font-size:18px;margin:0}h2{font-size:15px;margin:4px 0 12px}' +
+    'table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eee}p{margin:10px 0 0;font-size:11px}</style></head><body>' +
+    '<h1>' + esc(name) + '</h1><h2>' + esc(HIST.title) + '</h2><table><tr><th>Room</th><th>Guest</th><th>Phone</th><th>ID</th><th>Country</th><th>Arrived</th><th>Left</th><th>Others in the room</th></tr>' +
+    rows.map(x => { const g = x.guest || {};
+      return '<tr><td>' + esc(rl(x.room)) + '</td><td>' + esc([g.first, g.father, g.grand].join(' ')) + '</td><td>' + esc(g.phone || '') + '</td><td>' + esc((ID_TYPES[g.idType] || '') + ' ' + (g.idNo || '') + (g.idPlace ? ', ' + g.idPlace : '')) +
+        '</td><td>' + esc(g.country || '') + '</td><td>' + histDate(x.inAt) + '</td><td>' + (x.status === 'closed' || x.status === 'cancelled' ? histDate(x.outAt) : 'Still staying') + '</td><td>' + esc(g.others || '') + '</td></tr>'; }).join('') +
+    '</table><p>' + rows.length + ' stays. Printed by ' + esc(S.user ? S.user.name : '') + ' on ' + fmtDate(now()) + ' at ' + fmtTime(now()) + '.</p></body></html>';
+}
+async function histSend() {
+  if (!window.HotelBackup || !HIST.rows) return;
+  const file = { name: 'guest-list-' + (HIST.title.indexOf('on ') >= 0 ? HIST.day : 'search') + '.html', text: histHtml() };
+  const how = await HotelBackup.share(file, HIST.title, 'text/html');
+  if (how !== 'cancelled') logIt(S.user.name, 'Sent a guest list: ' + HIST.title);
+  toast(how === 'saved' ? 'The guest list is saved in Downloads. Open it to print, or send it.' : how === 'shared' ? 'Choose where to send the guest list. To print it, open it in Chrome and choose Print.' : 'Nothing was sent.');
+}
+function histPrint() {
+  const C = window.Capacitor;
+  if (C && C.isNativePlatform && C.isNativePlatform()) { histSend(); return; } /* phones print from Chrome or another app */
+  let f = document.getElementById('printFrame'); if (f) f.remove();
+  f = document.createElement('iframe'); f.id = 'printFrame'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(histHtml()); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); logIt(S.user.name, 'Printed a guest list: ' + HIST.title); } catch (e) { histSend(); } }, 300);
+}
+
+/* ---------- Returning guests: a known phone number fills in the details from the last stay ---------- */
+const RET = { key: '', guest: null, stays: 0, last: 0, timer: null };
+function retFromPhone(k) {
+  const L = S.bookings.filter(b => b.status !== 'cancelled' && String((b.guest || {}).phone || '').replace(/\D/g, '').slice(-9) === k).sort((a, b) => b.inAt - a.inAt);
+  return L.length ? { guest: L[0].guest, stays: L.length, last: L[0].inAt.getTime() } : null;
+}
+function retShow() {
+  const box = $('#retGuest'); if (!box) return;
+  if (!RET.guest) { box.innerHTML = ''; return; }
+  const g = RET.guest;
+  box.innerHTML = '<div class="note top0" style="margin:6px 0 10px"><b>Stayed here before:</b> ' + esc([g.first, g.father, g.grand].join(' ')) + ', ' + RET.stays + (RET.stays === 1 ? ' stay' : ' stays') + ', last on ' + fmtDay(new Date(RET.last)) + '.' +
+    '<button type="button" class="btn ghost wide" style="margin-top:8px" data-a="retfill">Fill in their details</button></div>';
+}
+function retCheck() {
+  const el = $('#f_phone'); if (!el) return;
+  const k = el.value.replace(/\D/g, '').slice(-9);
+  if (k.length < 9) { RET.key = ''; RET.guest = null; retShow(); return; }
+  if (k === RET.key) return;
+  RET.key = k; const loc = retFromPhone(k);
+  RET.guest = loc ? loc.guest : null; RET.stays = loc ? loc.stays : 0; RET.last = loc ? loc.last : 0; retShow();
+  if (window.PRACTICE || !NET.user) return;
+  rpc('guest_lookup', { p_user: NET.user, p_pin: NET.pin, p_phone: k }).then(r => {
+    if (!r || !r.ok || !r.found || RET.key !== k) return;
+    if (!RET.guest || r.last >= RET.last) { RET.guest = r.guest; RET.last = r.last; }
+    RET.stays = Math.max(RET.stays, r.stays); retShow();
+  }).catch(() => { /* offline: what this phone knows is shown */ });
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'f_phone') { clearTimeout(RET.timer); RET.timer = setTimeout(retCheck, 400); } });
+function retFill() {
+  const g = RET.guest; if (!g) return;
+  const set = (id, v) => { const el = $('#' + id); if (el && v != null && v !== '') { el.value = v; el.removeAttribute('aria-invalid'); } };
+  set('f_first', g.first); set('f_father', g.father); set('f_grand', g.grand); set('f_idnum', g.idNo); set('f_country', g.country);
+  const t = $('#f_idtype'); if (t && g.idType && ID_TYPES[g.idType]) { t.value = g.idType; t.dispatchEvent(new Event('change', { bubbles: true })); }
+  set('f_idplace', g.idPlace);
+  toast('Details filled in from the last stay. Check the ID card is the same.');
 }
 
 /* ---------- Cash flow sheet: owner only ---------- */
@@ -1528,7 +1640,7 @@ function guestFields(g) {
     '<label class="f">First name<input id="f_first" autocomplete="off" spellcheck="false" value="' + esc(g.first) + '"></label>' +
     '<label class="f">Father’s name<input id="f_father" autocomplete="off" spellcheck="false" value="' + esc(g.father) + '"></label>' +
     '<label class="f">Grandfather’s name<input id="f_grand" autocomplete="off" spellcheck="false" value="' + esc(g.grand) + '"></label>' +
-    '<label class="f">Phone number<input id="f_phone" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" value="' + esc(g.phone) + '"></label>' +
+    '<label class="f">Phone number<input id="f_phone" type="tel" inputmode="tel" autocomplete="off" spellcheck="false" value="' + esc(g.phone) + '"><small>A guest who stayed before is found by their phone number.</small></label><div id="retGuest" aria-live="polite"></div>' +
     '<label class="f">ID type<select id="f_idtype">' + Object.keys(ID_TYPES).map(k => '<option value="' + k + '"' + (g.idType === k ? ' selected' : '') + '>' + ID_TYPES[k] + '</option>').join('') + '</select></label>' +
     '<label class="f" id="l_idplace"' + (g.idType === 'other' ? '' : ' hidden') + '>Country, or region in Ethiopia<input id="f_idplace" autocomplete="off" spellcheck="false" value="' + esc(g.idPlace) + '"></label>' +
     '<label class="f">ID number<input id="f_idnum" autocomplete="off" spellcheck="false" value="' + esc(g.idNo) + '"><small id="idHint">' + ID_HINTS[g.idType] + '</small></label>' +
@@ -2243,6 +2355,9 @@ document.addEventListener('click', async e => {
   else if (a === 'restore') { if (!isOwner() || window.PRACTICE) return; S.sheet = { kind: 'restore', id: el.dataset.id }; renderSheet(); $('#sh-title').focus({ preventScroll: true }); }
   else if (a === 'bkshare') bkShare();
   else if (a === 'kcshare') kcShare(el.dataset.k);
+  else if (a === 'histprint') histPrint();
+  else if (a === 'histsend') histSend();
+  else if (a === 'retfill') retFill();
   else if (a === 'kcmerge') kcMerge(el.dataset.k);
   else if (a === 'logout') {
     if (S.user.role === 'reception' && S.shift && S.shift.by === S.user.id) { S.sheet = { kind: 'leave' }; renderSheet(); $('#sh-title').focus({ preventScroll: true }); }
@@ -2996,7 +3111,8 @@ document.addEventListener('submit', async e => {
     const w = u.role === 'reception' ? startWork(u, t) : null;
     runRules(false); render(); window.scrollTo(0, 0);
     if (c.note === 'joined') toast('Changes made offline on this phone were joined with the other phones’ changes and are being saved.');
-    if (c.note === 'unsent') toast('Changes made offline on this phone could not be sent, because another phone saved first. They are kept on this phone; tell the manager.');
+    if (c.note === 'unsent') toast('Changes made offline on this phone could not be joined, because another phone saved first. They are kept on this phone. Open Report and look under Backup by Telegram.');
+    if (c.note === 'unsent_era') toast('The owner started the hotel over, or brought back a saved copy, while this phone was offline. Your changes from before are kept on this phone. Open Report and look under Backup by Telegram.');
     else if (w && w.late > 0) workToast(w);
     return;
   } else if (id === 'bookForm') {
@@ -3247,6 +3363,12 @@ document.addEventListener('submit', async e => {
       clearPending(); NET.dirty = null;
       await reloadAfterReset((r.app === 'costs' ? 'The Costs app' : 'Reception') + ' is back as it was in that copy. Today’s data was saved as a copy first.');
     } catch (err) { btn.disabled = false; btn.textContent = 'Bring this copy back'; showErrors(['No connection. Try again.'], e.target); }
+  } else if (id === 'histForm') {
+    if (!isAdmin()) return;
+    HIST.q = $('#h_q').value; await histRun(false);
+  } else if (id === 'histDayForm') {
+    if (!isAdmin()) return;
+    HIST.day = $('#h_day').value; await histRun(true);
   } else if (id === 'bkForm') {
     if (!isAdmin() || window.PRACTICE) return;
     await bkLoad(e.target);
