@@ -1,6 +1,23 @@
 /* Amharic word list for the hotel apps. English text on the left, Amharic on the right.
    Built from every piece of screen text in the apps. To fix a word, change the Amharic side only. */
 window.AM_DICT = {
+"Some changes on this phone could not be sent. Open Report and look under Backup by Telegram.": "በዚህ ስልክ ላይ ያሉ አንዳንድ ለውጦች መላክ አልተቻለም። ሪፖርትን ይክፈቱና “በቴሌግራም ምትኬ” ስር ይመልከቱ።",
+"Join into the hotel": "ወደ ሆቴሉ አቀላቅል",
+"Send by Telegram": "በቴሌግራም ላክ",
+"The kept changes are joined into the hotel.": "የተቀመጡት ለውጦች ወደ ሆቴሉ ተቀላቅለዋል።",
+"Join them into the hotel, or send them to the owner.": "ወደ ሆቴሉ ያቀላቅሏቸው ወይም ለባለቤቱ ይላኩ።",
+"Send them to the manager or the owner by Telegram.": "ለሥራ አስኪያጁ ወይም ለባለቤቱ በቴሌግራም ይላኩ።",
+"They are kept here.": "እዚህ ተቀምጠዋል።",
+"One set of changes could not be sent from this phone.": "ከዚህ ስልክ አንድ የለውጥ ስብስብ መላክ አልተቻለም።",
+"Other phones are saving right now. Try again in a minute.": "ሌሎች ስልኮች አሁን እያስቀመጡ ነው። ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።",
+"These changes were made before the hotel started over or a saved copy was brought back. Join them anyway?": "እነዚህ ለውጦች የተደረጉት ሆቴሉ እንደገና ከመጀመሩ ወይም የተቀመጠ ቅጂ ከመመለሱ በፊት ነው። ቢሆንም ይቀላቀሉ?",
+"Ready. Choose Telegram, then the manager or the owner.": "ዝግጁ ነው። ቴሌግራምን ይምረጡ፣ ከዚያም ሥራ አስኪያጁን ወይም ባለቤቱን።",
+"File saved in Downloads. Send it to the manager with Telegram.": "ፋይሉ በ Downloads ውስጥ ተቀምጧል። በቴሌግራም ለሥራ አስኪያጁ ይላኩት።",
+"The owner started the hotel over or brought back a saved copy. The screen now shows that. Your changes from before are kept on this phone; tell the manager.": "ባለቤቱ ሆቴሉን እንደገና አስጀምሯል ወይም የተቀመጠ ቅጂ መልሷል። ማያው አሁን ያንን ያሳያል። ከዚያ በፊት ያደረጓቸው ለውጦች በዚህ ስልክ ላይ ተቀምጠዋል፤ ለሥራ አስኪያጁ ይንገሩ።",
+"This phone’s storage is full, so changes are not kept on the phone. Keep the internet on until it says “Saved”, and free some space on the phone.": "የዚህ ስልክ ማከማቻ ሞልቷል፤ ስለዚህ ለውጦች በስልኩ ላይ አይቀመጡም። “ተቀምጧል” እስኪል ድረስ ኢንተርኔቱን አያጥፉ፤ በስልኩ ላይም ቦታ ያስለቅቁ።",
+"The hotel’s records have grown too big to save online. Everything is kept on this phone. Tell the owner at once.": "የሆቴሉ መዝገቦች በኢንተርኔት ለማስቀመጥ በጣም ትልቅ ሆነዋል። ሁሉም በዚህ ስልክ ላይ ተቀምጧል። ለባለቤቱ ወዲያውኑ ይንገሩ።",
+"Changes made offline on this phone were joined with the other phones’ changes and are being saved.": "በዚህ ስልክ ላይ ያለ ኢንተርኔት የተደረጉ ለውጦች ከሌሎቹ ስልኮች ለውጦች ጋር ተቀላቅለው እየተቀመጡ ነው።",
+"This phone has changes that are not uploaded yet.": "ይህ ስልክ ገና ያልተላኩ ለውጦች አሉት።",
 ". Give it a name, for example: Addis Garden Receipts.": "። ስም ይስጡት፣ ለምሳሌ፦ Addis Garden Receipts።",
 "In Telegram, search for": "በቴሌግራም ውስጥ ይፈልጉ፦",
 "and open it.": "እና ይክፈቱት።",
@@ -2424,6 +2441,13 @@ Object.assign(window.AM_DICT, {
 "Set prices to include VAT": "ዋጋዎች ቫትን እንዲያካትቱ ተደርጓል"
 });
 window.AM_PATTERNS.unshift(
+["(\\d+) sets of changes could not be sent from this phone\\.", "ከዚህ ስልክ $1 የለውጥ ስብስቦች መላክ አልተቻለም።"],
+["This phone’s clock is (\\d+) hours behind\\. The app uses the right time anyway\\. Please set the phone’s clock to automatic in Settings\\.", "የዚህ ስልክ ሰዓት በ$1 ሰዓት ወደኋላ ቀርቷል። መተግበሪያው ግን ትክክለኛውን ሰዓት ይጠቀማል። እባክዎ በቅንብሮች ውስጥ የስልኩን ሰዓት ወደ “አውቶማቲክ” ያድርጉ።"],
+["This phone’s clock is (\\d+) hours ahead\\. The app uses the right time anyway\\. Please set the phone’s clock to automatic in Settings\\.", "የዚህ ስልክ ሰዓት በ$1 ሰዓት ቀድሟል። መተግበሪያው ግን ትክክለኛውን ሰዓት ይጠቀማል። እባክዎ በቅንብሮች ውስጥ የስልኩን ሰዓት ወደ “አውቶማቲክ” ያድርጉ።"],
+["This phone’s clock is (\\d+) minutes behind\\. The app uses the right time anyway\\. Please set the phone’s clock to automatic in Settings\\.", "የዚህ ስልክ ሰዓት በ$1 ደቂቃ ወደኋላ ቀርቷል። መተግበሪያው ግን ትክክለኛውን ሰዓት ይጠቀማል። እባክዎ በቅንብሮች ውስጥ የስልኩን ሰዓት ወደ “አውቶማቲክ” ያድርጉ።"],
+["This phone’s clock is (\\d+) minutes ahead\\. The app uses the right time anyway\\. Please set the phone’s clock to automatic in Settings\\.", "የዚህ ስልክ ሰዓት በ$1 ደቂቃ ቀድሟል። መተግበሪያው ግን ትክክለኛውን ሰዓት ይጠቀማል። እባክዎ በቅንብሮች ውስጥ የስልኩን ሰዓት ወደ “አውቶማቲክ” ያድርጉ።"],
+["(\\d+) rooms? ha(?:s|ve) a guest now\\. Their booking is cleared too\\.", "$1 ክፍሎች አሁን እንግዳ አላቸው። የእነሱም ቦታ ማስያዝ ይጸዳል።"],
+["Out of 34 rooms\\. Over the 14 days, (\\d+)% of room nights were sold\\.", "ከ34 ክፍሎች። በ14ቱ ቀናት ውስጥ ከክፍል ምሽቶች $1% ተሸጠዋል።"],
 ["With receipt: (.+) \\+ (.+) VAT \\(15%\\) = (.+) birr\\.", "ከደረሰኝ ጋር፦ $1 + $2 ቫት (15%) = $3 ብር።"],
 ["With receipt: (.+) base \\+ (.+) VAT = (.+) birr\\.", "ከደረሰኝ ጋር፦ $1 መነሻ + $2 ቫት = $3 ብር።"],
 ["The guest pays (.+)", "እንግዳው $1 ይከፍላል"],
