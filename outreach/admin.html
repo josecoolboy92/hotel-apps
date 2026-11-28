@@ -42,6 +42,8 @@ nav.tabs button[aria-current="page"]{color:var(--ink);border-top-color:var(--bra
 .rv .badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .badge{font-size:13px;font-weight:600;padding:3px 8px;border-radius:20px;background:var(--paper);color:var(--ink2)}
 .badge.on{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--bad-bg);color:var(--bad)}
+.rv details summary{cursor:pointer;color:var(--ink2);min-height:44px;display:flex;align-items:center}
 .rv .row{margin-top:10px}
 .rv .btn{min-height:44px;font-size:15px;padding:8px 10px}
 .score{display:flex;gap:18px;flex-wrap:wrap}
@@ -108,26 +110,39 @@ function viewLogin() {
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
     '<p style="margin-top:18px"><a href="index.html">Open the lobby screen</a></p></form>';
 }
+const RM_REASONS = ['Rude words or insults', 'Not about the hotel', 'Advertising or a link', 'Personal details about someone', 'False or unfair', 'Other'];
+function removedCard(r) {
+  const at = new Date(r.removed_at);
+  return '<div class="card rv" style="opacity:.85"><div class="badges"><span class="badge warn">Removed</span></div><p class="sub" style="margin:6px 0">Removed by ' + esc(r.removed_by === 'ow' ? 'the owner' : r.removed_by === 'mg' ? 'the manager' : r.removed_by || '') + ' on ' + at.getUTCDate() + ' ' + MO[at.getUTCMonth()] + ' ' + at.getUTCFullYear() + (r.removed_reason ? '. Reason: <span data-notr>' + esc(r.removed_reason) + '</span>' : '') + '.</p>' +
+    (r.comment ? '<details><summary>Show what the guest wrote</summary><blockquote data-notr>“' + esc(r.comment) + '”</blockquote></details>' : '') +
+    '<div class="row" style="margin-top:10px"><button class="btn ghost" data-a="rrestore" data-id="' + r.id + '">Bring back</button></div></div>';
+}
 function revCard(r) {
-  const at = new Date(r.created_at), canShow = !!(r.comment && r.comment.trim());
+  if (r.removed_at) return removedCard(r);
+  const at = new Date(r.created_at), canShow = !!(r.comment && r.comment.trim()), hide = r.flagged && !(S.reveal && S.reveal[r.id]);
   return '<div class="card rv"><div class="meta"><span>' + at.getUTCDate() + ' ' + MO[at.getUTCMonth()] + ' ' + at.getUTCFullYear() + (r.room_no ? ', room ' + esc(roomLabel(r.room_no)) : '') + '</span><span><span data-notr>' + esc(r.guest_name || '') + '</span>' + (r.guest_name ? '' : 'No name') + '</span></div>' +
     '<div class="badges">' + (r.public ? '<span class="badge on">In the lobby</span>' : '<span class="badge">Not shown</span>') + (r.pinned ? '<span class="badge on">Pinned to the top</span>' : '') + (r.recommend === true ? '<span class="badge">Would recommend</span>' : r.recommend === false ? '<span class="badge">Would not recommend</span>' : '') + '</div>' +
     '<div class="score"><div>Room ' + stars(r.rating_room) + '</div><div>Services ' + stars(r.rating_services) + '</div><div>Staff ' + stars(r.rating_staff) + '</div></div>' +
-    (r.comment ? '<blockquote data-notr>“' + esc(r.comment) + '”</blockquote>' : '<p class="sub" style="margin:8px 0">No written review.</p>') +
+    (r.flagged ? '<div class="note warn" style="margin:8px 0"><b>May contain rude words or a link:</b> <span data-notr>' + esc(r.flag_words || '') + '</span></div>' : '') +
+    (r.comment ? (hide ? '<p style="margin:8px 0"><button class="btn ghost" data-a="rshow" data-id="' + r.id + '">Show what the guest wrote</button></p>' : '<blockquote data-notr>“' + esc(r.comment) + '”</blockquote>') : '<p class="sub" style="margin:8px 0">No written review.</p>') +
     (r.improve ? '<div class="private"><b>Private, to do better:</b> <span data-notr>' + esc(r.improve) + '</span></div>' : '') +
     '<div class="row">' + (canShow ? '<button class="btn' + (r.public ? ' ghost' : '') + '" data-a="pub" data-id="' + r.id + '">' + (r.public ? 'Remove from the lobby' : 'Show in the lobby') + '</button>' : '') +
-    (r.public ? '<button class="btn ghost" data-a="pin" data-id="' + r.id + '">' + (r.pinned ? 'Unpin' : 'Pin to the top') + '</button>' : '') + '</div>' +
+    (r.public ? '<button class="btn ghost" data-a="pin" data-id="' + r.id + '">' + (r.pinned ? 'Unpin' : 'Pin to the top') + '</button>' : '') +
+    (S.removing === r.id ? '' : '<button class="btn warn" data-a="rremove" data-id="' + r.id + '">Remove review</button>') + '</div>' +
+    (S.removing === r.id ? '<form class="rmForm card" data-id="' + r.id + '" novalidate style="margin-top:10px;background:var(--bg)"><label class="f">Why remove it?<select name="why">' + RM_REASONS.map(x => '<option>' + x + '</option>').join('') + '</select></label>' +
+      '<label class="f">A note (optional)<textarea name="note" maxlength="150" style="min-height:60px"></textarea><small>The review is taken off the lobby and the TV at once. It is kept in Removed, with your name and the reason, and can be brought back.</small></label>' +
+      '<div class="row"><button class="btn warn" type="submit">Remove it</button><button class="btn ghost" type="button" data-a="rcancel">Keep it</button></div></form>' : '') +
     (!canShow ? '<p class="sub" style="margin-top:8px">Only reviews with written words can be shown in the lobby.</p>' : '') +
     '<form class="replyForm" data-id="' + r.id + '" novalidate style="margin-top:12px"><label class="f">Reply from the hotel<textarea name="reply" maxlength="600" style="min-height:80px">' + esc(r.reply || '') + '</textarea><small>Shown under the review in the lobby, marked as the hotel’s reply. The guest’s own words cannot be changed.</small></label>' +
     '<div class="row"><button class="btn ghost" type="submit">Save reply</button></div></form></div>';
 }
 function viewReviews() {
   if (!S.reviews) return '<h2>Reviews</h2><p class="lead">Loading…</p>';
-  const list = S.reviews, f = S.rfilter, shown = list.filter(r => f === 'all' ? true : f === 'lobby' ? r.public : !r.public);
+  const all = S.reviews, list = all.filter(r => !r.removed_at), f = S.rfilter, shown = f === 'removed' ? all.filter(r => r.removed_at) : list.filter(r => f === 'all' ? true : f === 'lobby' ? r.public : f === 'flag' ? r.flagged : !r.public);
   const avg = k => { const v = list.map(r => r[k]).filter(Boolean); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length) : 0; };
-  let h = '<h2>Reviews</h2><p class="lead">Guests send these from the QR code that reception gives them. You choose which ones the lobby shows.</p>';
+  let h = '<h2>Reviews</h2><p class="lead">Guests send these from the QR code that reception gives them. You choose which ones the lobby shows. Reviews with rude words or links are marked “Need a look”; you can remove any review that is not right for guests to see.</p>';
   if (list.length) h += '<div class="card score"><div><b>' + list.length + '</b>Reviews</div><div><b>' + avg('rating_room').toFixed(1) + '</b>Room</div><div><b>' + avg('rating_services').toFixed(1) + '</b>Services</div><div><b>' + avg('rating_staff').toFixed(1) + '</b>Staff</div></div>';
-  h += '<div class="seg" role="radiogroup" aria-label="Which reviews">' + [['new', 'Not shown yet'], ['lobby', 'In the lobby'], ['all', 'All']].map(o => '<label><input type="radio" name="rfilter" value="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
+  h += '<div class="seg" role="radiogroup" aria-label="Which reviews">' + [['new', 'Not shown yet'], ['lobby', 'In the lobby'], ['flag', 'Need a look'], ['removed', 'Removed'], ['all', 'All']].map(o => '<label><input type="radio" name="rfilter" value="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
   return h + (shown.length ? shown.map(revCard).join('') : '<p class="note plain">No reviews here yet.</p>');
 }
 const KIND_OPTS = () => Object.keys(PHOTO_KINDS).map(k => [k, PHOTO_KINDS[k]]);
@@ -153,7 +168,7 @@ function viewText() {
     '<label class="f">Hotel name<input id="t_name" maxlength="60" value="' + esc(c.name || '') + '"></label>' +
     '<label class="f">Short line under the name<input id="t_tag" maxlength="120" value="' + esc(c.tagline || '') + '"><small>For example: Your home in the heart of the city.</small></label>' +
     '<label class="f">A word from the hotel<textarea id="t_about" maxlength="1500">' + esc(c.about || '') + '</textarea><small>Shown as “From the hotel”, so guests know it is your text.</small></label>' +
-    '<label class="check"><input type="checkbox" id="t_prices"' + (c.showPrices === false ? '' : ' checked') + '>Show room prices on the lobby screen</label></div>' +
+    '<p class="sub">To hide the room prices or another page, use the Pages tab.</p></div>' +
     '<div class="card"><h3 style="margin-bottom:6px">Amenity tiles</h3><p class="sub" style="margin-bottom:10px">Tick what the hotel offers. Each tile shows on the lobby screen; add a photo to make it stand out.</p>' +
       Object.keys(TILES).map(k => { const ph = S.pub ? (S.pub.photos || []).find(p => p.category === 'tile_' + k) : null;
         return '<div class="tilerow"><label class="check"><input type="checkbox" id="tl_' + k + '"' + ((c.tiles || []).indexOf(k) >= 0 ? ' checked' : '') + '><span aria-hidden="true">' + TILES[k][0] + '</span>' + TILES[k][1] + '</label>' +
@@ -163,20 +178,42 @@ function viewText() {
       '<label class="f">Words for ' + SERVICES[k][0].toLowerCase() + '<input id="st_' + k + '" maxlength="160" value="' + esc(sv[k] && sv[k].text || '') + '" placeholder="' + esc(SERVICES[k][1]) + '"><small>Leave empty to use the words shown in grey.</small></label>').join('') + '</div>' +
     '<button class="btn wide" type="submit">Save the lobby text</button><p style="margin-top:14px"><a href="index.html" target="_blank" rel="noopener">Open the lobby screen</a></p></form>';
 }
+const PAGES = [['prices', 'Room prices', 'Prices and what is in each room. When off, prices are not sent to the lobby, the TV or the internet at all.'],
+  ['holidays', 'Holiday prices', 'Holiday price notices. Off by itself when room prices are off.'],
+  ['photos', 'Photos', 'The photo slideshow and amenity photos.'],
+  ['tiles', 'Amenity tiles', 'The “What we offer” tiles.'],
+  ['services', 'Guest services', 'Wake-up calls, shuttle, taxi, food and special requests.'],
+  ['reviews', 'Guest reviews', 'The reviews you chose to show.']];
+function pageOn(c, k) { const p = (c && c.pages) || {}; if (k === 'prices' && p.prices === undefined && c && c.showPrices === false) return false; return p[k] !== false; }
+function viewPages() {
+  if (!S.pub) return '<h2>Pages</h2><p class="lead">Loading…</p>';
+  const c = S.content || {};
+  return '<h2>Pages</h2><p class="lead">Choose what the lobby page and the counter TV show. Turn a page off to remove it for everyone; your settings and photos are kept, so you can turn it on again at any time.</p>' +
+    '<form id="pagesForm" class="card" novalidate>' + PAGES.map(p => '<label class="check" style="align-items:flex-start"><input type="checkbox" id="pg_' + p[0] + '"' + (pageOn(c, p[0]) ? ' checked' : '') + '><span><b>' + p[1] + '</b><small class="sub" style="display:block">' + p[2] + '</small></span></label>').join('') +
+    '<button class="btn wide" type="submit" style="margin-top:8px">Save pages</button></form>' +
+    '<p><a href="index.html" target="_blank" rel="noopener">Open the lobby screen</a> · <a href="../wall/" target="_blank" rel="noopener">Open the TV screen</a></p>';
+}
 function render() {
   const top = $('#top'), tabs = $('#tabs'), m = $('#main');
   if (!S.user) { top.hidden = true; tabs.hidden = true; m.innerHTML = viewLogin(); return; }
   top.hidden = false;
   top.innerHTML = '<div class="top-in"><b>Lobby and reviews</b><span>' + esc(S.user.name) + ' <button class="link" data-a="lang">' + I18N.otherName() + '</button>' + themeButton() + '<button class="link" data-a="logout">Sign out</button></span></div>';
   tabs.hidden = false;
-  const n = S.reviews ? S.reviews.filter(r => !r.public).length : 0;
-  tabs.innerHTML = '<div>' + [['reviews', 'Reviews'], ['photos', 'Photos'], ['text', 'Lobby text']].map(t => '<button data-a="tab" data-v="' + t[0] + '"' + (S.view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'reviews' && n ? ' (' + n + ')' : '') + '</button>').join('') + '</div>';
-  m.innerHTML = S.view === 'photos' ? viewPhotos() : S.view === 'text' ? viewText() : viewReviews();
+  const n = S.reviews ? S.reviews.filter(r => !r.public && !r.removed_at).length : 0;
+  tabs.innerHTML = '<div>' + [['reviews', 'Reviews'], ['photos', 'Photos'], ['text', 'Lobby text'], ['pages', 'Pages']].map(t => '<button data-a="tab" data-v="' + t[0] + '"' + (S.view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'reviews' && n ? ' (' + n + ')' : '') + '</button>').join('') + '</div>';
+  m.innerHTML = S.view === 'photos' ? viewPhotos() : S.view === 'text' ? viewText() : S.view === 'pages' ? viewPages() : viewReviews();
 }
 
 /* ---------- Data ---------- */
 async function loadReviews() { try { const r = await A('list_reviews'); if (r.ok) { S.reviews = r.reviews || []; render(); } else toast(failText(r)); } catch (e) { toast('No connection. Try again.'); } }
-async function loadPublic() { try { const r = await rpc('public_outreach'); if (r.ok) { S.pub = r; S.content = r.content || {}; render(); } } catch (e) { toast('No connection. Try again.'); } }
+async function loadPublic() {
+  try {
+    const r = await rpc('public_outreach'); if (!r.ok) return;
+    const ph = S.user ? await A('list_outreach_photos') : null;
+    if (ph && ph.ok) r.photos = ph.photos || [];
+    S.pub = r; S.content = r.content || {}; render();
+  } catch (e) { toast('No connection. Try again.'); }
+}
 async function loadNumbering() { try { const r = await A('get_state', { p_app: 'reception' }); if (r.ok && r.data) { S.numbering = r.data.numbering || null; render(); } } catch (e) { /* plain numbers */ } }
 /* Make a photo smaller: at most 1280 pixels wide, JPEG, under about 450 kB */
 function shrink(file) {
@@ -208,11 +245,16 @@ document.addEventListener('click', async e => {
   if (a === 'lang') { I18N.toggle(); return; }
   if (a === 'logout') { S.user = null; S.pin = ''; S.reviews = null; render(); return; }
   if (a === 'tab') { S.view = el.dataset.v; render(); window.scrollTo(0, 0); if (S.view !== 'reviews' && !S.pub) loadPublic(); return; }
+  if (a === 'rshow') { S.reveal = Object.assign({}, S.reveal, { [id]: true }); render(); return; }
+  if (a === 'rremove') { S.removing = id; render(); const t = document.querySelector('.rmForm textarea, .rmForm select'); if (t) t.focus(); return; }
+  if (a === 'rcancel') { S.removing = null; render(); return; }
+  if (a === 'rrestore') { el.disabled = true; try { const res = await A('restore_review', { p_id: id }); if (!res.ok) { toast(failText(res)); el.disabled = false; return; } await loadReviews(); toast('The review is back in the list. It is not shown in the lobby until you choose it.'); } catch (x) { toast('No connection. Try again.'); el.disabled = false; } return; }
   if (a === 'pub' || a === 'pin') {
     const r = S.reviews.find(x => x.id === id); if (!r) return;
     el.disabled = true;
     try {
-      const res = a === 'pub' ? await A('set_review_public', { p_id: id, p_public: !r.public }) : await A('set_review_pin', { p_id: id, p_pinned: !r.pinned });
+      if (a === 'pub' && !r.public && r.flagged && !window.confirm(I18N.t('This review may contain rude words or a link') + ' (' + (r.flag_words || '') + '). ' + I18N.t('Show it in the lobby anyway?'))) { el.disabled = false; return; }
+      const res = a === 'pub' ? await A('set_review_public', { p_id: id, p_public: !r.public, p_force: !!r.flagged }) : await A('set_review_pin', { p_id: id, p_pinned: !r.pinned });
       if (!res.ok) { toast(failText(res)); el.disabled = false; return; }
       if (a === 'pub') { r.public = !r.public; if (!r.public) r.pinned = false; toast(r.public ? 'The review is now in the lobby.' : 'The review is no longer shown.'); }
       else { r.pinned = !r.pinned; toast(r.pinned ? 'Pinned to the top of the lobby.' : 'Unpinned.'); }
@@ -285,9 +327,25 @@ document.addEventListener('submit', async e => {
     } catch (x) { toast('No connection. Try again.'); }
     return;
   }
+  if (f.classList.contains('rmForm')) {
+    const id = Number(f.dataset.id), why = f.why.value, note = f.note.value.trim(), btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    try { const r = await A('remove_review', { p_id: id, p_reason: why + (note ? ': ' + note : '') }); if (!r.ok) { toast(failText(r)); btn.disabled = false; return; }
+      S.removing = null; await loadReviews(); toast('The review is removed from the lobby and the TV. You can bring it back from Removed.'); }
+    catch (x) { toast('No connection. Try again.'); btn.disabled = false; }
+    return;
+  }
+  if (f.id === 'pagesForm') {
+    const c = Object.assign({}, S.content || {}), pages = {};
+    PAGES.forEach(p => { pages[p[0]] = $('#pg_' + p[0]).checked; });
+    c.pages = pages; c.showPrices = pages.prices;
+    try { const r = await A('set_outreach', { p_data: c }); if (!r.ok) { toast(failText(r)); return; } S.content = c; toast('Saved. The lobby and the TV change within a few minutes.'); render(); }
+    catch (x) { toast('No connection. Try again.'); }
+    return;
+  }
   if (f.id === 'textForm') {
     const tiles = Object.keys(TILES).filter(k => $('#tl_' + k).checked);
-    const c = { tiles: tiles, name: $('#t_name').value.trim(), tagline: $('#t_tag').value.trim(), about: $('#t_about').value.trim(), showPrices: $('#t_prices').checked, amenities: {}, services: {} };
+    const c = { tiles: tiles, name: $('#t_name').value.trim(), tagline: $('#t_tag').value.trim(), about: $('#t_about').value.trim(), amenities: {}, services: {} };
+    if (S.content && S.content.pages) c.pages = S.content.pages; if (S.content && S.content.showPrices === false) c.showPrices = false;
     Object.keys(TYPES).forEach(k => { const v = $('#am_' + k).value.trim(); if (v) c.amenities[k] = v; });
     Object.keys(SERVICES).forEach(k => { c.services[k] = { on: $('#so_' + k).checked, text: $('#st_' + k).value.trim() }; });
     try { const r = await A('set_outreach', { p_data: c }); if (!r.ok) { toast(failText(r)); return; } S.content = c; toast('Saved. The lobby screen shows it within 5 minutes.'); }

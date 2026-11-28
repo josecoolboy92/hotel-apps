@@ -94,12 +94,13 @@ function render() {
     h += '<section aria-label="Photos"><div class="show" id="show">' + ph.map((p, i) => '<img src="' + p.data + '" alt="' + esc(p.caption || PHOTO_KINDS[p.category] || '') + '"' + (i === 0 ? ' class="on"' : '') + '>').join('') +
       '<div class="cap" id="cap" data-notr></div></div><div class="dots" role="group" aria-label="Choose a photo">' + ph.map((p, i) => '<button type="button" data-i="' + i + '" aria-label="Photo ' + (i + 1) + '"' + (i === 0 ? ' aria-current="true"' : '') + '></button>').join('') + '</div></section>';
   }
-  const tl = (c.tiles || []).filter(k => TILES[k]);
+  const pg = c.pages || {}, on = k => pg[k] !== false;
+  const tl = on('tiles') ? (c.tiles || []).filter(k => TILES[k]) : [];
   if (tl.length) h += '<section><h2>What we offer</h2><div class="tiles">' + tl.map(k => { const tp = (D.photos || []).find(p => p.category === 'tile_' + k);
     return '<div class="tile">' + (tp ? '<img src="' + tp.data + '" alt="">' : '<span class="ti" aria-hidden="true">' + TILES[k][0] + '</span>') + '<b>' + TILES[k][1] + '</b></div>'; }).join('') + '</div></section>';
   if (c.about) h += '<section><span class="tag">From the hotel</span><div class="card about" data-notr>' + esc(c.about) + '</div></section>';
   const hol = holidayNow(), coming = (D.holidays || []).filter(x => x !== hol);
-  if (c.showPrices !== false) {
+  if (c.showPrices !== false && on('prices') && D.prices && Object.keys(D.prices).length) {
     const types = Object.keys(TYPES).filter(k => (D.types || {})[k] > 0 && D.prices && D.prices[k]);
     h += '<section><h2>Our rooms</h2>' + (hol ? '<div class="card hol"><b>' + esc(hol.name) + '</b><p class="sub">Holiday prices today: up ' + hol.pct + '%.</p></div>' : '') + '<div class="grid">' + types.map(k => {
       const p = D.prices[k], night = hol ? raise(p[0], hol.pct) : p[0], am = (c.amenities || {})[k], thumbs = photosOf(k).slice(0, 4);
@@ -110,7 +111,7 @@ function render() {
       (coming.length ? '<div class="card hol" style="margin-top:14px"><b>Holiday prices coming up</b>' + coming.map(x => '<p class="sub">' + esc(x.name) + ': ' + dayText(dateOf(x.from)) + ' to ' + dayText(dateOf(x.to)) + ', up ' + x.pct + '%.</p>').join('') + '</div>' : '') +
       '<p class="sub">' + (D.prices && D.prices._vat ? 'Prices are before VAT. With a receipt, 15% VAT is added.' : 'Prices include VAT.') + ' Check-out is at 10:00 AM (4:00 on the Ethiopian clock).</p></section>';
   }
-  const sv = c.services || {}, onList = Object.keys(SERVICES).filter(k => !sv[k] || sv[k].on !== false);
+  const sv = c.services || {}, onList = on('services') ? Object.keys(SERVICES).filter(k => !sv[k] || sv[k].on !== false) : [];
   if (onList.length) h += '<section><h2>Guest services</h2><div class="grid">' + onList.map(k => '<div class="card svc"><h3>' + SERVICES[k][0] + '</h3>' +
     (sv[k] && sv[k].text ? '<p class="sub" data-notr>' + esc(sv[k].text) + '</p>' : '<p class="sub">' + SERVICES[k][1] + '</p>') + '</div>').join('') + '</div></section>';
   const am = photosOf('amenity').concat(photosOf('food'));

@@ -117,19 +117,22 @@ function build() {
   const out = [], c = (D && D.content) || {}, now = Date.now();
   const reviews = ((D && D.reviews) || []).filter(v => v.comment);
   if (ONLY_REVIEWS) return reviews.map(v => ({ kind: 'review', v: v, secs: 12 }));
-  const types = D.types || {}, prices = D.prices || {}, list = TYPE_ORDER.filter(k => types[k] && prices[k] && prices[k][0]);
+  const types = D.types || {}, prices = (c.showPrices === false || (c.pages || {}).prices === false) ? {} : D.prices || {}, list = TYPE_ORDER.filter(k => types[k] && prices[k] && prices[k][0]);
   if (list.length) out.push({ kind: 'prices', list: list, secs: 16 });
   (D.holidays || []).filter(h => h.pct).forEach(h => out.push({ kind: 'holiday', h: h, live: msOf(h.from) <= now && now <= msOf(h.to) + 86400000, secs: 12 }));
-  const photos = D.photos || [];
-  const svc = Array.isArray(c.services) && c.services.length ? c.services.map(x => [x.en || '', x.am || '']).filter(x => x[0] || x[1]) : DEF_SVC;
+  const photos = (c.pages || {}).photos === false ? [] : (D.photos || []);
+  /* Guest services as chosen on the staff screen (each can be off); the whole page can be turned off */
+  const pg = c.pages || {}, SK = ['wake', 'shuttle', 'taxi', 'food', 'special'], sv = c.services || {};
+  const svc = pg.services === false ? [] : Array.isArray(sv) ? sv.map(x => [x.en || '', x.am || '']).filter(x => x[0] || x[1])
+    : DEF_SVC.map((x, j) => [sv[SK[j]] && sv[SK[j]].text ? sv[SK[j]].text : x[0], sv[SK[j]] && sv[SK[j]].text ? '' : x[1], SK[j]]).filter(x => !(sv[x[2]] && sv[x[2]].on === false));
   // Mix photos and reviews so the screen keeps changing, with services and prices coming back each round.
   const n = Math.max(photos.length, reviews.length);
   for (let k = 0; k < n; k++) {
     if (photos[k]) out.push({ kind: 'photo', p: photos[k], secs: 9 });
     if (reviews[k]) out.push({ kind: 'review', v: reviews[k], secs: 12 });
-    if (k === 3) out.push({ kind: 'services', svc: svc, secs: 14 });
+    if (k === 3 && svc.length) out.push({ kind: 'services', svc: svc, secs: 14 });
   }
-  if (n <= 3) out.push({ kind: 'services', svc: svc, secs: 14 });
+  if (n <= 3 && svc.length) out.push({ kind: 'services', svc: svc, secs: 14 });
   return out;
 }
 
