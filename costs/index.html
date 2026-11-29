@@ -1904,7 +1904,7 @@ function renderHeader() {
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div></div>';
 }
-function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['fin', 'Finance'], ['staff', 'Staff']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['mine', 'Requests'], ['new', 'New request']]; }
+function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['upkeep', 'Upkeep'], ['fin', 'Finance'], ['staff', 'Staff']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['upkeep', 'Upkeep'], ['mine', 'Requests'], ['new', 'New request']]; }
 function renderTabs() {
   const el = $('#tabs');
   if (!S.user) { el.hidden = true; return; }
@@ -1913,7 +1913,7 @@ function renderTabs() {
   el.hidden = list.length < 2; document.body.classList.toggle('notabs', list.length < 2);
   if (list.length < 2) return;
   el.innerHTML = '<div class="tabs-in">' + list.map(x => {
-    const n = x[0] === 'req' || x[0] === 'mine' ? rq : x[0] === 'duties' ? du : x[0] === 'fin' ? (isOwner() ? finWaiting().length : 0) : x[0] === 'store' ? storeLow().length : 0;
+    const n = x[0] === 'req' || x[0] === 'mine' ? rq : x[0] === 'duties' ? du : x[0] === 'fin' ? (isOwner() ? finWaiting().length : 0) : x[0] === 'store' ? storeLow().length : x[0] === 'upkeep' && window.COSTS_PLUS ? COSTS_PLUS.upkeepAlerts(t).length : 0;
     return '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (n ? '<span class="badge" aria-label="' + n + ' to see">' + n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
@@ -2375,8 +2375,8 @@ function renderMain() {
   const el = $('#main');
   if (!S.user) { el.innerHTML = viewLogin(); return; }
   const v = S.view;
-  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : viewHome())
-    : (v === 'new' ? viewNew() : v === 'mine' ? viewMine() : viewDuties());
+  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : viewHome())
+    : (v === 'new' ? viewNew() : v === 'mine' ? viewMine() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : viewDuties());
   if (!isOwner() && !window.PRACTICE && keptCopies().length) el.innerHTML += backupCard(S.user.id === 'mg');
   if ($('#newReqForm')) updateNew();
 }
@@ -2518,7 +2518,7 @@ function amountOf(s) { const v = String(s).trim().replace(/,/g, ''); if (!v) ret
 function counts(prefix) { const o = {}; let any = 0; LITEMS.forEach(x => { const n = amountOf($('#' + prefix + x[0]).value); o[x[0]] = n > 0 ? Math.round(n) : 0; any += o[x[0]]; }); o.any = any; return o; }
 
 /* ---------- What is shared between phones ---------- */
-const KEEP = ['epoch', 'since', 'expenses', 'staff', 'pays', 'requests', 'bills', 'laundry', 'slippers', 'issues', 'cameras', 'log', 'settings', 'seq'];
+const KEEP = ['epoch', 'since', 'expenses', 'staff', 'pays', 'requests', 'bills', 'laundry', 'slippers', 'issues', 'cameras', 'log', 'settings', 'seq', 'budget', 'suppliers', 'petty', 'upkeep', 'meters'];
 const APP = {
   name: 'costs',
   collect() { if (APP.name === 'store') return STORE || freshStore(); if (APP.name === 'finance') return FIN || freshFin(); const d = { v: 2 }; KEEP.forEach(k => { d[k] = k === 'log' ? S.log.slice(-600) : S[k]; }); return d; },
@@ -3011,5 +3011,7 @@ render();
 setInterval(() => { if (S.user) renderHeader(); }, 15000);
 
 </script>
+<script src="../shared/xlsx.js"></script>
+<script src="plus.js"></script>
 </body>
 </html>
