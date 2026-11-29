@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0E5A43">
 <title>Hotel apps lessons</title>
 <link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../shared/fonts.css">
 <style>
 :root{--bg:#F3F5F2;--card:#fff;--ink:#16211C;--sub:#55625B;--line:#DCE3DE;--acc:#0E5A43;--hl:#ff2d55;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0F1512;--card:#18201C;--ink:#E9EFEB;--sub:#A3B1A9;--line:#2A3530;color-scheme:dark}}
@@ -60,18 +61,46 @@ header .btn.ghost{color:#fff;border-color:rgba(255,255,255,.7)}
 .speed{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font:inherit}
 .sub{color:var(--sub)}
 .credit{font-size:12px;color:var(--sub);margin-top:24px}
+.sbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.sbar input[type=search]{flex:1 1 220px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
+.seg{display:inline-flex;border:1.5px solid var(--acc);border-radius:10px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;min-height:44px;padding:0 14px;display:flex;align-items:center;font-weight:600;color:var(--acc)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button:focus-visible{outline:3px solid #E3B552;outline-offset:-3px}
+@media (prefers-color-scheme:dark){.seg{border-color:#8FD3B6}.seg button{color:#8FD3B6}.seg button[aria-pressed=true]{background:#8FD3B6;color:#0F1512}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{all:unset;cursor:pointer;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);display:flex;align-items:center;font-size:14px}
+.chips button[aria-pressed=true]{border-color:var(--c,var(--acc));background:var(--c,var(--acc));color:#fff}
+.chips button:focus-visible{outline:3px solid #E3B552}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.short{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border-top:5px solid var(--c)}
+.short img{width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;display:block;background:var(--line)}
+.short span{padding:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.3}.short small{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:2px}
+.short:focus-visible{outline:3px solid #E3B552;outline-offset:2px}
+.short:hover{border-color:var(--c)}
+dialog.sv{border:0;padding:0;background:#000;border-radius:16px;max-width:min(420px,94vw);width:100%;overscroll-behavior:contain}
+dialog.sv::backdrop{background:rgba(0,0,0,.75)}
+dialog.sv video{display:block;width:100%;max-height:82vh;background:#000}
+dialog.sv .bar{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:8px;background:#111}
+dialog.sv .bar b{color:#fff;font-size:14px;flex:1;min-width:0}
+.ethi{font-family:"Noto Sans Ethiopic",Inter,sans-serif}
 </style>
 </head>
 <body>
 <header><div class="in"><div><h1 id="title">Hotel apps lessons</h1><p id="subtitle">Learn your job in the apps, one short lesson at a time.</p></div><a class="btn ghost" id="homeBtn" href="#">All roles</a></div></header>
 <main id="main" aria-live="polite"></main>
 <audio id="aud" preload="auto"></audio>
+<dialog class="sv" id="sv" aria-label="Short video"><video id="svv" controls playsinline preload="none"></video><div class="bar"><b id="svt"></b><button class="btn ghost" data-a="svclose" style="color:#fff;border-color:#888">Close</button></div></dialog>
 <script src="data.js"></script>
 <script src="../shared/motion.js" defer></script>
 <script>
 'use strict';
 const R = window.LESSONS || [], $ = s => document.querySelector(s), aud = $('#aud');
 const RELEASE = 'video/';
+const SH = window.SHORTS || [];
+const CREDIT = '<p class="credit">English voice: Kokoro text-to-speech, voice “Heart” (Apache-2.0). Amharic voice: ElevenLabs. Screens show made-up practice guests.</p>';
+const S = { lang: 'en', role: '', q: '' };
+try { S.lang = localStorage.getItem('learn-slang') || (/^am/i.test(navigator.language) ? 'am' : 'en'); } catch (e) { /* none */ }
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const P = { role: null, lesson: null, i: 0, auto: true, rate: 1 };
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('learn-' + k) || 'null'); localStorage.setItem('learn-' + k, JSON.stringify(v)); } catch (e) { return null; } }
@@ -85,10 +114,12 @@ function setHead(t, s, c) { $('#title').textContent = t; $('#subtitle').textCont
 function home() {
   setHead('Hotel apps lessons', 'Pick your job. Each lesson is short, with a voice, real screens and a quiz.');
   $('#homeBtn').hidden = true;
-  $('#main').innerHTML = '<div class="grid">' + R.map(r => { const d = doneSet(r.id).size;
+  const ns = SH.length;
+  $('#main').innerHTML = (ns ? '<a class="card" href="#shorts" style="display:flex;gap:12px;align-items:center;text-decoration:none;border-left:6px solid #E3B552"><span style="font-size:30px" aria-hidden="true">▶</span><span><b style="display:block;font-size:18px">Shorts: one task each</b><span class="sub">' + ns + ' quick videos, under a minute. Find the one task you need. English and አማርኛ.</span></span></a>' : '') +
+    '<div class="grid">' + R.map(r => { const d = doneSet(r.id).size;
     return '<a class="role" href="#' + r.id + '" style="--c:' + r.color + '"><h2>' + esc(r.name) + '</h2><p>' + esc(r.intro) + '</p><div class="meta">' + r.lessons.length + ' lessons · ' + d + ' done</div></a>'; }).join('') + '</div>' +
     '<div class="card" style="margin-top:14px"><h3>How to learn</h3><p class="sub">Watch one lesson a day. Then practise it in the app’s Practice mode (Menu, Practice) until you can do it without looking. The last two lessons of each job are training days: an easy day and the hardest day.</p></div>' +
-    '<p class="credit">Voice: Piper text-to-speech (github.com/rhasspy/piper), voice “Alba” (CC BY 4.0, University of Edinburgh). Screens show made-up practice guests.</p>';
+    CREDIT;
 }
 function roleView(r) {
   setHead(r.name + ' lessons', r.lessons.length + ' lessons. Tap one to start.', r.color);
@@ -97,6 +128,8 @@ function roleView(r) {
   $('#main').innerHTML = '<div class="card" style="--c:' + r.color + '"><p style="margin:0">' + esc(r.intro) + '</p>' +
     '<div class="dl"><button class="btn" data-go="' + r.id + '/' + (r.lessons.find(l => !d.has(l.id)) || r.lessons[0]).id + '">' + (d.size ? 'Continue' : 'Start the first lesson') + '</button>' +
     '<a class="btn ghost" href="pdf/' + file + '-guide.pdf" target="_blank" rel="noopener">Read the PDF guide</a>' +
+    '<a class="btn ghost ethi" href="pdf/' + file + '-guide-am.pdf" target="_blank" rel="noopener" lang="am">PDF በአማርኛ</a>' +
+    (SH.some(x => x.role === r.id) ? '<a class="btn ghost" href="#shorts" data-role="' + r.id + '">Shorts for this job</a>' : '') +
     '<a class="btn ghost" href="' + RELEASE + file + '-lessons.mp4" target="_blank" rel="noopener">Watch the full video</a></div></div>' +
     '<div class="card" style="--c:' + r.color + '"><ul class="list">' + r.lessons.map((l, n) =>
       '<li class="' + (d.has(l.id) ? 'done' : '') + '"><button data-go="' + r.id + '/' + l.id + '"><span class="num">' + (d.has(l.id) ? '✓' : n + 1) + '</span><span class="lt"><b>' + esc(l.title) + (l.kind === 'day' ? '<span class="tag">Training day</span>' : '') + '</b><small>' + l.slides.length + ' steps · ' + esc(l.find) + '</small></span></button></li>').join('') + '</ul></div>';
@@ -159,7 +192,42 @@ document.addEventListener('click', e => {
   else if (k === 'hear') playAudio(null, P.lesson.outro_audio);
 });
 $('#homeBtn').addEventListener('click', e => { e.preventDefault(); stop(); go('#'); });
+function shortsView() {
+  stop(); setHead('Shorts', 'One task, under a minute. Tap to watch.', '#0E5A43'); $('#homeBtn').hidden = false;
+  const am = S.lang === 'am';
+  $('#main').innerHTML = '<div class="sbar"><label for="sq" class="sr" style="position:absolute;left:-9999px">Search shorts</label><input type="search" id="sq" placeholder="' + (am ? 'ፈልግ… ለምሳሌ ቼክ አውት' : 'Search… e.g. check-out, meter, discount') + '" value="' + esc(S.q) + '" autocomplete="off" spellcheck="false">' +
+    '<div class="seg" role="group" aria-label="Language"><button data-lang="en" aria-pressed="' + !am + '">English</button><button data-lang="am" class="ethi" lang="am" aria-pressed="' + am + '">አማርኛ</button></div></div>' +
+    '<div class="chips" role="group" aria-label="Job"><button data-srole="" aria-pressed="' + !S.role + '">All jobs</button>' + R.map(r => '<button data-srole="' + r.id + '" style="--c:' + r.color + '" aria-pressed="' + (S.role === r.id) + '">' + esc(r.name) + '</button>').join('') + '</div>' +
+    '<div id="slist"></div>' + CREDIT;
+  shortsList();
+}
+function shortsList() {
+  const am = S.lang === 'am', q = S.q.trim().toLowerCase();
+  const list = SH.filter(x => (!S.role || x.role === S.role) && x[S.lang] && (!q || (x.title + ' ' + (x.title_am || '')).toLowerCase().includes(q)));
+  const box = $('#slist'); if (!box) return;
+  box.innerHTML = list.length ? '<div class="sgrid">' + list.map(x => { const r = R.find(y => y.id === x.role) || {}; const t = am && x.title_am ? x.title_am : x.title;
+    return '<button class="short" style="--c:' + r.color + '" data-short="' + x.id + '"><img src="shorts/' + x.id + '-' + S.lang + '.webp" alt="" width="270" height="480" loading="lazy"><span' + (am ? ' class="ethi" lang="am"' : '') + '>' + esc(t) + '<small>' + esc(r.name || '') + ' · ' + x[S.lang] + ' s</small></span></button>'; }).join('') + '</div>'
+    : '<p class="sub">' + (am ? 'ምንም አልተገኘም። ሌላ ቃል ይሞክሩ ወይም English ይምረጡ።' : 'Nothing found. Try another word, or pick “All jobs”.') + '</p>';
+}
+function openShort(id) {
+  const x = SH.find(y => y.id === id); if (!x) return;
+  const v = $('#svv'), d = $('#sv'); v.src = 'shorts/' + id + '-' + S.lang + '.mp4';
+  $('#svt').textContent = S.lang === 'am' && x.title_am ? x.title_am : x.title;
+  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  v.play().catch(() => { /* user can press play */ });
+}
+$('#sv').addEventListener('close', () => { const v = $('#svv'); v.pause(); v.removeAttribute('src'); v.load(); });
+document.addEventListener('input', e => { if (e.target.id === 'sq') { S.q = e.target.value; shortsList(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lang],[data-srole],[data-short],[data-role],[data-a="svclose"]'); if (!b) return;
+  if (b.dataset.lang) { S.lang = b.dataset.lang; try { localStorage.setItem('learn-slang', S.lang); } catch (er) { /* none */ } shortsView(); }
+  else if (b.hasAttribute('data-srole')) { S.role = b.dataset.srole; shortsView(); }
+  else if (b.dataset.short) openShort(b.dataset.short);
+  else if (b.dataset.role) S.role = b.dataset.role;
+  else $('#sv').close();
+}, true);
 function route(keep) {
+  if (location.hash === '#shorts') { P.lesson = null; shortsView(); window.scrollTo(0, 0); return; }
   const [rid, lid] = location.hash.slice(1).split('/');
   const r = R.find(x => x.id === rid);
   if (!r) { stop(); home(); return; }
