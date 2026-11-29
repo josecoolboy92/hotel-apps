@@ -101,6 +101,7 @@ const SH = window.SHORTS || [];
 const CREDIT = '<p class="credit">English voice: Kokoro text-to-speech, voice “Heart” (Apache-2.0). Amharic voice: ElevenLabs. Screens show made-up practice guests.</p>';
 const S = { lang: 'en', role: '', q: '' };
 try { S.lang = localStorage.getItem('learn-slang') || (/^am/i.test(navigator.language) ? 'am' : 'en'); } catch (e) { /* none */ }
+const HAS_AM = SH.some(x => x.am); if (!HAS_AM) S.lang = 'en';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const P = { role: null, lesson: null, i: 0, auto: true, rate: 1 };
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('learn-' + k) || 'null'); localStorage.setItem('learn-' + k, JSON.stringify(v)); } catch (e) { return null; } }
@@ -115,7 +116,7 @@ function home() {
   setHead('Hotel apps lessons', 'Pick your job. Each lesson is short, with a voice, real screens and a quiz.');
   $('#homeBtn').hidden = true;
   const ns = SH.length;
-  $('#main').innerHTML = (ns ? '<a class="card" href="#shorts" style="display:flex;gap:12px;align-items:center;text-decoration:none;border-left:6px solid #E3B552"><span style="font-size:30px" aria-hidden="true">▶</span><span><b style="display:block;font-size:18px">Shorts: one task each</b><span class="sub">' + ns + ' quick videos, under a minute. Find the one task you need. English and አማርኛ.</span></span></a>' : '') +
+  $('#main').innerHTML = (ns ? '<a class="card" href="#shorts" style="display:flex;gap:12px;align-items:center;text-decoration:none;border-left:6px solid #E3B552"><span style="font-size:30px" aria-hidden="true">▶</span><span><b style="display:block;font-size:18px">Shorts: one task each</b><span class="sub">' + ns + ' quick videos, under a minute. Find the one task you need.' + (HAS_AM ? ' English and አማርኛ.' : '') + '</span></span></a>' : '') +
     '<div class="grid">' + R.map(r => { const d = doneSet(r.id).size;
     return '<a class="role" href="#' + r.id + '" style="--c:' + r.color + '"><h2>' + esc(r.name) + '</h2><p>' + esc(r.intro) + '</p><div class="meta">' + r.lessons.length + ' lessons · ' + d + ' done</div></a>'; }).join('') + '</div>' +
     '<div class="card" style="margin-top:14px"><h3>How to learn</h3><p class="sub">Watch one lesson a day. Then practise it in the app’s Practice mode (Menu, Practice) until you can do it without looking. The last two lessons of each job are training days: an easy day and the hardest day.</p></div>' +
@@ -196,7 +197,7 @@ function shortsView() {
   stop(); setHead('Shorts', 'One task, under a minute. Tap to watch.', '#0E5A43'); $('#homeBtn').hidden = false;
   const am = S.lang === 'am';
   $('#main').innerHTML = '<div class="sbar"><label for="sq" class="sr" style="position:absolute;left:-9999px">Search shorts</label><input type="search" id="sq" placeholder="' + (am ? 'ፈልግ… ለምሳሌ ቼክ አውት' : 'Search… e.g. check-out, meter, discount') + '" value="' + esc(S.q) + '" autocomplete="off" spellcheck="false">' +
-    '<div class="seg" role="group" aria-label="Language"><button data-lang="en" aria-pressed="' + !am + '">English</button><button data-lang="am" class="ethi" lang="am" aria-pressed="' + am + '">አማርኛ</button></div></div>' +
+    (HAS_AM ? '<div class="seg" role="group" aria-label="Language"><button data-lang="en" aria-pressed="' + !am + '">English</button><button data-lang="am" class="ethi" lang="am" aria-pressed="' + am + '">አማርኛ</button></div>' : '') + '</div>' +
     '<div class="chips" role="group" aria-label="Job"><button data-srole="" aria-pressed="' + !S.role + '">All jobs</button>' + R.map(r => '<button data-srole="' + r.id + '" style="--c:' + r.color + '" aria-pressed="' + (S.role === r.id) + '">' + esc(r.name) + '</button>').join('') + '</div>' +
     '<div id="slist"></div>' + CREDIT;
   shortsList();
