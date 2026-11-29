@@ -3077,7 +3077,7 @@ function receptionDrills() {
 /* ---------- What is shared between phones ---------- */
 const DEFAULT_PRICES = {};
 Object.keys(TYPES).forEach(k => { DEFAULT_PRICES[k] = [TYPES[k].night, TYPES[k].shortStay || 0]; });
-const KEEP = ['epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat'];
+const KEEP = ['epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat', 'rcpt', 'receipts', 'extras', 'resto', 'lost', 'repairs', 'companies', 'discounts', 'cashCounts', 'restoOpen'];
 const APP = {
   name: 'reception',
   collect() {
@@ -3478,5 +3478,6 @@ setInterval(() => {
 }, 15000);
 
 </script>
+<script src="plus.js"></script>
 </body>
 </html>
