@@ -22,7 +22,16 @@ const TYPES = {
   suite_b: 'Suite with balcony', suite: 'Suite', twin_b: 'Twin with balcony', twin: 'Twin',
   queen_b: 'Queen with balcony', standard: 'Standard queen', small: 'Small room'
 };
-const PHOTO_KINDS = Object.assign({ hotel: 'The hotel', amenity: 'Amenities', food: 'Food and drink' }, TYPES);
+const PHOTO_KINDS = Object.assign({ hotel: 'The hotel', amenity: 'Amenities', food: 'Food and drink', romantic: 'Romantic stay', birthday: 'Birthday decor', celebration: 'Celebrations', getaway: 'Weekend getaway', inroom: 'Food to your room', ride: 'Rides' }, TYPES);
+/* Celebrations and getaways the lobby page offers. Stock photos show until the hotel adds its own (Photos tab, same kind). */
+const OCCASIONS = {
+  romantic: ['Romantic stay', 'Rose petals, candles and a quiet room for two. Tell us the date and we prepare the room before you arrive.'],
+  birthday: ['Birthday in your room', 'Balloons, a banner and a cake waiting in the room. Choose the colours and we do the rest.'],
+  celebration: ['Other celebrations', 'Anniversaries, graduations, engagements or good news. We decorate the room and arrange food and drinks.'],
+  getaway: ['Get away from a stressful week', 'A quiet room, hot water, breakfast in bed and no alarm clock. Come on Friday and leave rested.']
+};
+const STOCK = { hotel: 'img/lobby.jpg', romantic: 'img/romantic.jpg', birthday: 'img/birthday.jpg', celebration: 'img/celebration.jpg', getaway: 'img/getaway.jpg', inroom: 'img/inroom.jpg', food: 'img/restaurant.jpg', ride: 'img/ride.jpg' };
+const RIDES = 'Ride, Feres, ZayRide and Yango';
 
 /* Guest services the hotel offers, with the default words for the lobby */
 const SERVICES = {

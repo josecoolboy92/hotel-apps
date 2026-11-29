@@ -182,7 +182,7 @@
   /* When the big clock header scrolls away, a slim bar keeps the time and the menu in reach */
   function miniBar() {
     var top = document.querySelector('.top');
-    if (!top || !('IntersectionObserver' in window)) return;
+    if (!top || !top.querySelector('.now-t') && !document.getElementById('hdr') || !('IntersectionObserver' in window)) return;
     var bar = document.createElement('div'); bar.id = 'm-mini'; bar.setAttribute('aria-hidden', 'true');
     bar.innerHTML = '<div class="mi-in"><span class="mt"></span><span class="mw"></span><button type="button" tabindex="-1">Menu</button></div>';
     document.body.appendChild(bar);

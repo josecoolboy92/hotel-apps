@@ -168,7 +168,18 @@
   }
 
   /* ================= Services: housekeeping, repairs and the restaurant ================= */
-  const SVC_TABS = [['svc', 'Guest services'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant']];
+  const SVC_TABS = [['svc', 'Guest services'], ['asks', 'Lobby requests'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant']];
+  const ASK = { list: null, at: 0 };
+  async function loadAsks() { if (window.PRACTICE) { ASK.list = []; return; } try { const r = await rpc('list_requests', { p_user: NET.user, p_pin: NET.pin }); if (r.ok) { ASK.list = r.requests || []; ASK.at = Date.now(); if (S.view === 'svc' && S.xsvc === 'asks') render(); } } catch (e) { /* tried again */ } }
+  function asksView() {
+    if (!ASK.list || Date.now() - ASK.at > 60000) loadAsks();
+    const K = { room: 'Room', occasion: 'Celebration', food: 'Food', ride: 'Ride' }, L = (ASK.list || []).filter(r => r.status === 'new');
+    let h = '<h2 class="pg">Lobby requests</h2><p class="pgsub">Sent by guests from the lobby page. Call them back.</p>';
+    if (!ASK.list) return h + '<p class="note plain top0">Loading…</p>';
+    h += L.length ? L.map(r => { const i = r.info || {}; return '<div class="card"><h3>' + (K[r.kind] || r.kind) + ': ' + esc(r.name) + '</h3><p class="sub">' + esc([i.occasion, i.type, i.from && 'from ' + i.from, i.to && 'to ' + i.to, i.people && i.people + ' people', i.room && 'room ' + i.room, i.where, i.when].filter(Boolean).join(' · ')) + '</p>' + (i.note ? '<p>“' + esc(i.note) + '”</p>' : '') +
+      '<div class="row" style="margin-top:10px"><a class="btn" href="tel:' + esc(r.phone) + '">Call ' + esc(r.phone) + '</a><button class="btn ghost" data-a="x-askdone" data-u="' + r.id + '">Done</button></div></div>'; }).join('') : '<p class="note plain top0">No new requests.</p>';
+    return h;
+  }
   function svcSeg() { return '<div class="seg seg4 xseg" role="group" aria-label="Services">' + SVC_TABS.map(x => '<label><input type="radio" name="x_svc" value="' + x[0] + '"' + ((S.xsvc || 'svc') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>'; }
   function houseView() {
     const t = now(), cl = S.rooms.filter(r => r.cleanSince), lost = S.lost.slice().reverse();
@@ -245,7 +256,7 @@
   window.viewServices = function () {
     ensure();
     const v = S.xsvc || 'svc';
-    return svcSeg() + (v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : _svc());
+    return svcSeg() + (v === 'asks' ? asksView() : v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : _svc());
   };
   const _report = viewReport;
   window.viewReport = function () { ensure(); return _report() + (S.priv ? '' : sideCharts()); };
@@ -305,6 +316,7 @@
     else if (a === 'x-fixed') { const x = S.repairs.find(r => r.uid === u); if (!x || x.status !== 'open') return; x.status = 'fixed'; x.fixedAt = now(); x.fixedBy = S.user.name; const r = x.roomNo && room(x.roomNo);
       if (r && x.oos && r.status === 'out' && !S.repairs.some(o => o.status === 'open' && o.oos && o.roomNo === x.roomNo)) { r.status = 'free'; r.reason = ''; }
       logIt(S.user.name, 'Repair done' + (x.roomNo ? ' in room ' + rl(x.roomNo) : '') + ': ' + x.what); save(); render(); toast('Marked as fixed.'); }
+    else if (a === 'x-askdone') { el.disabled = true; try { await rpc('set_request_status', { p_user: NET.user, p_pin: NET.pin, p_id: Number(u), p_status: 'done' }); } catch (x) { toast('No connection. Try again.'); } ASK.at = 0; await loadAsks(); render(); }
     else if (a === 'x-restoopen' && adminCanChange()) { S.restoOpen = !!el.checked; save(); }
   });
 

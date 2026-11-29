@@ -58,7 +58,8 @@ function render() {
     return;
   }
   if (STATE === 'done' && PRACTICE) { m.innerHTML = langRow() + '<h1>Practice only</h1><p class="lead">This was a practice code, so the review was not sent. A real guest would now see a thank-you message.</p>'; return; }
-  if (STATE === 'done') { m.innerHTML = langRow() + '<h1>Thank you!</h1><p class="lead">Your review has reached the hotel owner and manager. We hope to welcome you again.</p>'; return; }
+  if (STATE === 'done') { m.innerHTML = langRow() + '<h1>Thank you!</h1><p class="lead">Your review has reached the hotel owner and manager. We hope to welcome you again.</p>' +
+    (GOOD && GOOGLE ? '<div class="card" style="margin-top:18px"><p>Glad you enjoyed your stay! Would you also review us on Google? It helps other travellers find us.</p><a class="btn" style="margin-top:12px" href="' + esc(GOOGLE) + '" target="_blank" rel="noopener">Review us on Google</a></div>' : ''); return; }
   m.innerHTML = langRow() + (PRACTICE ? '<p class="note warn">Practice code from the reception app. Nothing you send here is saved.</p>' : '') + '<h1>How was your stay?</h1><p class="lead">It takes one minute. Every question is optional.</p>' +
     '<form id="revForm" novalidate><div class="err" role="alert" hidden></div>' + RATES.map(r => rateField(r[0], r[1])).join('') +
     '<fieldset><legend>Would you recommend us to a friend?</legend><div class="yn"><label><input type="radio" name="rec" value="yes"><span>Yes</span></label><label><input type="radio" name="rec" value="no"><span>No</span></label></div></fieldset>' +
@@ -85,10 +86,13 @@ document.addEventListener('submit', async e => {
   if (PRACTICE) { STATE = 'done'; render(); window.scrollTo(0, 0); return; }
   try {
     const r = await rpc('submit_review', body);
-    if (r.ok) { STATE = 'done'; render(); window.scrollTo(0, 0); return; }
+    if (r.ok) { const st = [body.p_room_rating, body.p_services_rating, body.p_staff_rating].filter(Boolean); GOOD = (st.length && st.reduce((a, b) => a + b, 0) / st.length >= 4) || body.p_recommend === true;
+      if (GOOD) { try { const p = await rpc('public_outreach_stamp'); void p; const o = await rpc('public_outreach'); GOOGLE = o && o.content && o.content.contact && /^https:\/\//.test(o.content.contact.google || '') ? o.content.contact.google : ''; } catch (x) { GOOGLE = ''; } }
+      STATE = 'done'; render(); window.scrollTo(0, 0); return; }
     STATE = 'bad'; ERR = r.error; render();
   } catch (x) { btn.disabled = false; err.textContent = I18N.t('No connection. Your review was not sent. Try again.'); err.hidden = false; }
 });
+let GOOD = false, GOOGLE = '';
 I18N.onChange = () => { const keep = STATE === 'form' ? { c: ($('#comment') || {}).value, i: ($('#improve') || {}).value, n: ($('#gname') || {}).value, r: RATES.map(r => ($('input[name="r_' + r[0] + '"]:checked') || {}).value), y: ($('input[name="rec"]:checked') || {}).value } : null;
   render();
   if (keep) { $('#comment').value = keep.c || ''; $('#improve').value = keep.i || ''; $('#gname').value = keep.n || ''; keep.r.forEach((x, i) => { if (x) $('input[name="r_' + RATES[i][0] + '"][value="' + x + '"]').checked = true; }); if (keep.y) $('input[name="rec"][value="' + keep.y + '"]').checked = true; paintStars(); } };

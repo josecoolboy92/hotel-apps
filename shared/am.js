@@ -2536,3 +2536,44 @@ window.AM_PATTERNS.unshift(
 ["Added a night to room (\\S+), to be paid before 7:00 PM", "ለክፍል $1 አንድ ሌሊት ተጨምሯል፣ ከምሽቱ 1:00 በፊት የሚከፈል"],
 ["Took (.+) for room (\\S+) by (cash|bank transfer|Telebirr), (With receipt|No receipt)", "ለክፍል $2 $1 በ$3 ተቀብሏል፣ $4"]
 );
+
+/* 1.6: lobby page, receptions, costs upkeep */
+Object.assign(window.AM_DICT, {
+"Ask for a room": "ክፍል ይጠይቁ", "Call us": "ይደውሉልን", "Telegram": "ቴሌግራም", "Offers": "ልዩ ቅናሾች", "Offer": "ቅናሽ", "Ask about this": "ስለዚህ ይጠይቁ",
+"Make it special": "ልዩ ያድርጉት", "Tell us what you are celebrating. We prepare the room before you arrive.": "ምን እንደሚያከብሩ ይንገሩን። ከመድረስዎ በፊት ክፍሉን እናዘጋጃለን።",
+"Plan it with us": "ከእኛ ጋር ያቅዱት", "Romantic stay": "የፍቅር ቆይታ",
+"Rose petals, candles and a quiet room for two. Tell us the date and we prepare the room before you arrive.": "የጽጌረዳ ቅጠሎች፣ ሻማዎች እና ለሁለት ጸጥ ያለ ክፍል። ቀኑን ይንገሩን፤ ከመድረስዎ በፊት ክፍሉን እናዘጋጃለን።",
+"Birthday in your room": "የልደት በዓል በክፍልዎ", "Balloons, a banner and a cake waiting in the room. Choose the colours and we do the rest.": "ፊኛዎች፣ የመልካም ልደት ጽሑፍ እና ኬክ በክፍሉ ይጠብቅዎታል። ቀለሞቹን ይምረጡ፣ ቀሪውን እኛ እንሰራለን።",
+"Other celebrations": "ሌሎች በዓላት", "Anniversaries, graduations, engagements or good news. We decorate the room and arrange food and drinks.": "የጋብቻ ዓመታዊ በዓል፣ ምረቃ፣ ቀለበት ወይም መልካም ዜና። ክፍሉን እናስጌጣለን፣ ምግብና መጠጥም እናዘጋጃለን።",
+"Get away from a stressful week": "ከአስጨናቂ ሳምንት ዕረፍት", "A quiet room, hot water, breakfast in bed and no alarm clock. Come on Friday and leave rested.": "ጸጥ ያለ ክፍል፣ ሙቅ ውሃ፣ አልጋ ላይ ቁርስ፣ ማንቂያ ሰዓት የለም። አርብ ይምጡ፣ አርፈው ይሂዱ።",
+"While you stay": "በቆይታዎ ወቅት", "Food to your room": "ምግብ ወደ ክፍልዎ",
+"We can also order for you from nearby restaurants, or from any place you choose, and bring it to your room.": "እንዲሁም በአቅራቢያ ካሉ ምግብ ቤቶች ወይም ከመረጡት ቦታ አዝዘን ወደ ክፍልዎ እናመጣለን።",
+"Our restaurant is open: order from the menu and we bring it up. We can also order for you from nearby restaurants, or from any place you choose, and bring it to your room.": "የእኛ ምግብ ቤት ክፍት ነው፤ ከምናሌው ይዘዙ፣ ወደ ክፍልዎ እናመጣለን። እንዲሁም በአቅራቢያ ካሉ ምግብ ቤቶች ወይም ከመረጡት ቦታ አዝዘን ወደ ክፍልዎ እናመጣለን።",
+"Order food": "ምግብ ይዘዙ", "See the menu": "ምናሌውን ይመልከቱ", "Rides around the city": "በከተማው ውስጥ ትራንስፖርት",
+"Reception calls a car for you with Ride, Feres, ZayRide and Yango, or a meter taxi, at any hour.": "እንግዳ ተቀባዩ በራይድ፣ ፈረስ፣ ዛይራይድ ወይም ያንጎ፣ ወይም በሜትር ታክሲ በማንኛውም ሰዓት መኪና ይጠራልዎታል።",
+"Ask for a ride": "መኪና ይጠይቁ", "Menu": "ምናሌ", "Order to your room": "ወደ ክፍልዎ ይዘዙ", "Find us": "ያግኙን", "Directions": "አቅጣጫ",
+"Ask about this room": "ስለዚህ ክፍል ይጠይቁ", "Ask reception or send a request for the price and free rooms on your dates.": "ለዋጋ እና በቀናትዎ ስለሚገኙ ክፍሎች እንግዳ ተቀባዩን ይጠይቁ ወይም ጥያቄ ይላኩ።",
+"Plan a celebration": "በዓል ያቅዱ", "Your name": "ስምዎ", "Arriving": "የሚደርሱበት ቀን", "Leaving": "የሚወጡበት ቀን", "How many people": "ስንት ሰው", "What for": "ለምን",
+"What would you like, and from where?": "ምን ይፈልጋሉ፣ ከየት?", "Room number (if you are staying)": "የክፍል ቁጥር (እዚህ የሚያርፉ ከሆነ)", "Where to?": "ወዴት?", "When?": "መቼ?",
+"Anything else": "ሌላ ነገር", "Send": "ይላኩ", "Reception gets this at once and calls you back. Prices are given on the phone.": "እንግዳ ተቀባዩ ወዲያውኑ ይደርሰዋል፣ መልሶ ይደውልልዎታል። ዋጋ በስልክ ይነገራል።",
+"Write your name.": "ስምዎን ይጻፉ።", "Write a phone number we can call.": "የምንደውልበትን ስልክ ቁጥር ይጻፉ።", "The leaving day must be after the arriving day.": "የሚወጡበት ቀን ከሚደርሱበት ቀን በኋላ መሆን አለበት።",
+"Sending…": "በመላክ ላይ…", "Thank you": "እናመሰግናለን", "Reception has your request and will call you soon.": "እንግዳ ተቀባዩ ጥያቄዎን ተቀብሏል፣ በቅርቡ ይደውልልዎታል።",
+"You have sent several requests today. Please call us instead.": "ዛሬ ብዙ ጥያቄዎች ልከዋል። እባክዎ በስልክ ይደውሉልን።", "Something went wrong. Please call us instead.": "ችግር ተፈጥሯል። እባክዎ በስልክ ይደውሉልን።",
+"Rest, celebrate and feel at home.": "ያርፉ፣ ያክብሩ፣ እንደ ቤትዎ ይሰማዎት።",
+"Glad you enjoyed your stay! Would you also review us on Google? It helps other travellers find us.": "ቆይታዎ ስለተደሰቱ ደስ ብሎናል! በGoogle ላይም አስተያየት ይሰጡናል? ሌሎች መንገደኞች እንዲያገኙን ይረዳል።",
+"Review us on Google": "በGoogle ላይ ይገምግሙን",
+"New here? How to use this app: short lessons and videos": "አዲስ ነዎት? መተግበሪያውን እንዴት እንደሚጠቀሙ፦ አጫጭር ትምህርቶችና ቪዲዮዎች", "Up to date.": "ሁሉም የቅርብ ጊዜው ነው።",
+"Calendar": "የቀን መቁጠሪያ", "Booking calendar": "የቦታ ማስያዣ የቀን መቁጠሪያ", "The next 14 days. Scroll sideways to see more days.": "የሚቀጥሉት 14 ቀናት። ተጨማሪ ቀናት ለማየት ወደ ጎን ይጎትቱ።",
+"Lobby requests": "ከሎቢ ገጹ የመጡ ጥያቄዎች", "Housekeeping": "የክፍል ጽዳት", "Repairs": "ጥገና", "Restaurant": "ምግብ ቤት", "Lost and found": "የጠፉና የተገኙ ዕቃዎች",
+"Laundry and minibar": "ላውንድሪ እና ሚኒባር", "Paid apart from the room. Not counted in the hotel’s room money.": "ከክፍሉ ተለይቶ ይከፈላል። በሆቴሉ የክፍል ገቢ ውስጥ አይቆጠርም።",
+"Add laundry or minibar": "ላውንድሪ ወይም ሚኒባር ጨምር", "Discount": "ቅናሽ", "Ask the owner for a discount": "ከባለቤቱ ቅናሽ ጠይቅ", "Give a discount": "ቅናሽ ስጥ",
+"Any discount needs the owner’s approval before it counts.": "ማንኛውም ቅናሽ ከመቆጠሩ በፊት የባለቤቱን ፈቃድ ይፈልጋል።", "Company account": "የድርጅት ሂሳብ", "Ask to add a company": "ድርጅት እንዲጨመር ጠይቅ", "Add a company": "ድርጅት ጨምር",
+"Receipts & approvals": "ደረሰኞች እና ፈቃዶች", "Receipt details": "የደረሰኝ ዝርዝሮች", "Count the cash": "ጥሬ ገንዘቡን ቁጠር", "Cash you counted, in birr": "የቆጠሩት ጥሬ ገንዘብ፣ በብር",
+"Save the count and finish": "ቆጠራውን አስቀምጥና ጨርስ", "Why is it different?": "ለምን ተለየ?", "The app expects": "መተግበሪያው የሚጠብቀው", "Report the repair": "ጥገናውን አሳውቅ", "Fixed": "ተጠግኗል",
+"Record the sale": "ሽያጩን መዝግብ", "Laundry, minibar and restaurant": "ላውንድሪ፣ ሚኒባር እና ምግብ ቤት", "Discounts waiting": "ፈቃድ የሚጠብቁ ቅናሾች", "Companies": "ድርጅቶች",
+"Upkeep": "እንክብካቤ", "Meters": "ቆጣሪዎች", "Servicing": "ሰርቪስ", "Petty cash": "ጥቃቅን ወጪ", "Suppliers": "አቅራቢዎች", "Budget": "በጀት",
+"Water meter": "የውሃ ቆጣሪ", "Electricity meter": "የኤሌክትሪክ ቆጣሪ", "Save the reading": "ንባቡን አስቀምጥ", "Water truck fill-ups": "የውሃ ቦቴ ሙሌቶች", "Record the fill-up": "ሙሌቱን መዝግብ",
+"Service schedule": "የሰርቪስ መርሐ ግብር", "Done today": "ዛሬ ተሰርቷል", "Suppliers and prices": "አቅራቢዎችና ዋጋዎች", "Save the price": "ዋጋውን አስቀምጥ", "Export to Excel": "ወደ Excel ላክ",
+"E-receipts": "ኤሌክትሮኒክ ደረሰኞች", "Laundry & restaurant": "ላውንድሪ እና ምግብ ቤት", "Visitors": "ጎብኚዎች", "Requests": "ጥያቄዎች", "Electronic receipts": "ኤሌክትሮኒክ ደረሰኞች"
+});
+window.AM_PATTERNS.push(["Until (.+)", "እስከ $1"]);
