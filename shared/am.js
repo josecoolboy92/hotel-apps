@@ -2577,3 +2577,43 @@ Object.assign(window.AM_DICT, {
 "E-receipts": "ኤሌክትሮኒክ ደረሰኞች", "Laundry & restaurant": "ላውንድሪ እና ምግብ ቤት", "Visitors": "ጎብኚዎች", "Requests": "ጥያቄዎች", "Electronic receipts": "ኤሌክትሮኒክ ደረሰኞች"
 });
 window.AM_PATTERNS.push(["Until (.+)", "እስከ $1"]);
+
+/* 1.7: rules & watch, damage price list, waivers and pay later, help and emergency */
+Object.assign(window.AM_DICT, {
+"Rules & watch": "ደንቦች እና ክትትል", "Stay times": "የቆይታ ሰዓቶች", "Reception staffing": "የእንግዳ ተቀባይ ሠራተኞች", "Watch": "ክትትል", "Room check": "የክፍል ፍተሻ",
+"Hotel contacts for emergencies": "ለአደጋ ጊዜ የሆቴሉ ስልኮች", "Hotel contacts": "የሆቴሉ ስልኮች", "Save the times": "ሰዓቶቹን አስቀምጥ", "Back to the usual times": "ወደ ተለመዱት ሰዓቶች መልስ",
+"The hotel day starts": "የሆቴሉ ቀን ይጀምራል", "Exit time for night guests": "የአዳር እንግዶች መውጫ ሰዓት", "Free extra time ends": "ነፃ ተጨማሪ ጊዜ ያበቃል", "Short stays end": "የአጭር ቆይታ ማብቂያ",
+"Late short stays start": "ዘግይቶ የሚጀምር አጭር ቆይታ", "…may stay until": "…እስከዚህ መቆየት ይችላል", "Longest short stay, in hours": "ረጅሙ አጭር ቆይታ፣ በሰዓት", "Minutes for cleaning a room": "ክፍል ለማጽዳት ደቂቃዎች",
+"Two receptionists take turns": "ሁለት እንግዳ ተቀባዮች ይፈራረቃሉ", "Past the exit time now": "አሁን የመውጫ ሰዓት ያለፈባቸው", "By receptionist": "በእንግዳ ተቀባይ", "Nobody.": "ማንም የለም።", "None.": "የለም።",
+"Save the room check": "የክፍል ፍተሻውን አስቀምጥ", "Recent room checks": "የቅርብ ጊዜ የክፍል ፍተሻዎች", "Not checked": "አልታየም", "Empty and clean": "ባዶ እና ንጹህ", "Guest or belongings inside": "እንግዳ ወይም ዕቃ አለ",
+"Used, not cleaned": "ተጠቅመውበታል፣ አልጸዳም", "Being cleaned": "እየጸዳ ነው", "Note": "ማስታወሻ", "Optional": "ካስፈለገ", "Save the contacts": "ስልኮቹን አስቀምጥ", "Name": "ስም", "Phone": "ስልክ",
+"Damage price list": "የጉዳት ዋጋ ዝርዝር", "Save the price list": "የዋጋ ዝርዝሩን አስቀምጥ", "New item": "አዲስ ዕቃ", "Price in birr": "ዋጋ በብር", "Remove": "አስወግድ", "Recent changes": "የቅርብ ጊዜ ለውጦች",
+"With and without a receipt": "በደረሰኝ እና ያለ ደረሰኝ", "No receipt": "ያለ ደረሰኝ", "With receipt": "በደረሰኝ", "Room type": "የክፍል ዓይነት", "Who may change room prices": "የክፍል ዋጋ ማን መቀየር ይችላል",
+"The owner and the manager": "ባለቤቱ እና ሥራ አስኪያጁ", "Only the owner": "ባለቤቱ ብቻ", "Damage or loss": "ጉዳት ወይም መጥፋት", "Something else (write it)": "ሌላ ነገር (ይጻፉ)", "How many": "ስንት", "Penalty in birr": "ቅጣት በብር",
+"What was it?": "ምን ነበር?", "Add another penalty": "ሌላ ቅጣት ጨምር", "None": "ምንም",
+"Waive or pay later": "ይቅርታ ወይም በኋላ ክፍያ", "Ask for approval": "ፈቃድ ጠይቅ", "Ask to waive or pay later": "ይቅርታ ወይም በኋላ ክፍያ ጠይቅ", "Waive part of the bill": "ከሂሳቡ በከፊል ይቅር በል",
+"Pay the rest later": "ቀሪውን በኋላ ይክፈሉ", "Amount in birr": "መጠን በብር", "Why?": "ለምን?", "Guest’s phone": "የእንግዳው ስልክ", "Will pay by": "የሚከፍሉበት ቀን", "Send for approval": "ለፈቃድ ላክ",
+"Approve and apply": "አጽድቅና ተግብር", "Approve": "አጽድቅ", "Refuse": "እምቢ", "Waivers and pay later": "ይቅርታዎች እና በኋላ ክፍያ", "Decided": "የተወሰኑ", "Nothing waiting.": "የሚጠብቅ የለም።",
+"Money owed by guests": "እንግዶች ያለባቸው ዕዳ", "Record a payment": "ክፍያ መዝግብ", "Record the payment": "ክፍያውን መዝግብ", "How the guest pays": "እንግዳው የሚከፍልበት መንገድ", "Nobody owes the hotel money.": "ለሆቴሉ ዕዳ ያለበት የለም።",
+"Nothing is owed right now.": "አሁን የሚከፈል ዕዳ የለም።", "late": "ዘግይቷል",
+"Help and emergency": "እርዳታ እና አደጋ", "Emergency numbers": "የአደጋ ጊዜ ስልኮች", "Emergency": "አደጋ", "Police": "ፖሊስ", "Ambulance": "አምቡላንስ", "Fire": "እሳት", "Electricity": "መብራት",
+"Any emergency": "ማንኛውም አደጋ", "Ethiopian Red Cross": "የኢትዮጵያ ቀይ መስቀል", "Fire and rescue": "እሳት እና አደጋ መከላከል", "Ethiopian Electric Utility: power cuts and danger": "የኢትዮጵያ ኤሌክትሪክ አገልግሎት፦ መብራት መቋረጥ እና አደጋ",
+"Tap a number to call. In danger, call first, then tell the owner.": "ለመደወል ቁጥሩን ይንኩ። አደጋ ላይ ከሆኑ መጀመሪያ ይደውሉ፣ ከዚያ ለባለቤቱ ይንገሩ።",
+"Send a red flag to the owner and the manager": "ለባለቤቱ እና ለሥራ አስኪያጁ የአደጋ ምልክት ይላኩ", "What is happening?": "ምን እየሆነ ነው?", "Room or place": "ክፍል ወይም ቦታ", "Message": "መልዕክት", "Send now": "አሁን ላክ",
+"It goes at once to the hotel’s Telegram, with your name and the time.": "ወዲያውኑ ከስምዎ እና ከሰዓቱ ጋር ወደ ሆቴሉ ቴሌግራም ይሄዳል።", "Sign in first to send a message. You can call without signing in.": "መልዕክት ለመላክ መጀመሪያ ይግቡ። ሳይገቡ መደወል ይችላሉ።",
+"Fire or smoke": "እሳት ወይም ጭስ", "Injury or illness": "ጉዳት ወይም ሕመም", "Fight or threat": "ጠብ ወይም ማስፈራራት", "Theft or missing money": "ስርቆት ወይም የጠፋ ገንዘብ", "A guest problem": "የእንግዳ ችግር",
+"Broken or dangerous": "የተሰበረ ወይም አደገኛ", "Something is not right": "የሆነ ነገር ልክ አይደለም", "Other": "ሌላ",
+"Linen and stays": "አንሶላ እና ቆይታዎች", "Day": "ቀን", "Stays ended": "ያበቁ ቆይታዎች", "Staying on": "የቀጠሉ", "Sheets expected": "የሚጠበቁ አንሶላዎች", "Sheets collected": "የተሰበሰቡ አንሶላዎች",
+"Sheets per stay that ends": "በሚያበቃ ቆይታ አንሶላ", "Sheets per room staying on, each day": "ለቀጠለ ክፍል በቀን አንሶላ", "Extra allowed per day": "በቀን የሚፈቀድ ተጨማሪ", "The sheets match the stays.": "አንሶላዎቹ ከቆይታዎቹ ጋር ይመሳሰላሉ።"
+});
+window.AM_PATTERNS.push(["Only (.+) works", "$1 ብቻ ይሠራል"], ["(\\d+) min past (.+)", "$2 ካለፈ $1 ደቂቃ"]);
+Object.assign(window.AM_DICT, {
+"Stay times, staffing, the watch on the stay rules, room checks and emergency contacts.": "የቆይታ ሰዓቶች፣ ሠራተኞች፣ የደንቦች ክትትል፣ የክፍል ፍተሻ እና የአደጋ ጊዜ ስልኮች።",
+"The last 30 days. None of this proves anything by itself; it shows where to look. A room that is sold again without a booking usually shows up as a check-out just before a charge, a short stay that “left early”, linen that does not match the stays (in the Costs app), or a room check that does not match.": "ያለፉት 30 ቀናት። ይህ በራሱ ምንም አያረጋግጥም፤ የት መመልከት እንዳለብዎ ያሳያል። ያለ ምዝገባ እንደገና የተሸጠ ክፍል ብዙውን ጊዜ የሚታየው ከክፍያ ጥቂት ቀደም ብሎ በሚደረግ ቼክ አውት፣ “ቀድሞ በወጣ” አጭር ቆይታ፣ ከቆይታዎቹ ጋር በማይመሳሰል አንሶላ (በወጪ መተግበሪያ)፣ ወይም በማይመሳሰል የክፍል ፍተሻ ነው።",
+"Walk the floors, or look into a few rooms without warning. Mark only the rooms you looked into. Anything that does not match the app goes to Telegram at once.": "ፎቆቹን ይዙሩ፣ ወይም ሳያስጠነቅቁ ጥቂት ክፍሎችን ይመልከቱ። ያዩዋቸውን ክፍሎች ብቻ ይምረጡ። ከመተግበሪያው ጋር የማይመሳሰል ነገር ወዲያውኑ ወደ ቴሌግራም ይሄዳል።",
+"No hotel numbers yet. The owner or the manager adds them in Reception: Admin, Rules & watch.": "ገና የሆቴል ስልኮች የሉም። ባለቤቱ ወይም ሥራ አስኪያጁ በእንግዳ ተቀባይ፦ አስተዳደር፣ ደንቦች እና ክትትል ውስጥ ይጨምራቸዋል።",
+"Optional. For example: room 12, the gate": "ካስፈለገ። ለምሳሌ፦ ክፍል 12፣ በሩ",
+"Only the manager or the owner can let a guest off part of the bill, or let them pay the rest later. Every step is logged.": "እንግዳን ከሂሳቡ በከፊል ይቅር ማለት ወይም ቀሪውን በኋላ እንዲከፍሉ መፍቀድ የሚችሉት ሥራ አስኪያጁ ወይም ባለቤቱ ብቻ ናቸው። እያንዳንዱ እርምጃ ይመዘገባል።",
+"Prices come from the hotel’s damage price list. Choose “Something else” only for things not on the list. The owner reviews every penalty.": "ዋጋዎቹ ከሆቴሉ የጉዳት ዋጋ ዝርዝር ይመጣሉ። በዝርዝሩ ላይ ለሌሉ ነገሮች ብቻ “ሌላ ነገር” ይምረጡ። ባለቤቱ እያንዳንዱን ቅጣት ይገመግማል።",
+"If a receptionist also does manager work, give them the manager password and let them sign in as the Manager for that work. One account never holds two jobs, so the records always show who did what.": "እንግዳ ተቀባይ የሥራ አስኪያጅ ሥራም ከሠራ የሥራ አስኪያጁን የይለፍ ቃል ይስጡትና ለዚያ ሥራ እንደ ሥራ አስኪያጅ ይግባ። አንድ መለያ ሁለት ሥራ አይይዝም፤ ስለዚህ መዝገቡ ማን ምን እንዳደረገ ሁልጊዜ ያሳያል።"
+});

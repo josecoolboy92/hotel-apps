@@ -322,6 +322,7 @@
 
   document.addEventListener('submit', e => {
     const f = e.target, id = f.id;
+    if (/^x(Times|Dmg|Spot|Con|Wv|Debt)Form$/.test(id)) return; /* handled in plus2.js */
     if (!/^x[A-Z]/.test(id)) {
       /* Check-out waits until laundry and minibar are paid */
       if (id === 'outForm') { const bk = activeBooking(S.sheet && S.sheet.no); if (bk && exOwed(bk) > 0) { e.stopImmediatePropagation(); e.preventDefault(); showErrors(['Take ' + birr(exOwed(bk)) + ' for laundry and minibar first (in the room, under “Laundry and minibar”).'], f); } }

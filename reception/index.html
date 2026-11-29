@@ -495,12 +495,40 @@ setTimeout(syncClock, 800); setInterval(syncClock, 10 * 60000);
 function hotelTime(realMs) { return new Date(realMs + TZ_MS); }
 
 /* Cut-off times, in minutes after midnight. */
-const DAY_START = 7 * 60 + 30;        // 7:30 AM: the hotel day changes
-const EXIT_MIN = 10 * 60;             // 10:00 AM: normal exit
-const NOON_MIN = 12 * 60;             // 12:00 noon: last free extra time
-const SHORT_END = 15 * 60;            // 3:00 PM: short stays end
-const SHORT_LATE_FROM = 14 * 60 + 30; // 2:30 PM: a short stay booked from now runs to 4:00 PM
-const CLEAN_TARGET = 30;              // minutes allowed for cleaning
+/* The owner can change these in Admin, Rules & watch. The numbers below are the defaults. */
+let DAY_START = 7 * 60 + 30;        // 7:30 AM: the hotel day changes
+let EXIT_MIN = 10 * 60;             // 10:00 AM: normal exit
+let NOON_MIN = 12 * 60;             // 12:00 noon: last free extra time
+let SHORT_END = 15 * 60;            // 3:00 PM: short stays end
+let SHORT_LATE_FROM = 14 * 60 + 30; // 2:30 PM: a short stay booked from now runs to SHORT_LATE_TO
+let SHORT_LATE_TO = 16 * 60;        // 4:00 PM
+let SHORT_MAX_H = 0;                // a short stay may last at most this many hours (0: no limit)
+let CLEAN_TARGET = 30;              // minutes allowed for cleaning
+const TIMES0 = { dayStart: 450, exit: 600, noon: 720, shortEnd: 900, lateFrom: 870, lateTo: 960, shortMax: 0, clean: 30 };
+/* Checks a set of times. Returns a list of problems, empty when the times make sense. */
+function timesErrors(x) {
+  const e = [], ok = v => Number.isInteger(v) && v >= 0 && v < 1440;
+  ['dayStart', 'exit', 'noon', 'shortEnd', 'lateFrom', 'lateTo'].forEach(k => { if (!ok(x[k])) e.push('A time is missing.'); });
+  if (e.length) return [e[0]];
+  if (!(x.dayStart < x.exit)) e.push('The exit time must be after the start of the hotel day.');
+  if (!(x.exit <= x.noon)) e.push('The free extra time must end at or after the exit time.');
+  if (!(x.dayStart < x.shortEnd)) e.push('Short stays must end after the start of the hotel day.');
+  if (!(x.dayStart < x.lateFrom && x.lateFrom <= x.shortEnd)) e.push('The late short-stay window must start between the start of the day and the end of short stays.');
+  if (!(x.lateTo >= x.shortEnd && x.lateTo <= x.shortEnd + 180)) e.push('A late short stay must end at or after the normal end, and at most 3 hours later.');
+  if (!(Number.isInteger(x.shortMax) && x.shortMax >= 0 && x.shortMax <= 12)) e.push('The longest short stay is 0 (no limit) to 12 hours.');
+  if (!(Number.isInteger(x.clean) && x.clean >= 10 && x.clean <= 120)) e.push('Cleaning time is 10 to 120 minutes.');
+  return e;
+}
+function applyTimes() {
+  const x = Object.assign({}, TIMES0, S.times || {});
+  if (timesErrors(x).length) return;
+  DAY_START = x.dayStart; EXIT_MIN = x.exit; NOON_MIN = x.noon; SHORT_END = x.shortEnd; SHORT_LATE_FROM = x.lateFrom; SHORT_LATE_TO = x.lateTo; SHORT_MAX_H = x.shortMax; CLEAN_TARGET = x.clean;
+}
+/* A time of day, in minutes after midnight, on both clocks */
+function atMin(d, m) { return at(d, Math.floor(m / 60), m % 60); }
+function TT(m) { return m === 720 ? '12:00 noon' : fmtTime(atMin(new Date(0), m)); }
+function TE(m) { return ethClock(atMin(new Date(0), m)); }
+function TB(m) { return TT(m) + ' (' + TE(m) + ' Eth.)'; }
 const HANDOVER_MIN = 30;              // minutes the next worker has to sign in after a handover
 
 function at(d, h, m) { const x = new Date(d); x.setUTCHours(h, m, 0, 0); return x; }
@@ -511,17 +539,21 @@ function round2(n) { return Math.round(n * 100) / 100; }
 function minsSince(from, t) { return Math.max(0, Math.floor((t - from) / 60000)); }
 
 /* A booking before 7:30 AM belongs to the night before and ends at 10:00 AM the same morning. */
-function firstExit(inAt) { return mins(inAt) < DAY_START ? at(inAt, 10, 0) : at(addDays(inAt, 1), 10, 0); }
+function firstExit(inAt) { return mins(inAt) < DAY_START ? atMin(inAt, EXIT_MIN) : atMin(addDays(inAt, 1), EXIT_MIN); }
 function nightExit(inAt, nights) { return addDays(firstExit(inAt), nights - 1); }
-function noonOf(d) { return at(d, 12, 0); }
-function hotelDayStart(d) { return mins(d) < DAY_START ? at(addDays(d, -1), 7, 30) : at(d, 7, 30); }
+function noonOf(d) { return atMin(d, NOON_MIN); }
+function hotelDayStart(d) { return mins(d) < DAY_START ? atMin(addDays(d, -1), DAY_START) : atMin(d, DAY_START); }
 
 function shortAllowed(typeKey, t) {
   const m = mins(t);
   return !!TYPES[typeKey].shortStay && m >= DAY_START && m < SHORT_END;
 }
 /* Booked between 2:30 PM and 2:59 PM: one extra hour, to 4:00 PM. The only exception. */
-function shortLimit(t) { return mins(t) >= SHORT_LATE_FROM ? at(t, 16, 0) : at(t, 15, 0); }
+function shortLimit(t) {
+  const end = mins(t) >= SHORT_LATE_FROM ? atMin(t, SHORT_LATE_TO) : atMin(t, SHORT_END);
+  if (SHORT_MAX_H > 0) { const cap = new Date(t.getTime() + SHORT_MAX_H * 3600000); if (cap < end) return cap; }
+  return end;
+}
 
 /* VAT is calculated down from the price, so the total stays the price. */
 function vatSplit(amount) { const vat = round2(amount * 15 / 115); return { vat: vat, base: round2(amount - vat) }; }
@@ -569,7 +601,7 @@ function applyRules(bookings, now) {
       let guard = 0;
       while (now > noonOf(b.exitAt) && guard++ < 90) {
         const when = noonOf(b.exitAt);
-        b.charges.push({ label: 'Not out by 12:00 noon: next day charged', amount: b.rate, at: when, auto: true });
+        b.charges.push({ label: 'Not out by ' + TT(NOON_MIN) + ': next day charged', amount: b.rate, at: when, auto: true });
         b.nights += 1; b.exitAt = addDays(b.exitAt, 1);
         events.push({ kind: 'noon', at: when, roomNo: b.roomNo, text: 'Room ' + rl(b.roomNo) + ': not out by noon, next day charged' });
       }
@@ -966,7 +998,7 @@ function book(d, when, who) {
   }
   pay(b, total(b), d.how, b.inAt, who);
   S.bookings.push(b);
-  if (d.tentative) { b.tentative = true; logIt(who, 'Booked room ' + rl(r.no) + ' for the next guest, ' + guestName(b) + '. Tentative until 12:00 noon', b.inAt); }
+  if (d.tentative) { b.tentative = true; logIt(who, 'Booked room ' + rl(r.no) + ' for the next guest, ' + guestName(b) + '. Tentative until ' + TT(NOON_MIN), b.inAt); }
   else { r.status = 'occupied'; logIt(who, 'Booked room ' + rl(r.no) + ' for ' + guestName(b), b.inAt); }
   return b;
 }
@@ -1080,10 +1112,10 @@ function stayNote(b, t) {
     return ['warn', 'Short stay. The guest must leave by ' + bothClocks(b.limitAt) + ': ' + left + ' minutes left. After that it is charged as a full day.'];
   }
   if (sameDay(b.exitAt, t)) {
-    if (mins(t) < EXIT_MIN) return ['warn', 'Due out today at 10:00 AM (4:00 Eth.).'];
-    return ['bad', 'Past 10:00 AM. Extra time is free until 12:00 noon (6:00 Eth.). After that the system charges the next day.'];
+    if (mins(t) < EXIT_MIN) return ['warn', 'Due out today at ' + TB(EXIT_MIN) + '.'];
+    return ['bad', 'Past ' + TT(EXIT_MIN) + '. Extra time is free until ' + TB(NOON_MIN) + '. After that the system charges the next day.'];
   }
-  return ['plain', 'Exit is on ' + fmtDay(b.exitAt) + ' at 10:00 AM (4:00 Eth.).'];
+  return ['plain', 'Exit is on ' + fmtDay(b.exitAt) + ' at ' + TB(EXIT_MIN) + '.'];
 }
 function handoverText(t) {
   if (!S.handover) return null;
@@ -1109,9 +1141,9 @@ function alertList(t) {
       list.push({ cls: 'occ', room: b.roomNo, text: 'Short stay ends at ' + bothClocks(b.limitAt) + '. ' + left + ' minutes left.' });
     } else if (sameDay(b.exitAt, t)) {
       const m = mins(t);
-      if (m < EXIT_MIN) list.push({ cls: 'occ', room: b.roomNo, text: 'Due out at 10:00 AM (4:00 Eth.).' });
-      else if (m < NOON_MIN - 30) list.push({ cls: 'occ', room: b.roomNo, text: 'Late exit. Free extra time ends at 12:00 noon (6:00 Eth.).' });
-      else list.push({ cls: 'occ', room: b.roomNo, text: 'Not marked vacated. At 12:00 noon the system charges the next day.' });
+      if (m < EXIT_MIN) list.push({ cls: 'occ', room: b.roomNo, text: 'Due out at ' + TB(EXIT_MIN) + '.' });
+      else if (m < NOON_MIN - 30) list.push({ cls: 'occ', room: b.roomNo, text: 'Late exit. Free extra time ends at ' + TB(NOON_MIN) + '.' });
+      else list.push({ cls: 'occ', room: b.roomNo, text: 'Not marked vacated. At ' + TT(NOON_MIN) + ' the system charges the next day.' });
     }
     const d = due(b);
     if (d > 0) list.push({ cls: 'occ', room: b.roomNo, text: guestName(b) + ' owes ' + birr(d) + '. It is due before 7:00 PM (1:00 Eth.).' });
@@ -1129,15 +1161,15 @@ function renderHeader() {
   const el = $('#hdr');
   if (!S.user) { el.hidden = true; return; }
   const t = now(), hrs = t.getUTCHours() + t.getUTCMinutes() / 60;
-  const ticks = [[7.5, '7:30', '1:30'], [10, '10:00', '4:00'], [12, '12:00', '6:00'], [15, '3:00', '9:00']];
+  const tk = m => [m / 60, TT(m).replace(/ (AM|PM|noon)$/, ''), TE(m)], ticks = [tk(DAY_START), tk(EXIT_MIN), tk(NOON_MIN), tk(SHORT_END)], z1 = dayPos(DAY_START / 60), z2 = dayPos(SHORT_END / 60) - z1;
   el.hidden = false;
   el.innerHTML = practiceBar() + '<div class="top-in">' +
     '<div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="link hat' + (S.priv ? ' on' : '') + '" data-a="priv" aria-label="' + (S.priv ? 'Private mode is on' : 'Options') + '">' + HAT + '</button><button class="hbtn" data-a="lang" lang="' + (I18N.lang === 'am' ? 'en' : 'am') + '">' + I18N.otherName() + '</button>' +
       headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isAdmin() ? 'manager' : 'reception')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div>' +
-    '<div class="dayline" role="img" aria-label="Day line. Before 7:30 AM a booking belongs to last night. Short stays run from 7:30 AM to 3:00 PM. Exit is at 10:00 AM, with free extra time to 12:00 noon.">' +
-      '<div class="bar"><span class="zone z1" style="width:20.5%">Last night</span><span class="zone z2" style="width:52.5%">Short stays open</span><span class="zone z3" style="width:27%">Nights only</span>' +
+    '<div class="dayline" role="img" aria-label="Day line. Before ' + TT(DAY_START) + ' a booking belongs to last night. Short stays run from ' + TT(DAY_START) + ' to ' + TT(SHORT_END) + '. Exit is at ' + TT(EXIT_MIN) + ', with free extra time to ' + TT(NOON_MIN) + '.">' +
+      '<div class="bar"><span class="zone z1" style="width:' + z1.toFixed(1) + '%">Last night</span><span class="zone z2" style="width:' + z2.toFixed(1) + '%">Short stays open</span><span class="zone z3" style="width:' + (100 - z1 - z2).toFixed(1) + '%">Nights only</span>' +
       '<i class="needle" style="left:' + dayPos(hrs).toFixed(2) + '%"></i></div>' +
       '<div class="lab intl"><b>Int’l</b>' + ticks.map(k => '<span style="left:' + dayPos(k[0]) + '%">' + k[1] + '</span>').join('') + '</div>' +
       '<div class="lab"><b>Eth.</b>' + ticks.map(k => '<span style="left:' + dayPos(k[0]) + '%">' + k[2] + '</span>').join('') + '</div>' +
@@ -1271,7 +1303,7 @@ function viewReport() {
 function viewReport0() {
   const t = now(), d = reportData(t), admin = isAdmin(), bankNames = Object.keys(d.banks).sort();
   let h = '<h2 class="pg">' + (S.shift ? 'Shift report' : 'Today so far') + '</h2><p class="pgsub">' +
-    (S.shift ? esc(userName(S.shift.by)) + ', at work since ' + bothClocks(S.shift.at) + '.' : 'Since 7:30 AM, when the hotel day began. No shift is open.') + '</p>';
+    (S.shift ? esc(userName(S.shift.by)) + ', at work since ' + bothClocks(S.shift.at) + '.' : 'Since ' + TT(DAY_START) + ', when the hotel day began. No shift is open.') + '</p>';
   if (!S.shift && S.lastClose) h += '<p class="note ok top0">' + esc(maskCash(S.lastClose)) + '</p>';
   const hideCash = cashHidden() && !window.PRACTICE;
   h += '<div class="stats">' + GROUPS.map(g => '<div class="chip p-' + g[0] + '"><b>' + d.counts[g[0]] + '</b><span>' + g[1] + '</span></div>').join('') + '</div>';
@@ -1576,7 +1608,7 @@ function viewCash() {
   const all = tot('total'), today = days[days.length - 1], best = days.reduce((a, d) => d.total > a.total ? d : a, days[0]);
   const ch = [['Cash', tot('cash')], ['First account', tot('first')], ['Second account', tot('second')], ['Telebirr', tot('telebirr')]], chMax = Math.max.apply(null, ch.map(c => c[1])) || 1;
   const rooms = tot('rooms');
-  let h = '<h2 class="pg">Cash flow</h2><p class="pgsub">The last 14 days, for the owner only. Each day runs from 7:30 AM.</p>';
+  let h = '<h2 class="pg">Cash flow</h2><p class="pgsub">The last 14 days, for the owner only. Each day runs from ' + TT(DAY_START) + '.</p>';
   h += '<div class="stats two"><div class="tile"><b>' + num(today.total) + '</b><span>Birr in today</span></div><div class="tile"><b>' + num(Math.round(all / days.length)) + '</b><span>Birr a day, on average</span></div>' +
     '<div class="tile"><b>' + num(all) + '</b><span>Birr in over 14 days</span></div><div class="tile"><b>' + num(today.refunds) + '</b><span>Birr refunded today</span></div></div>';
   h += '<div class="card"><h3>Money in, day by day</h3><p class="sub">Birr taken each day. The best day was ' + fmtDay(best.day) + ', with ' + birr(best.total) + '.</p>' +
@@ -1623,7 +1655,7 @@ function renderTabs() {
   el.innerHTML = '<div class="tabs-in">' + tabs.map(x => '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] || (S.view === 'cash' && x[0] === 'admin') ? ' aria-current="page"' : '') + '><svg class="ti" viewBox="0 0 24 24" aria-hidden="true">' + (TAB_ICON[x[0]] || '') + '</svg><span class="tl">' + x[1] + '</span>' +
     (x[0] === 'alerts' && n ? '<span class="badge" aria-label="' + n + ' alerts">' + n + '</span>' : '') + '</button>').join('') + '</div>';
 }
-function render() { renderHeader(); renderMain(); renderTabs(); save(); }
+function render() { applyTimes(); renderHeader(); renderMain(); renderTabs(); save(); }
 
 /* ---------- The room screen ---------- */
 function payFields() {
@@ -1693,12 +1725,12 @@ function syncGuest() {
 function bookingForm(r, t, tentative) {
   const P = priceNow(r.type, t), T = { shortStay: P.short, night: P.night }, okShort = !tentative && shortAllowed(r.type, t);
   const why = tentative ? 'A booking for the next guest is a full night.' : !T.shortStay ? 'Short stays are for small, standard and balcony queen rooms.'
-    : mins(t) < DAY_START ? 'Short stays start at 7:30 AM (1:30 Eth.).'
-    : !okShort ? 'No short stays after 3:00 PM (9:00 Eth.). Full nights only.'
+    : mins(t) < DAY_START ? 'Short stays start at ' + TB(DAY_START) + '.'
+    : !okShort ? 'No short stays after ' + TB(SHORT_END) + '. Full nights only.'
     : 'A short stay costs ' + birr(T.shortStay) + ' and ends by ' + bothClocks(shortLimit(t)) + '.';
   return '<form id="bookForm" novalidate><div class="err" role="alert" hidden></div>' +
     (r.cleanSince ? '<p class="note warn top0">This room is still being cleaned. The guest can book now and goes up when the cleaning is finished.</p>' : '') +
-    (tentative ? '<p class="note warn top0">This room is still occupied. The booking is tentative until 12:00 noon: if the guest in the room stays on, this guest gets a different room or a full refund.</p>' : '') +
+    (tentative ? '<p class="note warn top0">This room is still occupied. The booking is tentative until ' + TT(NOON_MIN) + ': if the guest in the room stays on, this guest gets a different room or a full refund.</p>' : '') +
     (canSwap(r) && !tentative ? '<div class="stack"><button class="btn ghost" type="button" data-a="swap" data-no="' + r.no + '">Change this room to ' + TYPES[SWAP[r.type]].name.toLowerCase() + '</button></div>' : '') +
     guestFields() + '<fieldset><legend>Stay</legend>' +
     '<div class="seg" role="group" aria-label="Stay type"><label><input type="radio" name="stay" value="night" checked><span>Full night</span></label>' +
@@ -1727,12 +1759,12 @@ function updateBookForm() {
   if (f.stay === 'short') {
     amount = T.shortStay;
     h += '<p class="big">Short stay: ' + birr(amount) + '</p><p>The guest must leave by ' + bothClocks(shortLimit(t)) + '.' +
-      (mins(t) >= SHORT_LATE_FROM ? ' Booked after 2:30 PM, so one extra hour applies.' : '') + '</p>';
+      (mins(t) >= SHORT_LATE_FROM ? ' Booked after ' + TT(SHORT_LATE_FROM) + ', so ' + (SHORT_LATE_TO - SHORT_END === 60 ? 'one extra hour applies' : 'it runs to ' + TT(SHORT_LATE_TO)) + '.' : '') + (SHORT_MAX_H > 0 ? ' A short stay lasts at most ' + SHORT_MAX_H + (SHORT_MAX_H === 1 ? ' hour.' : ' hours.') : '') + '</p>';
   } else {
     amount = T.night * f.nights;
     h += '<p class="big">' + f.nights + (f.nights === 1 ? ' night: ' : ' nights: ') + birr(amount) + '</p><p>Exit: ' + fmtDay(nightExit(t, f.nights)) +
-      ' at 10:00 AM (4:00 Eth.), with free extra time to 12:00 noon.</p>';
-    if (mins(t) < DAY_START) h += '<p class="note warn" style="margin-top:8px">It is before 7:30 AM, so this booking belongs to last night. The first night ends at 10:00 AM this morning.</p>';
+      ' at ' + TB(EXIT_MIN) + ', with free extra time to ' + TT(NOON_MIN) + '.</p>';
+    if (mins(t) < DAY_START) h += '<p class="note warn" style="margin-top:8px">It is before ' + TT(DAY_START) + ', so this booking belongs to last night. The first night ends at ' + TT(EXIT_MIN) + ' this morning.</p>';
   }
   if (P.holiday) h += '<p class="note warn" style="margin-top:8px">Holiday price: ' + esc(P.holiday.name) + ', up ' + P.holiday.pct + '%.</p>';
   if (f.receipt) h += '<p>' + vatText(amount, true) + '</p>' + (vatAdding() ? '<p class="big">The guest pays ' + birr(withVat(amount, true)) + '</p>' : '');
@@ -1779,7 +1811,7 @@ function occupiedCard(r, t) {
     '<dt>Booking</dt><dd>' + b.id + ', by ' + esc(b.who) + '</dd>' +
     (g.note ? '<dt>Note</dt><dd>' + esc(g.note) + '</dd>' : '') + '</dl><p class="note ' + note[0] + '">' + esc(note[1]) + '</p></div>';
   if (w) h += '<div class="card"><h3>Booked for the next guest</h3><p>' + esc(guestName(w)) + ', ' + esc(w.guest.phone) + '. Paid ' + birr(paid(w)) + '.</p><p class="note ' + (w.needsRoom ? 'bad' : 'warn') + '">' +
-    (w.needsRoom ? (w.clash ? 'This guest was booked into this room on another phone at the same moment. Move them to a free room or give a full refund.' : 'No other room was free at noon. Move this guest or give a full refund.') : 'Tentative until 12:00 noon (6:00 Eth.). If the guest in this room leaves, the booking becomes official. If they stay on, the next guest moves to a different room.') + '</p>' +
+    (w.needsRoom ? (w.clash ? 'This guest was booked into this room on another phone at the same moment. Move them to a free room or give a full refund.' : 'No other room was free at noon. Move this guest or give a full refund.') : 'Tentative until ' + TB(NOON_MIN) + '. If the guest in this room leaves, the booking becomes official. If they stay on, the next guest moves to a different room.') + '</p>' +
     (canAct() ? '<div class="stack" style="margin:10px 0 0"><button class="btn ghost" data-a="mode" data-m="move">Move or refund the next guest</button></div>' : '') + '</div>';
   if (anyReceipt(b)) h += '<div class="card"><h3>Receipt</h3>' + (b.company || b.tin ? '<p>' + (b.company ? esc(b.company) : '') + (b.company && b.tin ? ', ' : '') + (b.tin ? 'TIN ' + esc(b.tin) : '') + '</p>' : '<p class="sub">No company name or TIN given.</p>') +
     (canAct() ? '<div class="stack" style="margin:10px 0 0"><button class="btn ghost" data-a="photo" data-b="' + b.id + '">Send the receipt photo</button></div>' : '') + '</div>';
@@ -1791,7 +1823,7 @@ function occupiedCard(r, t) {
   if (d > 0) h += '<button class="btn ghost" data-a="mode" data-m="pay">Take payment</button>';
   h += '</div>';
   if (b.stay === 'night' && sameDay(b.exitAt, t) && mins(t) < NOON_MIN && !w) h += '<div class="stack"><button class="btn ghost" data-a="mode" data-m="tbook">Book this room for the next guest</button></div>' +
-    '<p class="hint" style="margin-top:-4px">The guest here is due out today, so the room can be sold now. The booking is tentative until 12:00 noon.</p>';
+    '<p class="hint" style="margin-top:-4px">The guest here is due out today, so the room can be sold now. The booking is tentative until ' + TT(NOON_MIN) + '.</p>';
   if (adminCanChange()) h += '<div class="row"><button class="btn ghost" data-a="mode" data-m="edit">Change guest details</button><button class="btn warn" data-a="mode" data-m="cancel">Cancel booking</button></div>' +
     '<p class="hint" style="margin-top:0">Changes by the owner or the manager are logged under their name.</p>';
   return h;
@@ -1850,7 +1882,7 @@ function checkoutForm(r, t) {
     const used = b.nights - pv.unused;
     h += '<p>Paid for ' + b.nights + (b.nights === 1 ? ' night' : ' nights') + ', used ' + used + '.</p>';
     if (pv.unused > 0) h += '<p class="note ok">' + pv.unused + (pv.unused === 1 ? ' unused night is' : ' unused nights are') + ' refunded: ' + birr(pv.refund) + '.</p>';
-    else if (sameDay(b.exitAt, t) && mins(t) >= EXIT_MIN) h += '<p class="note warn">Leaving in the free extra time before 12:00 noon.</p>';
+    else if (sameDay(b.exitAt, t) && mins(t) >= EXIT_MIN) h += '<p class="note warn">Leaving in the free extra time before ' + TT(NOON_MIN) + '.</p>';
   } else {
     h += '<p>Short stay, due out by ' + bothClocks(b.limitAt) + '.</p>';
   }
@@ -1886,7 +1918,7 @@ function updatePayForm() {
 }
 function nightForm(r) {
   const b = activeBooking(r.no);
-  return '<form id="nightForm" novalidate><div class="err" role="alert" hidden></div><div class="card"><h3>Add a night</h3><p>' + esc(guestName(b)) + ' stays one more night: ' + birr(b.rate) + '. New exit: ' + fmtDay(addDays(b.exitAt, 1)) + ' at 10:00 AM.</p></div>' +
+  return '<form id="nightForm" novalidate><div class="err" role="alert" hidden></div><div class="card"><h3>Add a night</h3><p>' + esc(guestName(b)) + ' stays one more night: ' + birr(b.rate) + '. New exit: ' + fmtDay(addDays(b.exitAt, 1)) + ' at ' + TT(EXIT_MIN) + '.</p></div>' +
     '<fieldset><legend>Receipt</legend>' + receiptSeg(lastReceipt(b)) + '</fieldset>' +
     '<fieldset><legend>Payment</legend><div class="seg" role="group" aria-label="When the guest pays"><label><input type="radio" name="when" value="now" checked><span>Pays now</span></label>' +
     '<label><input type="radio" name="when" value="later"><span>Pays later, before 7:00 PM</span></label></div>' +
@@ -2297,6 +2329,7 @@ function toast(msg, undo) {
   toastTimer = setTimeout(() => { el.innerHTML = ''; toastUndo = null; }, toastUndo ? 7000 : 3200);
 }
 function runRules(announce) {
+  applyTimes();
   const t = now(), msgs = [];
   applyRules(S.bookings, t).forEach(x => {
     logIt('System', x.text, x.at); msgs.push(x.text);
@@ -2388,10 +2421,10 @@ document.addEventListener('click', async e => {
   else if (a === 'startwork') { const w = startWork(S.user, now()); render(); workToast(w); }
   else if (a === 'doneday') {
     if (!(S.shift && S.shift.by === S.user.id)) return;
-    const t = now(), d = reportData(t), w = S.work.find(x => x.by === S.user.id && !x.out), next = S.user.id === 'ra' ? 'rb' : 'ra';
+    const t = now(), d = reportData(t), w = S.work.find(x => x.by === S.user.id && !x.out), one = S.staffing === 'ra' || S.staffing === 'rb', next = one ? S.staffing : S.user.id === 'ra' ? 'rb' : 'ra';
     if (w) w.out = t;
     S.lastClose = S.user.name + ' was done for the day at ' + fmtTime(t) + ', with ' + birr(d.total) + ' taken. The report is saved for the next worker and the manager.';
-    S.handover = { from: S.user.id, to: next, at: t };
+    S.handover = one ? null : { from: S.user.id, to: next, at: t };
     logIt(S.user.name, 'Done for the day. Shift total ' + birr(d.total), t);
     if (!window.PRACTICE) {
       const msg = '\u{1F6CE} Done for the day at ' + fmtTime(t) + '\nTaken: ' + birr(d.total) + ' (cash ' + birr(d.cash) + ', accounts ' + birr(d.first + d.second) + ', Telebirr ' + birr(d.telebirr) + ')' +
@@ -2863,9 +2896,9 @@ function practiceTasks() {
     ['Short stay ending', 'Room ' + L(6) + ': check the guest out before the time runs out.'],
     ['Short stay ran over', 'Room ' + L(7) + ': see how it became a full day, then take the extra money.'],
     ['Due out today', 'Rooms ' + L(3) + ' and ' + L(32) + ': check out. Inspect the room and take the key back.'],
-    ['Next guest waiting', 'Room ' + L(12) + ': a next guest is booked until 12:00 noon. Room ' + L(14) + ': the next guest has no room: move them or refund.'],
+    ['Next guest waiting', 'Room ' + L(12) + ': a next guest is booked until ' + TT(NOON_MIN) + '. Room ' + L(14) + ': the next guest has no room: move them or refund.'],
     ['Guest waiting for cleaning', 'Room ' + L(10) + ': tap “Cleaning finished” so the guest can go up.'],
-    ['Book a new guest', 'Rooms ' + L(2) + ', ' + L(15) + ' or ' + L(22) + ': a full night. Room ' + L(19) + ': a short stay (7:30 AM to 3:00 PM).'],
+    ['Book a new guest', 'Rooms ' + L(2) + ', ' + L(15) + ' or ' + L(22) + ': a full night. Room ' + L(19) + ': a short stay (' + TT(DAY_START) + ' to ' + TT(SHORT_END) + ').'],
     ['Twin or queen', 'Room ' + L(5) + ': set the twin room up as a queen room, then back.'],
     ['Guest services', 'Room ' + L(9) + ': shuttle soon, text the guest when it is ready. Add a wake-up call for room ' + L(20) + '.'],
     ['Damage at check-out', 'Room ' + L(30) + ': check out with a penalty, for example a broken glass.'],
@@ -3077,7 +3110,7 @@ function receptionDrills() {
 /* ---------- What is shared between phones ---------- */
 const DEFAULT_PRICES = {};
 Object.keys(TYPES).forEach(k => { DEFAULT_PRICES[k] = [TYPES[k].night, TYPES[k].shortStay || 0]; });
-const KEEP = ['epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat', 'rcpt', 'receipts', 'extras', 'resto', 'lost', 'repairs', 'companies', 'discounts', 'cashCounts', 'restoOpen'];
+const KEEP = ['times', 'staffing', 'epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat', 'rcpt', 'receipts', 'extras', 'resto', 'lost', 'repairs', 'companies', 'discounts', 'cashCounts', 'restoOpen'];
 const APP = {
   name: 'reception',
   collect() {
@@ -3154,7 +3187,7 @@ document.addEventListener('submit', async e => {
     const nb = book({ roomNo: r.no, stay: tent ? 'night' : f.stay, nights: f.nights, receipt: f.receipt, how: f.how, guest: f.guest, tentative: tent }, t, S.user.name);
     if (nb && f.receipt) { nb.company = f.company || ''; nb.tin = f.tin || ''; }
     const waits = !!r.cleanSince;
-    closeSheet(); toast(tent ? 'Booked room ' + rl(r.no) + ' for the next guest. Tentative until 12:00 noon.' : 'Booked room ' + rl(r.no) + (waits ? '. The guest waits until the cleaning is finished.' : '.'));
+    closeSheet(); toast(tent ? 'Booked room ' + rl(r.no) + ' for the next guest. Tentative until ' + TT(NOON_MIN) + '.' : 'Booked room ' + rl(r.no) + (waits ? '. The guest waits until the cleaning is finished.' : '.'));
   } else if (id === 'outForm') {
     const pens = readPenalties(), how = readPay(), errs = [], lost = pens.some(p => p.what === 'Lost key');
     if (!$('#c_room').checked) errs.push('Inspect the room before the guest leaves, then tick “Room inspected”.');
@@ -3479,5 +3512,7 @@ setInterval(() => {
 
 </script>
 <script src="plus.js"></script>
+<script src="plus2.js"></script>
+<script src="../shared/help.js"></script>
 </body>
 </html>
