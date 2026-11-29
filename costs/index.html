@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,9 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Costs">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts.css">
 <style>
 :root{
   box-sizing:border-box;
@@ -428,12 +426,25 @@ table.t td.n,.bill td:last-child,.tile b,.chip b,.big{font-variant-numeric:tabul
 .langrow{gap:8px}
 button[data-a="theme"]{gap:5px}
 /* stress: long words */ body{overflow-wrap:break-word}
+
+/* 1.5.0: livelier screens */
+.top-row{flex-wrap:nowrap}
+.top-row .net{flex:1 1 0;min-width:0;line-height:1.2}
+.top-row .who{flex:0 0 auto}
+.uname{max-width:32vw}
+.howto{display:block;text-align:center;margin:16px 0 4px;padding:10px;color:var(--action);font-weight:600}
+.check input,.pick input[type=checkbox]{flex:0 0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card,.plate,.chip{transition:box-shadow .2s ease}
+@media (hover:hover){.btn:hover{filter:brightness(1.07)}.btn.ghost:hover{background:var(--surface)}.plate:hover{box-shadow:0 3px 10px rgba(0,0,0,.18)}}
+.btn:disabled{cursor:not-allowed}
 </style>
 <script src="../shared/update.js"></script>
 <script src="../shared/backup.js"></script>
 </head>
 <body>
 <div id="app">
+  <h1 class="sr">Costs, staff and duties</h1>
   <header class="top" id="hdr" hidden></header>
   <main id="main"></main>
   <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
@@ -444,6 +455,7 @@ button[data-a="theme"]{gap:5px}
 <script src="../shared/qr.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="../shared/drills.js"></script>
+<script src="../shared/motion.js" defer></script>
 <script>
 'use strict';
 /* ---------- Hotel rules: pure logic, no screen code ---------- */
@@ -1228,7 +1240,7 @@ function svcAddSheet() {
   return '<form id="svcForm" novalidate><div class="err" role="alert" hidden></div>' +
     '<label class="f">Guest<select id="s_book">' + list.map(b => '<option value="' + esc(b.id) + '">Room ' + esc(rl(b.roomNo)) + ', ' + esc(gName(b)) + '</option>').join('') + '</select></label>' +
     '<label class="f">Service<select id="s_kind">' + Object.keys(SVC).map(k => '<option value="' + k + '">' + SVC[k][0] + '</option>').join('') + '</select></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Which day"><label><input type="radio" name="s_day" value="today" checked><span>Today</span></label><label><input type="radio" name="s_day" value="tomorrow"><span>Tomorrow</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Which day"><label><input type="radio" name="s_day" value="today" checked><span>Today</span></label><label><input type="radio" name="s_day" value="tomorrow"><span>Tomorrow</span></label></div>' +
     '<label class="f">Time<input id="s_time" type="time" value="' + hh + '"><small>International clock. 19:00 means 7:00 PM.</small></label>' +
     '<label class="f">Guest’s phone<input id="s_phone" inputmode="tel" autocomplete="off" value="' + esc(list[0] ? list[0].guest.phone : '') + '"></label>' +
     '<label class="f">Note for staff<input id="s_note" autocomplete="off" maxlength="160"></label>' +
@@ -1441,7 +1453,7 @@ function viewStore() {
   if (!STORE) return '<p class="note plain top0">Loading the store…</p>';
   const v = S.sview || 'low', low = storeLow();
   let h = (window.PRACTICE && isStoreK() ? practiceGuide() : '') + (isStoreK() ? '<h2 class="pg">Store</h2><p class="pgsub">Everything kept in the store, and the linen going to and from the laundry.</p>' : '<p class="sub" style="margin-bottom:10px">The store keeper’s list. The owner and the manager can change it too.</p>') +
-    '<div class="seg seg4 dseg" role="radiogroup" aria-label="Store list">' + [['low', 'To buy' + (low.length ? ' (' + low.length + ')' : '')], ['linen', 'Linen and laundry'], ['all', 'All items'], ['hist', 'History']].map(x => '<label><input type="radio" name="sview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
+    '<div class="seg seg4 dseg" role="group" aria-label="Store list">' + [['low', 'To buy' + (low.length ? ' (' + low.length + ')' : '')], ['linen', 'Linen and laundry'], ['all', 'All items'], ['hist', 'History']].map(x => '<label><input type="radio" name="sview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
     '<div class="actrow"><button class="btn ghost" data-a="stin"><span aria-hidden="true">+</span> Items received</button><button class="btn ghost" data-a="stout"><span aria-hidden="true">−</span> Items given out</button></div>';
   if (v === 'low') h += low.length ? '<div class="card"><h3>Below the minimum</h3>' + low.map(i => '<div class="swap"><span>' + esc(i.name) + '<small class="sub" style="display:block">' + itemQty(i) + ' left, keep at least ' + i.min + '</small></span><button class="btn ghost" data-a="stin" data-id="' + i.id + '">Received</button></div>').join('') + '</div>'
     : '<p class="note ok top0">Everything is above its minimum.</p>';
@@ -1620,7 +1632,7 @@ function viewFinance() {
   let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Finance</h2><div class="seg seg4 dseg" role="tablist" aria-label="Finance">' + segs.map(x => '<label><input type="radio" name="fview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
   if (v === 'spend' || v === 'reports' || v === 'analysis') return h + (v === 'reports' ? viewReports() : v === 'analysis' ? viewAnalysis() : viewSpend());
   const t = now(), pk = S.fper || 'm', pt = S.fat || t, P = period(pk, pt);
-  const perBar = '<div class="seg" role="radiogroup" aria-label="Period" style="margin-bottom:8px">' + [['m', 'Month'], ['q', 'Three months'], ['y', 'Year']].map(x => '<label><input type="radio" name="fper" value="' + x[0] + '"' + (pk === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
+  const perBar = '<div class="seg" role="group" aria-label="Period" style="margin-bottom:8px">' + [['m', 'Month'], ['q', 'Three months'], ['y', 'Year']].map(x => '<label><input type="radio" name="fper" value="' + x[0] + '"' + (pk === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
     '<div class="row" style="align-items:center;margin-bottom:12px"><button class="btn ghost" data-a="fprev" style="flex:0 0 auto">‹</button><b style="flex:1;text-align:center">' + P.label + '</b><button class="btn ghost" data-a="fnext" style="flex:0 0 auto">›</button></div>';
   if (v === 'stmt') {
     const s = statement(P.a, P.b);
@@ -1688,12 +1700,12 @@ function finSheet(k) {
   if (k === 'fcost') return '<form id="fcostForm" novalidate><div class="err" role="alert" hidden></div>' + dateField('fc_date', 'Date paid', dayStart(t), '', t) +
     '<label class="f">Kind of cost<select id="fc_grp">' + ENTRY_GROUPS.map(g => '<option value="' + g[0] + '">' + esc(g[1]) + '</option>').join('') + '</select></label>' +
     '<label class="f">What was it for?<input id="fc_item" maxlength="80" autocomplete="off"></label><label class="f">Amount in birr, VAT included<input id="fc_amt" inputmode="decimal" autocomplete="off"></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Paid with"><label><input type="radio" name="fc_how" value="cash" checked><span>Cash</span></label><label><input type="radio" name="fc_how" value="bank"><span>Bank</span></label><label><input type="radio" name="fc_how" value="telebirr"><span>Telebirr</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Paid with"><label><input type="radio" name="fc_how" value="cash" checked><span>Cash</span></label><label><input type="radio" name="fc_how" value="bank"><span>Bank</span></label><label><input type="radio" name="fc_how" value="telebirr"><span>Telebirr</span></label></div>' +
     '<label class="f">Receipt photo<input id="fc_file" type="file" accept="image/*" capture="environment"><small>Optional, but keeps the record complete.</small></label>' +
     '<button class="btn wide" type="submit">Save the cost</button></form>';
   if (k === 'fvatpay') return '<form id="fvatForm" novalidate><div class="err" role="alert" hidden></div>' + dateField('fv_date', 'Date paid', dayStart(t), '', t) +
     '<label class="f">For which month<input id="fv_per" value="' + esc(mName(ethKey(addDays(mStart(ethKey(t)), -1)))) + '" maxlength="40"></label><label class="f">Amount in birr<input id="fv_amt" inputmode="decimal"></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Paid from"><label><input type="radio" name="fv_how" value="bank" checked><span>Bank</span></label><label><input type="radio" name="fv_how" value="cash"><span>Cash</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Paid from"><label><input type="radio" name="fv_how" value="bank" checked><span>Bank</span></label><label><input type="radio" name="fv_how" value="cash"><span>Cash</span></label></div>' +
     '<label class="f">Reference<input id="fv_ref" maxlength="40"><small>Optional. The tax office receipt number.</small></label><button class="btn wide" type="submit">Record the payment</button></form>';
   if (k === 'fopen') { const o = FIN.opening || { cash: 0, bank: 0, telebirr: 0, assets: [], loans: [], payables: [] };
     const listF = (id, l, lab) => '<label class="f">' + lab + '<textarea id="' + id + '" style="min-height:80px" placeholder="One per line: name, amount">' + esc((l || []).map(x => x.name + ', ' + x.amount).join('\n')) + '</textarea><small>One per line, for example: Generator, 120000</small></label>';
@@ -1703,7 +1715,7 @@ function finSheet(k) {
       listF('fo_assets', o.assets, 'Other things the hotel owns') + listF('fo_loans', o.loans, 'Loans') + listF('fo_pay', o.payables, 'Other money owed, for example to suppliers') + '<button class="btn wide" type="submit">Save</button></form>'; }
   if (k === 'fadj') return '<form id="fadjForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">For a mistake that cannot be fixed by changing a payment. ' + (isOwner() ? 'Saved straight away.' : 'Goes to the owner for approval.') + '</p>' +
     '<label class="f">Which amount<select id="fa_acct">' + ACCTS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Up or down"><label><input type="radio" name="fa_dir" value="1" checked><span>Goes up</span></label><label><input type="radio" name="fa_dir" value="-1"><span>Goes down</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Up or down"><label><input type="radio" name="fa_dir" value="1" checked><span>Goes up</span></label><label><input type="radio" name="fa_dir" value="-1"><span>Goes down</span></label></div>' +
     '<label class="f">By how much, in birr<input id="fa_amt" inputmode="decimal"></label><label class="f">Reason<input id="fa_why" maxlength="160"></label><button class="btn wide" type="submit">Save the correction</button></form>';
   if (k === 'fedit') { const list = allExpenses().sort((a, b) => b.at - a.at).slice(0, 80);
     return '<form id="feditForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (isOwner() ? 'Changed straight away and logged.' : 'Goes to the owner for approval. Nothing changes until then.') + '</p>' +
@@ -1712,7 +1724,7 @@ function finSheet(k) {
       '<label class="f">Paid with<select id="fe_how"><option value="">Keep it</option><option value="cash">Cash</option><option value="bank">Bank transfer</option><option value="telebirr">Telebirr</option></select></label>' +
       '<label class="f">Receipt<select id="fe_rc"><option value="">Keep it</option><option value="yes">With a receipt (VAT included)</option><option value="no">Without a receipt</option></select></label>' +
       '<label class="f">Reason<input id="fe_why" maxlength="160"></label><button class="btn wide" type="submit">' + (isOwner() ? 'Change it' : 'Send to the owner') + '</button></form>'; }
-  if (k === 'fphoto') return '<form id="fphotoForm" novalidate><div class="err" role="alert" hidden></div><div class="seg" role="radiogroup" aria-label="What is it"><label><input type="radio" name="fp_kind" value="expense" checked><span>Purchase receipt</span></label><label><input type="radio" name="fp_kind" value="screenshot"><span>Screenshot</span></label></div>' +
+  if (k === 'fphoto') return '<form id="fphotoForm" novalidate><div class="err" role="alert" hidden></div><div class="seg" role="group" aria-label="What is it"><label><input type="radio" name="fp_kind" value="expense" checked><span>Purchase receipt</span></label><label><input type="radio" name="fp_kind" value="screenshot"><span>Screenshot</span></label></div>' +
     '<label class="f">Photo<input id="fp_file" type="file" accept="image/*"></label><label class="f">Amount in birr<input id="fp_amt" inputmode="decimal"><small>Optional.</small></label><label class="f">Note<input id="fp_note" maxlength="200"></label><button class="btn wide" type="submit" id="fpBtn">Save the photo</button></form>';
   if (k === 'frc') { const p = (S.rcpts || []).find(x => x.id === S.sheet.id); return '<div id="rcImg" class="rcimg"><p class="sub">Loading the photo…</p></div>' + (p && p.note ? '<p>' + esc(p.note) + '</p>' : '') +
     (p && !p.reviewed_by ? '<div class="stack" style="margin-top:12px"><button class="btn" data-a="frcok" data-id="' + p.id + '">Mark as checked</button></div>' : ''); }
@@ -2003,7 +2015,7 @@ function viewNew() {
       '<label class="f">Birr<input id="la' + i + '" inputmode="decimal" autocomplete="off"></label></div></fieldset>';
   }
   return '<h2 class="pg">New request</h2><p class="pgsub">For the work week of ' + ethShort(ws) + ' to ' + ethShort(addDays(ws, 6)) + '. The owner sees it as soon as you send it.</p>' +
-    '<form id="newReqForm" novalidate><div class="err" role="alert" hidden></div><fieldset><legend>What is it?</legend><div class="seg seg4" role="radiogroup" aria-label="Kind of request">' +
+    '<form id="newReqForm" novalidate><div class="err" role="alert" hidden></div><fieldset><legend>What is it?</legend><div class="seg seg4" role="group" aria-label="Kind of request">' +
     '<label><input type="radio" name="n_kind" value="paid" checked><span>I paid, pay me back</span></label><label><input type="radio" name="n_kind" value="buy"><span>Ask before buying</span></label>' +
     '<label><input type="radio" name="n_kind" value="hire"><span>Hire someone</span></label><label><input type="radio" name="n_kind" value="fire"><span>Let someone go</span></label></div></fieldset>' +
     '<div id="sec_items">' + rows + '<div class="stack" id="addLineBox"><button class="btn ghost" type="button" data-a="addline">Add another item</button></div></div>' +
@@ -2062,8 +2074,8 @@ function reqSheet(q) {
 
 /* ---------- Payment fields: how it was paid, and from whose money ---------- */
 function payFields(p, onlyPeople) {
-  return '<p class="flab">Paid by</p><div class="seg seg3" role="radiogroup" aria-label="Paid by">' + ['telebirr', 'bank', 'cash'].map((k, i) => '<label><input type="radio" name="' + p + '_how" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + HOW[k] + '</span></label>').join('') + '</div>' +
-    '<p class="flab">From whose money</p><div class="seg seg3" role="radiogroup" aria-label="From whose money">' + (onlyPeople ? ['owner', 'manager'] : ['hotel', 'owner', 'manager']).map((k, i) => '<label><input type="radio" name="' + p + '_payer" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + PAYER_BTN[k] + '</span></label>').join('') + '</div>';
+  return '<p class="flab">Paid by</p><div class="seg seg3" role="group" aria-label="Paid by">' + ['telebirr', 'bank', 'cash'].map((k, i) => '<label><input type="radio" name="' + p + '_how" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + HOW[k] + '</span></label>').join('') + '</div>' +
+    '<p class="flab">From whose money</p><div class="seg seg3" role="group" aria-label="From whose money">' + (onlyPeople ? ['owner', 'manager'] : ['hotel', 'owner', 'manager']).map((k, i) => '<label><input type="radio" name="' + p + '_payer" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + PAYER_BTN[k] + '</span></label>').join('') + '</div>';
 }
 function readPayF(p) { return { how: radioVal(p + '_how') || 'cash', payer: radioVal(p + '_payer') || 'hotel' }; }
 
@@ -2170,7 +2182,7 @@ function viewReports() {
     const i = incomeBetween(from, to).total, o = spentBetween(from, to);
     wk += '<tr><td class="k">' + ethShort(from) + '</td><td class="n">' + num(i) + '</td><td class="n">' + num(o) + '</td><td class="n">' + num(i - o) + '</td></tr>';
   }
-  h += '<div class="card"><h3>Week by week</h3><div class="scroll"><table class="t"><tr><th>From</th><th class="n">In</th><th class="n">Out</th><th class="n">Left over</th></tr>' + wk + '</table></div>' +
+  h += '<div class="card"><h3>Week by week</h3><div class="scroll" tabindex="0"><table class="t"><tr><th>From</th><th class="n">In</th><th class="n">Out</th><th class="n">Left over</th></tr>' + wk + '</table></div>' +
     '<p class="sub" style="margin-top:8px">In birr. Weeks run Monday to Sunday and are cut at the month’s edges.</p></div>';
   h += '<div class="card"><h3>Recent changes</h3>' + S.log.slice().reverse().sort((x, y) => y.at - x.at).slice(0, 25).map(l => '<div class="logline">' + esc(l.text) + '<small>' + esc(l.who) + ', ' + ethShort(l.at) + ' at ' + fmtTime(l.at) + '</small></div>').join('') + '</div>';
   return h;
@@ -2199,7 +2211,7 @@ function viewAnalysis() {
   const items = {};
   liveExp().filter(e => e.at >= a && e.at < b && e.group !== 'salaries' && e.group !== 'pension').forEach(e => { const k = baseItem(e.item), o = items[k] || (items[k] = { n: 0, sum: 0, g: e.group }); o.n++; o.sum += e.amount; });
   const top = Object.keys(items).map(k => [k, items[k]]).sort((x, y) => y[1].n - x[1].n || y[1].sum - x[1].sum).slice(0, 8);
-  h += '<div class="card"><h3>Bought most often</h3><div class="scroll"><table class="t"><tr><th>Item</th><th class="n">Times</th><th class="n">Birr</th></tr>' +
+  h += '<div class="card"><h3>Bought most often</h3><div class="scroll" tabindex="0"><table class="t"><tr><th>Item</th><th class="n">Times</th><th class="n">Birr</th></tr>' +
     top.map(x => '<tr><td>' + esc(x[0]) + ' <span class="pill tp-' + (tags[x[1].g] || 'needed') + '">' + TAGS[tags[x[1].g] || 'needed'] + '</span></td><td class="n">' + x[1].n + '</td><td class="n">' + num(x[1].sum) + '</td></tr>').join('') + '</table></div></div>';
   h += '<div class="card"><h3>Mark each kind of cost</h3>' + GROUPS.map(g => '<label class="f row2"><span>' + esc(g[1]) + '</span><select data-tag="' + g[0] + '">' + Object.keys(TAGS).map(k => '<option value="' + k + '"' + ((tags[g[0]] || 'needed') === k ? ' selected' : '') + '>' + TAGS[k] + '</option>').join('') + '</select></label>').join('') + '</div>';
   return h;
@@ -2209,7 +2221,7 @@ function viewAnalysis() {
 function staffSections() {
   const all = viewStaff(), cut = all.indexOf('<form id="unlockForm"'), pay = cut >= 0 ? all.slice(0, cut) : all, set = cut >= 0 ? all.slice(cut) : '';
   const v = S.stview === 'set' ? 'set' : 'pay';
-  const seg = '<div class="seg dseg" role="radiogroup" aria-label="Staff tab">' + [['pay', 'Staff and pay'], ['set', 'Accounts and settings']].map(x => '<label><input type="radio" name="stview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
+  const seg = '<div class="seg dseg" role="group" aria-label="Staff tab">' + [['pay', 'Staff and pay'], ['set', 'Accounts and settings']].map(x => '<label><input type="radio" name="stview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
   if (v === 'pay') return seg + pay;
   return seg + '<h2 class="pg">Accounts and settings</h2><p class="pgsub">Passwords, the master key and the Telegram bot.</p>' + set + telegramCard() +
     '<div class="danger"><h3 class="pg2">Danger zone</h3><p class="sub" style="margin-bottom:10px">Only for a fresh start. It needs the master key, and a full copy is saved first. To start the whole hotel over, use Reception, Admin, Hotel.</p>' + resetCardC() + '</div>';
@@ -2250,7 +2262,8 @@ function viewLogin() {
     '<fieldset><legend>Who is signing in?</legend><div class="pick">' +
     USERS.map(u => '<label><input type="radio" name="who" value="' + u.id + '"' + '><span>' + u.name + '<small>' + u.line + '</small></span></label>').join('') +
     '</div></fieldset><label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>Three wrong tries lock the account.</small></label>' +
-    '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button></form>';
+    '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div><button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
+    '<a class="howto" href="../learn/">New here? How to use this app: short lessons and videos</a></form>';
 }
 
 /* ---------- Sheets: one task at a time ---------- */
@@ -2327,7 +2340,7 @@ function lrecvSheet(l) {
 function roomSelect(id) { let o = ''; for (let i = 1; i <= 34; i++) o += '<option value="' + i + '">Room ' + esc(rl(i)) + '</option>'; return '<label class="f">Room<select id="' + id + '">' + o + '</select></label>'; }
 function slipOutSheet() {
   return '<form id="slipOutForm" novalidate><div class="err" role="alert" hidden></div>' + roomSelect('so_room') + '<label class="f">Pairs<input id="so_pairs" inputmode="numeric" value="1"></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Why"><label><input type="radio" name="so_why" value="missing" checked><span>Missing</span></label><label><input type="radio" name="so_why" value="damaged"><span>Damaged</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Why"><label><input type="radio" name="so_why" value="missing" checked><span>Missing</span></label><label><input type="radio" name="so_why" value="damaged"><span>Damaged</span></label></div>' +
     '<p class="hint">' + plural(S.slippers.stock, 'pair is', 'pairs are') + ' in the store.</p><button class="btn wide" type="submit">Take from the store</button></form>';
 }
 function slipRestockSheet() {
@@ -2337,7 +2350,7 @@ function slipRestockSheet() {
 }
 function remoteSheet() {
   return '<form id="remoteForm" novalidate><div class="err" role="alert" hidden></div>' + roomSelect('rm_room') + '<label class="f">Remote<select id="rm_type">' + Object.keys(RTYPES).map(k => '<option value="' + k + '">' + RTYPES[k] + '</option>').join('') + '</select></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Problem"><label><input type="radio" name="rm_prob" value="missing" checked><span>Missing</span></label><label><input type="radio" name="rm_prob" value="damaged"><span>Damaged</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Problem"><label><input type="radio" name="rm_prob" value="missing" checked><span>Missing</span></label><label><input type="radio" name="rm_prob" value="damaged"><span>Damaged</span></label></div>' +
     '<label class="f">Note<input id="rm_note" autocomplete="off"><small>Optional.</small></label><button class="btn wide" type="submit">Report it</button></form>';
 }
 function remFixSheet(i) {
@@ -2983,6 +2996,15 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) askCloseSheet(); });
 
+/* Motion hooks (shared/motion.js): which screen is showing, and what pull-to-refresh does */
+window.motionKey = () => (S.user ? S.user.id : '') + '|' + S.view + '|' + (S.atab || '') + '|' + (S.ftab || '') + '|' + (S.stab || '');
+window.pullRefresh = async () => {
+  if (!S.user) return;
+  if (window.PRACTICE) { toast('Practice: nothing to fetch.'); return; }
+  if (NET.dirty) await netPush();
+  await netPoll();
+  toast(NET.offline ? 'No connection. Your changes are kept on this phone.' : 'Up to date.');
+};
 initState();
 I18N.onChange = () => { render(); renderSheet(); };
 render();

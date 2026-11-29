@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lobby and reviews</title>
@@ -11,9 +11,7 @@
 <meta name="theme-color" content="#6B2D3C">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts.css">
 <link rel="stylesheet" href="style.css">
 <style>
 main{max-width:760px;margin:0 auto;padding:18px 16px 110px}
@@ -54,7 +52,17 @@ nav.tabs button[aria-current="page"]{color:var(--ink);border-top-color:var(--bra
 .photo .f{margin-bottom:8px;font-size:14px}
 .photo .row .btn{min-height:42px;font-size:14px;padding:6px 8px}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
-.check input{width:22px;height:22px}
+.check input{width:22px;height:22px;flex:0 0 auto}
+/* 1.5.0: header buttons, review filters in one swipeable row */
+.top-in .tt{display:flex;flex-direction:column;min-width:0}
+.top-in .tt small{color:var(--on-brand2);font-size:14px}
+.top-in .tb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hb{min-height:40px;padding:6px 12px;border-radius:8px;border:1.5px solid rgba(255,255,255,.55);background:transparent;color:var(--on-brand);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.hb:active{transform:scale(.96)}
+.chipsx{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.chipsx::-webkit-scrollbar{display:none}
+.chipsx label{flex:0 0 auto}
+.chipsx span{white-space:nowrap;padding-left:14px!important;padding-right:14px!important}
 .seg{display:flex;gap:8px;margin-bottom:14px}
 .seg label{flex:1;position:relative}
 .seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
@@ -65,12 +73,14 @@ nav.tabs button[aria-current="page"]{color:var(--ink);border-top-color:var(--bra
 </head>
 <body>
 <header class="top" id="top" hidden></header>
+<h1 class="sr" id="pgT">Lobby and reviews, staff screen</h1>
 <main id="main"></main>
 <nav class="tabs" id="tabs" hidden aria-label="Sections"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="../shared/am.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="common.js"></script>
+<script src="../shared/motion.js" defer></script>
 <script>
 const USERS = [['ow', 'Owner'], ['mg', 'Manager']];
 const S = { user: null, pin: '', view: 'reviews', rfilter: 'new', reviews: null, pub: null, content: {}, numbering: null, busy: false, loginError: '', pick: 'ow' };
@@ -142,7 +152,7 @@ function viewReviews() {
   const avg = k => { const v = list.map(r => r[k]).filter(Boolean); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length) : 0; };
   let h = '<h2>Reviews</h2><p class="lead">Guests send these from the QR code that reception gives them. You choose which ones the lobby shows. Reviews with rude words or links are marked “Need a look”; you can remove any review that is not right for guests to see.</p>';
   if (list.length) h += '<div class="card score"><div><b>' + list.length + '</b>Reviews</div><div><b>' + avg('rating_room').toFixed(1) + '</b>Room</div><div><b>' + avg('rating_services').toFixed(1) + '</b>Services</div><div><b>' + avg('rating_staff').toFixed(1) + '</b>Staff</div></div>';
-  h += '<div class="seg" role="radiogroup" aria-label="Which reviews">' + [['new', 'Not shown yet'], ['lobby', 'In the lobby'], ['flag', 'Need a look'], ['removed', 'Removed'], ['all', 'All']].map(o => '<label><input type="radio" name="rfilter" value="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
+  h += '<div class="seg chipsx" role="group" aria-label="Which reviews">' + [['new', 'New'], ['lobby', 'In the lobby'], ['flag', 'Need a look'], ['removed', 'Removed'], ['all', 'All']].map(o => '<label><input type="radio" name="rfilter" value="' + o[0] + '"' + (f === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
   return h + (shown.length ? shown.map(revCard).join('') : '<p class="note plain">No reviews here yet.</p>');
 }
 const KIND_OPTS = () => Object.keys(PHOTO_KINDS).map(k => [k, PHOTO_KINDS[k]]);
@@ -197,7 +207,7 @@ function render() {
   const top = $('#top'), tabs = $('#tabs'), m = $('#main');
   if (!S.user) { top.hidden = true; tabs.hidden = true; m.innerHTML = viewLogin(); return; }
   top.hidden = false;
-  top.innerHTML = '<div class="top-in"><b>Lobby and reviews</b><span>' + esc(S.user.name) + ' <button class="link" data-a="lang">' + I18N.otherName() + '</button>' + themeButton() + '<button class="link" data-a="logout">Sign out</button></span></div>';
+  top.innerHTML = '<div class="top-in"><div class="tt"><b>Lobby and reviews</b><small>' + esc(S.user.name) + '</small></div><div class="tb"><button class="hb" data-a="lang">' + I18N.otherName() + '</button>' + themeButton('hb') + '<button class="hb" data-a="logout">Sign out</button></div></div>';
   tabs.hidden = false;
   const n = S.reviews ? S.reviews.filter(r => !r.public && !r.removed_at).length : 0;
   tabs.innerHTML = '<div>' + [['reviews', 'Reviews'], ['photos', 'Photos'], ['text', 'Lobby text'], ['pages', 'Pages']].map(t => '<button data-a="tab" data-v="' + t[0] + '"' + (S.view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'reviews' && n ? ' (' + n + ')' : '') + '</button>').join('') + '</div>';
@@ -353,6 +363,8 @@ document.addEventListener('submit', async e => {
   }
 });
 I18N.onChange = render;
+window.pullRefresh = async () => { if (!S.user) return; await Promise.all([loadReviews(), loadPublic()]); toast('Up to date.'); };
+window.motionKey = () => (S.user ? 'in' : 'out') + '|' + (S.tab || S.view || '');
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HOTEL_INSTALLED) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

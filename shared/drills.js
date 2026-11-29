@@ -7,7 +7,7 @@
   var D = { list: [], i: -1, cur: null, t0: 0, done: 0, missed: 0, skipped: 0, timer: null, gapUntil: 0, hint: false, results: [], last: '', min: false };
   var css = document.createElement('style');
   css.textContent = '#drill{position:fixed;left:8px;right:8px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:40;max-width:620px;margin:0 auto;background:#2A1A00;color:#FFF7E6;border:2px solid #E3B552;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:15px}' +
-    '#drill .dh{display:flex;justify-content:space-between;align-items:center;gap:8px}#drill .dh b{color:#E3B552;font-size:14px;letter-spacing:.03em}' +
+    '#drill.dnew{animation:drnew .45s cubic-bezier(.2,.8,.2,1)}@keyframes drnew{0%{transform:translateY(30px) scale(.96);opacity:.3}60%{transform:translateY(-4px)}100%{transform:none;opacity:1}}#drill{transition:height .2s ease}#drill .dh{display:flex;justify-content:space-between;align-items:center;gap:8px}#drill .dh b{color:#E3B552;font-size:14px;letter-spacing:.03em}' +
     '#drill h4{margin:6px 0 4px;font-size:18px}#drill p{margin:4px 0}#drill .dt{font-weight:600;color:#FFD98A}#drill .dhint{background:rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;margin-top:8px}' +
     '#drill .dr{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#drill button{min-height:40px;border-radius:8px;border:1.5px solid #E3B552;background:transparent;color:#FFF7E6;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}' +
     '#drill button.pri{background:#E3B552;color:#2A1A00}#drill .dmin{border:0;min-height:32px;padding:2px 8px;text-decoration:underline}#drill ul{margin:6px 0 0;padding-left:18px}#drill .ok{color:#9BE3B8}#drill .no{color:#FFB3A8}' +
@@ -18,7 +18,7 @@
   function mmss(s) { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function start(list) {
     stop(); D.list = list.slice(); D.i = -1; D.done = D.missed = D.skipped = 0; D.results = []; D.last = ''; D.min = false;
-    D.gapUntil = Date.now() + 12000; D.timer = setInterval(tick, 1000); paint();
+    D.gapUntil = Date.now() + 12000; D.gapStart = Date.now(); D.pin = false; D.timer = setInterval(tick, 1000); paint();
   }
   function stop() { clearInterval(D.timer); D.timer = null; D.cur = null; var e = document.getElementById('drill'); if (e) e.remove(); document.body.classList.remove('drilling'); }
   function next() {
@@ -27,7 +27,7 @@
     D.cur = D.list[D.i]; D.t0 = Date.now(); D.hint = false; D.min = false;
     try { if (D.cur.setup) D.cur.setup(); } catch (e) { /* the check still works */ }
     if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
-    paint();
+    paint(); var e = document.getElementById('drill'); if (e && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { e.classList.remove('dnew'); void e.offsetWidth; e.classList.add('dnew'); }
   }
   function tick() {
     if (!window.PRACTICE) { stop(); return; }
@@ -39,7 +39,7 @@
   function finish(how) {
     D[how === 'done' ? 'done' : how === 'missed' ? 'missed' : 'skipped']++;
     D.results.push([D.cur.title, how]); D.last = how; D.lastHint = D.cur.hint; D.cur = null;
-    D.gapUntil = Date.now() + (how === 'done' ? 20000 : 12000); paint();
+    D.gapUntil = Date.now() + (how === 'done' ? 20000 : 12000); D.gapStart = Date.now(); D.pin = false; paint();
   }
   function paint(left) {
     var e = box(), n = D.list.length, h = '';
@@ -57,8 +57,11 @@
         '<div class="dr"><button class="pri" data-dr="again">Start the situations again</button></div>';
     } else {
       var wait = Math.max(0, Math.ceil((D.gapUntil - Date.now()) / 1000));
-      h = '<div class="dh"><b>Live practice</b><button class="dmin" data-dr="min">' + (D.min ? 'Show' : 'Hide') + '</button></div>';
-      if (!D.min) h += (D.last === 'done' ? '<p class="ok"><b>Well done!</b> That was right.</p>' : D.last === 'missed' ? '<p class="no"><b>Time ran out.</b> ' + esc(D.lastHint || '') + '</p>' : D.last === 'skipped' ? '<p>Skipped.</p>' : '<p>Situations from real hotel life will come one by one. Do each one in the app before the time runs out.</p>') +
+      /* Between situations the panel shrinks to one line after a few seconds, so the screen stays free */
+      var small = D.min || (!D.pin && Date.now() - (D.gapStart || 0) > 6000);
+      h = '<div class="dh"><b>Live practice</b><button class="dmin" data-dr="' + (small ? 'show' : 'min') + '">' + (small ? 'Show' : 'Hide') + '</button></div>';
+      if (small) h += '<p class="dt">Next situation in ' + wait + ' seconds</p>';
+      else h += (D.last === 'done' ? '<p class="ok"><b>Well done!</b> That was right.</p>' : D.last === 'missed' ? '<p class="no"><b>Time ran out.</b> ' + esc(D.lastHint || '') + '</p>' : D.last === 'skipped' ? '<p>Skipped.</p>' : '<p>Situations from real hotel life will come one by one. Do each one in the app before the time runs out.</p>') +
         '<p class="dt">Next situation in ' + wait + ' seconds</p>';
     }
     if (e.innerHTML !== h) e.innerHTML = h;
@@ -72,7 +75,8 @@
     if (k === 'hint') { D.hint = !D.hint; paint(); }
     else if (k === 'skip' && D.cur) finish('skipped');
     else if (k === 'again') start(D.list);
-    else if (k === 'min') { D.min = !D.min; paint(); }
+    else if (k === 'min') { D.min = !D.min; D.pin = false; paint(); }
+    else if (k === 'show') { D.min = false; D.pin = true; paint(); }
   });
   window.DRILLS = { start: start, stop: stop, state: D };
 })();

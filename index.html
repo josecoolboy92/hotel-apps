@@ -3,14 +3,12 @@
 <head>
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hotel apps</title>
 <meta name="theme-color" content="#0E4F43">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/fonts.css">
 <style>
 :root{color-scheme:light;--paper:#EDF1EE;--ink:#17232B;--ink2:#4A5A64;--line:#C9D3CD;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#0F1719;--ink:#E7EFEB;--ink2:#A5B5AF;--line:#2D3D43}}
@@ -25,7 +23,10 @@ a.app{display:flex;align-items:center;gap:16px;padding:16px;margin-bottom:12px;b
 a.app img{width:56px;height:56px;border-radius:12px;flex:none}
 a.app b{display:block;font:600 22px/1.2 'Barlow Semi Condensed','Barlow',system-ui,sans-serif}
 a.app span{font-size:15px;opacity:.9}
-.r{background:#0E4F43}.c{background:#22324A}.w{background:#3B4A2A}.o{background:#7A4A12}
+.r{background:#0E4F43}.c{background:#22324A}.w{background:#3B4A2A}.o{background:#7A4A12}.l{background:#1D5C8C}
+@media (prefers-reduced-motion:no-preference){a.app{animation:appin .4s cubic-bezier(.2,.8,.2,1) both;transition:transform .12s ease,filter .15s ease}a.app:active{transform:scale(.97)}
+a.app:nth-of-type(2){animation-delay:.05s}a.app:nth-of-type(3){animation-delay:.1s}a.app:nth-of-type(4){animation-delay:.15s}a.app:nth-of-type(5){animation-delay:.2s}
+@keyframes appin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}}
 @media (hover:hover){a.app:hover{filter:brightness(1.1)}.theme:hover{border-color:var(--ink2)}}
 .ident{display:flex;align-items:center;gap:14px;margin-bottom:16px}.ident img{width:56px;height:56px;object-fit:contain;border-radius:12px;background:#fff}.ident b{display:block;font:700 22px/1.2 'Barlow Semi Condensed','Barlow',system-ui,sans-serif}.ident span{color:var(--ink2);font-size:15px}
 .top{display:flex;justify-content:flex-end;margin:-24px 0 12px}
@@ -42,10 +43,10 @@ a.app:focus-visible{outline:3px solid #1565D8;outline-offset:3px}
 <h1>Hotel apps</h1>
 <p>Open the app for your job. On a phone, add it to the home screen from the browser menu.</p>
 <a class="app r" href="reception/"><img src="reception/icon-192.png" alt=""><div><b>Reception</b><span>Rooms, bookings, check-out and shift reports</span></div></a>
-<a class="app w" href="wall/"><img src="reception/icon-192.png" alt=""><div><b>TV screen</b><span>Slideshow for the counter or lobby TV: prices, photos, holiday prices, guest services and reviews</span></div></a>
+<a class="app w" href="wall/"><img src="wall/icon-192.png" alt=""><div><b>TV screen</b><span>Slideshow for the counter or lobby TV: prices, photos, holiday prices, guest services and reviews</span></div></a>
 <a class="app o" href="outreach/"><img src="outreach/icon-192.png" alt=""><div><b>Outreach</b><span>Lobby page for guests, plus the staff screen for reviews, photos and lobby text</span></div></a>
 <a class="app c" href="costs/"><img src="costs/icon-192.png" alt=""><div><b>Costs, staff and duties</b><span>For the owner and the manager</span></div></a>
-<a class="app c" href="learn/"><img src="reception/icon-192.png" alt=""><div><b>Staff lessons</b><span>Spoken lessons, videos and PDF guides for receptionists, the manager, the owner, the store keeper and the finance manager</span></div></a>
+<a class="app l" href="learn/"><img src="learn/icon-192.png" alt=""><div><b>Staff lessons</b><span>Spoken lessons, videos and PDF guides for receptionists, the manager, the owner, the store keeper and the finance manager</span></div></a>
 </main>
 <script>
 const NAMES = { auto: 'Auto', light: 'Light', dark: 'Dark' };

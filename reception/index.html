@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,9 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Reception">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/fonts.css">
 <style>
 :root{
   box-sizing:border-box;
@@ -82,7 +80,7 @@ button{cursor:pointer}
 .bar{position:relative;display:flex;height:22px;border-radius:4px}
 .zone{display:flex;align-items:center;justify-content:center;font-size:11.5px;white-space:nowrap;overflow:hidden;color:var(--on-desk)}
 .z1{background:rgba(255,255,255,.10);border-radius:4px 0 0 4px}
-.z2{background:rgba(255,255,255,.26)}
+.z2{background:rgba(0,0,0,.30);box-shadow:inset 0 -2px 0 var(--brass)}
 .z3{background:rgba(255,255,255,.10);border-radius:0 4px 4px 0}
 .needle{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--brass);border-radius:2px}
 .needle::before{content:"";position:absolute;left:50%;top:-5px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--brass)}
@@ -287,12 +285,12 @@ h2.pg{font-size:26px;margin-bottom:4px}
 .svc .rm small{font:500 11.5px/1 'Barlow','Noto Sans Ethiopic',system-ui,sans-serif}
 .svc-act{margin:10px 0 0}
 .svc-act .btn{min-height:44px;padding:8px 10px;font-size:15px;text-decoration:none}
-#ring{position:fixed;left:0;right:0;top:0;z-index:60;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:var(--bad);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#ring{position:fixed;left:0;right:0;top:0;z-index:60;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:#B3261E;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #ring .ring-in{max-width:620px;margin:0 auto}
 #ring p{margin:0 0 10px;font-size:17px}
 #ring p b{display:block;font:700 24px/1.15 'Barlow Semi Condensed','Barlow','Noto Sans Ethiopic',system-ui,sans-serif}
 #ring .row{margin:0}
-#ring .btn{background:#fff;color:var(--bad);text-decoration:none}
+#ring .btn{background:#fff;color:#B3261E;text-decoration:none}
 #ring .btn.ghost{background:transparent;color:#fff;border-color:#fff}
 .qrcard{text-align:center}
 .qr{background:#fff;border-radius:10px;padding:8px;width:min(300px,100%);margin:6px auto 12px}
@@ -399,12 +397,31 @@ table.t td.n,.bill td:last-child,.tile b,.chip b,.big{font-variant-numeric:tabul
 .langrow{gap:8px}
 button[data-a="theme"]{gap:5px}
 /* stress: long words */ body{overflow-wrap:break-word}
+
+/* 1.5.0: livelier screens */
+/* While a wake-up call rings, the red bar sits above everything else instead of covering it */
+body{padding-top:var(--ringh,0px)}
+#sheet{top:var(--ringh,0px)}
+@media (prefers-reduced-motion: no-preference){#ring:not([hidden]) .ring-in{animation:ringin .35s cubic-bezier(.2,.8,.2,1)}#ring:not([hidden]){animation:ringglow 1.2s ease-in-out infinite alternate}}
+@keyframes ringin{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes ringglow{from{background:#B3261E}to{background:#D2382D}}
+.top-row{flex-wrap:nowrap}
+.top-row .net{flex:1 1 0;min-width:0;line-height:1.2}
+.top-row .who{flex:0 0 auto}
+.uname{max-width:32vw}
+.howto{display:block;text-align:center;margin:16px 0 4px;padding:10px;color:var(--action);font-weight:600}
+.check input,.pick input[type=checkbox]{flex:0 0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card,.plate,.chip{transition:box-shadow .2s ease}
+@media (hover:hover){.btn:hover{filter:brightness(1.07)}.btn.ghost:hover{background:var(--surface)}.plate:hover{box-shadow:0 3px 10px rgba(0,0,0,.18)}}
+.btn:disabled{cursor:not-allowed}
 </style>
 <script src="../shared/update.js"></script>
 <script src="../shared/backup.js"></script>
 </head>
 <body>
 <div id="app">
+  <h1 class="sr">Hotel reception</h1>
   <header class="top" id="hdr" hidden></header>
   <main id="main"></main>
   <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
@@ -416,6 +433,7 @@ button[data-a="theme"]{gap:5px}
 <script src="../shared/am.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="../shared/drills.js"></script>
+<script src="../shared/motion.js" defer></script>
 <script>
 'use strict';
 /* ---------- Hotel rules: pure logic, no screen code ---------- */
@@ -1193,7 +1211,7 @@ function planView(f, st) {
 }
 function floorSeg() {
   const opts = [['1', 'Floor 1'], ['2', 'Floor 2'], ['3', 'Floor 3'], ['4', 'Floor 4'], ['all', 'All']];
-  return '<div class="seg fseg" role="radiogroup" aria-label="Which floor to show">' + opts.map(o => '<label><input type="radio" name="fview" value="' + o[0] + '"' + (String(S.fview) === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
+  return '<div class="seg fseg" role="group" aria-label="Which floor to show">' + opts.map(o => '<label><input type="radio" name="fview" value="' + o[0] + '"' + (String(S.fview) === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>').join('') + '</div>';
 }
 function picKey() {
   const rows = [['suite', 'Suite'], ['suite_b', 'Suite with balcony'], ['standard', 'Standard queen'], ['queen_b', 'Queen with balcony'], ['twin', 'Twin'], ['twin_b', 'Twin with balcony'], ['small', 'Small room']];
@@ -1261,13 +1279,13 @@ function viewReport0() {
   if (!hideCash) h += '<div class="card"><h3>Money taken</h3><table class="bill"><tr><td>Cash</td><td>' + birr(d.cash) + '</td></tr><tr><td>First account</td><td>' + birr(d.first) + '</td></tr>' +
     '<tr><td>Second account</td><td>' + birr(d.second) + '</td></tr><tr><td>Telebirr</td><td>' + birr(d.telebirr) + '</td></tr><tr><td>Refunds paid</td><td>' + birr(d.refunds) + '</td></tr>' +
     '<tr class="sumrow"><td>Total</td><td>' + birr(d.total) + '</td></tr></table></div>';
-  if (!hideCash) h += '<div class="card"><h3>Transfers by bank</h3>' + (bankNames.length ? '<div class="scroll"><table class="t"><tr><th>Guest’s bank</th><th class="n">Transfers</th><th class="n">Birr</th><th class="n">By RTGS</th></tr>' +
+  if (!hideCash) h += '<div class="card"><h3>Transfers by bank</h3>' + (bankNames.length ? '<div class="scroll" tabindex="0"><table class="t"><tr><th>Guest’s bank</th><th class="n">Transfers</th><th class="n">Birr</th><th class="n">By RTGS</th></tr>' +
     bankNames.map(k => '<tr><td>' + esc(k) + '</td><td class="n">' + d.banks[k].n + '</td><td class="n">' + money2(d.banks[k].total) + '</td><td class="n">' + money2(d.banks[k].rtgs) + '</td></tr>').join('') + '</table></div>'
     : '<p>No bank transfers yet. Each transfer is listed here under the guest’s bank.</p>') + '</div>';
   if (admin && !hideCash) h += '<div class="card"><h3>Receipts</h3><table class="bill"><tr><td>With receipt</td><td>' + birr(d.withReceipt) + '</td></tr><tr><td>VAT inside that</td><td>' + birr(d.vat) + '</td></tr>' +
     '<tr><td>No receipt</td><td>' + birr(d.without) + '</td></tr></table><p class="sub" style="margin-top:8px">Only the owner and the manager see this card.</p></div>';
   h += '<div class="card"><h3>Empty rooms now</h3><p>' + (d.freeRooms.length ? d.freeRooms.map(rl).join(', ') : 'No room is empty.') + '</p></div>';
-  if (!hideCash) h += '<div class="card"><h3>Payments</h3>' + (d.tx.length ? '<div class="scroll"><table class="t"><tr>' + (admin ? '<th>ID</th>' : '') + '<th>Time</th><th>Room</th><th>How</th>' + (admin ? '<th>Receipt</th>' : '') + '<th class="n">Birr</th></tr>' +
+  if (!hideCash) h += '<div class="card"><h3>Payments</h3>' + (d.tx.length ? '<div class="scroll" tabindex="0"><table class="t"><tr>' + (admin ? '<th>ID</th>' : '') + '<th>Time</th><th>Room</th><th>How</th>' + (admin ? '<th>Receipt</th>' : '') + '<th class="n">Birr</th></tr>' +
     d.tx.map(p => '<tr>' + (admin ? '<td class="k">' + p.id + '</td>' : '') + '<td class="k">' + fmtTime(p.at) + '</td><td>' + rl(p.roomNo) + '</td><td>' + esc(howText(p)) + '</td>' +
       (admin ? '<td>' + (p.receipt ? 'With' : 'No') + '</td>' : '') + '<td class="n">' + money2(p.amount) + '</td></tr>').join('') + '</table></div>'
     : '<p>No payments yet. A booking or a check-out adds one here.</p>') + '</div>';
@@ -1367,15 +1385,15 @@ function viewAdmin() {
   if (!can) h += '<p class="note bad top0">The owner has paused your account, so you cannot make changes.</p>';
   const P = { shifts: '', prices: '', past: '', guests: '', staff: '', hotel: '' };
   if (isOwner()) P.hotel += '<div class="card"><h3>Cash flow</h3><p>Money in by day, by how it was paid, and rooms sold, in charts. Only the owner sees this sheet.</p><div class="stack" style="margin:10px 0 0"><button class="btn" data-a="tab" data-v="cash">Open the cash flow sheet</button></div></div>';
-  P.shifts += '<div class="card"><h3>Who is on shift</h3><div class="seg" role="radiogroup" aria-label="Who is on shift">' +
+  P.shifts += '<div class="card"><h3>Who is on shift</h3><div class="seg" role="group" aria-label="Who is on shift">' +
     ['ra', 'rb'].map(id => '<label><input type="radio" name="sched" value="' + id + '"' + (S.scheduled === id ? ' checked' : '') + dis + '><span>' + userName(id) + '</span></label>').join('') +
     '</div><p class="sub">This worker starts work by signing in. When they tap “Done for the day”, the other receptionist is put on shift.</p></div>';
-  P.shifts += '<div class="card"><h3>Work times</h3>' + (S.work.length ? '<div class="scroll"><table class="t"><tr><th>Worker</th><th>Signed in</th><th>Done for the day</th><th>Handover</th></tr>' +
+  P.shifts += '<div class="card"><h3>Work times</h3>' + (S.work.length ? '<div class="scroll" tabindex="0"><table class="t"><tr><th>Worker</th><th>Signed in</th><th>Done for the day</th><th>Handover</th></tr>' +
     S.work.slice().reverse().map(w => '<tr><td>' + userName(w.by) + '</td><td class="k">' + (w.in ? fmtDay(w.in) + ', ' + fmtTime(w.in) : 'Did not sign in') + '</td><td class="k">' + (w.missed ? '' : w.out ? fmtDay(w.out) + ', ' + fmtTime(w.out) : 'Still at work') + '</td><td class="k">' +
       (w.missed ? 'Missed, ' + w.late + ' min late' : w.late == null ? 'First shift' : w.late > 0 ? 'Late by ' + w.late + ' min' : 'On time') + '</td></tr>').join('') + '</table></div>'
     : '<p>No one has signed in for a shift yet. A receptionist’s sign-in time is their start time.</p>') +
     '<p class="sub" style="margin-top:8px">After a handover the next worker has ' + HANDOVER_MIN + ' minutes to sign in. Later than that is a late entry.</p></div>';
-  P.shifts += '<div class="card"><h3>Performance</h3><div class="scroll"><table class="t"><tr><th>Worker</th><th class="n">Shifts</th><th class="n">Late entries</th><th class="n">Minutes late</th><th class="n">Missed</th></tr>' +
+  P.shifts += '<div class="card"><h3>Performance</h3><div class="scroll" tabindex="0"><table class="t"><tr><th>Worker</th><th class="n">Shifts</th><th class="n">Late entries</th><th class="n">Minutes late</th><th class="n">Missed</th></tr>' +
     ['ra', 'rb'].map(id => { const ws = S.work.filter(w => w.by === id);
       return '<tr><td>' + userName(id) + '</td><td class="n">' + ws.filter(w => !w.missed).length + '</td><td class="n">' + ws.filter(w => w.late > 0).length + '</td><td class="n">' + ws.reduce((a, w) => a + (w.late || 0), 0) + '</td><td class="n">' + ws.filter(w => w.missed).length + '</td></tr>'; }).join('') +
     '</table></div><p class="sub" style="margin-top:8px">The owner and the manager see this for reviews.</p></div>';
@@ -1398,7 +1416,7 @@ function viewAdmin() {
   if (isOwner()) P.prices += fold('numbers', 'Room numbers', numberingCard()) + fold('types', 'Room types', roomTypesCard());
   P.prices += fold('hol', 'Holiday prices', holidayCard());
   if (isOwner()) P.prices += fold('vat', 'VAT', vatCard());
-  P.prices += '<form id="priceForm" novalidate><div class="card"><h3>Price sheet</h3><div class="err" role="alert" hidden></div><div class="scroll"><table class="t"><tr><th>Room type</th><th class="n">Night</th><th class="n">Short stay</th></tr>' +
+  P.prices += '<form id="priceForm" novalidate><div class="card"><h3>Price sheet</h3><div class="err" role="alert" hidden></div><div class="scroll" tabindex="0"><table class="t"><tr><th>Room type</th><th class="n">Night</th><th class="n">Short stay</th></tr>' +
     types.map(k => '<tr><td>' + TYPES[k].name + '</td><td class="n"><input id="p_' + k + '_n" inputmode="numeric" aria-label="' + TYPES[k].name + ', price per night" value="' + TYPES[k].night + '"' + dis + '></td><td class="n">' +
       (TYPES[k].shortStay ? '<input id="p_' + k + '_s" inputmode="numeric" aria-label="' + TYPES[k].name + ', short-stay price" value="' + TYPES[k].shortStay + '"' + dis + '>' : 'None') + '</td></tr>').join('') +
     '</table></div><p class="sub" style="margin:8px 0 10px">Prices in birr. A booking keeps the price it was sold at. ' + (vatAdding() ? 'These prices are before VAT: 15% is added for guests who want a receipt.' : 'These prices include VAT.') + '</p>' + (can ? '<button class="btn wide" type="submit">Save prices</button>' : '') + '</div></form>';
@@ -1581,7 +1599,8 @@ function viewLogin() {
     '</div></fieldset>' +
     '<label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>Three wrong tries lock the account.</small></label>' +
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div>' +
-    '<button class="btn wide" type="submit" id="loginBtn">Sign in</button></form>';
+    '<button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
+    '<a class="howto" href="../learn/">New here? How to use this app: short lessons and videos</a></form>';
 }
 function renderMain() {
   const el = $('#main');
@@ -1608,13 +1627,13 @@ function render() { renderHeader(); renderMain(); renderTabs(); save(); }
 
 /* ---------- The room screen ---------- */
 function payFields() {
-  return '<div class="seg" role="radiogroup" aria-label="How the guest pays"><label><input type="radio" name="method" value="cash" checked><span>Cash</span></label>' +
+  return '<div class="seg" role="group" aria-label="How the guest pays"><label><input type="radio" name="method" value="cash" checked><span>Cash</span></label>' +
     '<label><input type="radio" name="method" value="bank"><span>Bank transfer</span></label><label><input type="radio" name="method" value="telebirr"><span>Telebirr</span></label></div>' +
     '<div id="bankBox" hidden><label class="f">Guest’s bank<select id="f_bank"><option value="">Choose the bank</option>' +
     BANKS.map(b => '<option>' + b + '</option>').join('') + '<option value="other">Other bank</option></select></label>' +
     '<label class="f" id="l_bankother" hidden>Bank name<input id="f_bankother" autocomplete="off"></label>' +
     '<label class="check"><input type="checkbox" id="f_rtgs">Sent by RTGS from another bank</label>' +
-    '<div class="seg" id="accSeg" role="radiogroup" aria-label="Which account it went to"><label><input type="radio" name="account" value="first" checked><span>First account</span></label>' +
+    '<div class="seg" id="accSeg" role="group" aria-label="Which account it went to"><label><input type="radio" name="account" value="first" checked><span>First account</span></label>' +
     '<label><input type="radio" name="account" value="second"><span>Second account</span></label></div><p class="hint" id="accNote" hidden>Transfers for this booking go to the first account.</p></div>';
 }
 function radio(name) { const x = $('input[name="' + name + '"]:checked', $('#sheet')); return x ? x.value : ''; }
@@ -1682,12 +1701,12 @@ function bookingForm(r, t, tentative) {
     (tentative ? '<p class="note warn top0">This room is still occupied. The booking is tentative until 12:00 noon: if the guest in the room stays on, this guest gets a different room or a full refund.</p>' : '') +
     (canSwap(r) && !tentative ? '<div class="stack"><button class="btn ghost" type="button" data-a="swap" data-no="' + r.no + '">Change this room to ' + TYPES[SWAP[r.type]].name.toLowerCase() + '</button></div>' : '') +
     guestFields() + '<fieldset><legend>Stay</legend>' +
-    '<div class="seg" role="radiogroup" aria-label="Stay type"><label><input type="radio" name="stay" value="night" checked><span>Full night</span></label>' +
+    '<div class="seg" role="group" aria-label="Stay type"><label><input type="radio" name="stay" value="night" checked><span>Full night</span></label>' +
     '<label><input type="radio" name="stay" value="short"' + (okShort ? '' : ' disabled') + '><span>Short stay</span></label></div>' +
     '<p class="hint">' + why + '</p>' +
     '<label class="f" id="l_nights">Nights<input id="f_nights" type="number" min="1" max="30" value="1" inputmode="numeric"></label>' +
     '</fieldset><fieldset><legend>Payment</legend>' +
-    '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no" checked><span>No receipt</span></label>' +
+    '<div class="seg" role="group" aria-label="Receipt"><label><input type="radio" name="receipt" value="no" checked><span>No receipt</span></label>' +
     '<label><input type="radio" name="receipt" value="yes"><span>With receipt</span></label></div>' +
     '<div id="tinBox" hidden><label class="f">Company name<input id="f_company" maxlength="80" autocomplete="organization"><small>Optional. Printed on the receipt.</small></label>' +
     '<label class="f">TIN number<input id="f_tin" inputmode="numeric" maxlength="10" autocomplete="off"><small>Optional. 10 digits.</small></label></div>' + payFields() +
@@ -1848,7 +1867,7 @@ function checkoutForm(r, t) {
   return h;
 }
 function receiptSeg(on) {
-  return '<div class="seg" role="radiogroup" aria-label="Receipt"><label><input type="radio" name="receipt" value="no"' + (on ? '' : ' checked') + '><span>No receipt</span></label>' +
+  return '<div class="seg" role="group" aria-label="Receipt"><label><input type="radio" name="receipt" value="no"' + (on ? '' : ' checked') + '><span>No receipt</span></label>' +
     '<label><input type="radio" name="receipt" value="yes"' + (on ? ' checked' : '') + '><span>With receipt</span></label></div>';
 }
 function lastReceipt(b) { return b.nightReceipt != null ? b.nightReceipt : !!b.receipt; }
@@ -1869,7 +1888,7 @@ function nightForm(r) {
   const b = activeBooking(r.no);
   return '<form id="nightForm" novalidate><div class="err" role="alert" hidden></div><div class="card"><h3>Add a night</h3><p>' + esc(guestName(b)) + ' stays one more night: ' + birr(b.rate) + '. New exit: ' + fmtDay(addDays(b.exitAt, 1)) + ' at 10:00 AM.</p></div>' +
     '<fieldset><legend>Receipt</legend>' + receiptSeg(lastReceipt(b)) + '</fieldset>' +
-    '<fieldset><legend>Payment</legend><div class="seg" role="radiogroup" aria-label="When the guest pays"><label><input type="radio" name="when" value="now" checked><span>Pays now</span></label>' +
+    '<fieldset><legend>Payment</legend><div class="seg" role="group" aria-label="When the guest pays"><label><input type="radio" name="when" value="now" checked><span>Pays now</span></label>' +
     '<label><input type="radio" name="when" value="later"><span>Pays later, before 7:00 PM</span></label></div>' +
     '<div id="nightPay">' + payFields() + '</div></fieldset><div id="nightSum" class="sum"></div>' +
     '<div class="row"><button class="btn" type="submit" id="nightBtn">Add the night</button><button class="btn ghost" type="button" data-a="mode" data-m="">Back</button></div></form>';
@@ -1973,7 +1992,7 @@ function startOverSheet() {
   return '<form id="startForm" novalidate><div class="err" role="alert" hidden></div>' +
     '<label class="f">Why is the hotel starting over?<input id="so_reason" autocomplete="off" maxlength="200"><small>For example: renovation finished. It is saved with the copy.</small></label>' +
     '<fieldset><legend>Monthly bills</legend>' + (bills.length ? bills.map((b, i) =>
-      '<div class="sobill"><b>' + esc(b.name) + '</b><div class="seg" role="radiogroup" aria-label="' + esc(b.name) + '">' +
+      '<div class="sobill"><b>' + esc(b.name) + '</b><div class="seg" role="group" aria-label="' + esc(b.name) + '">' +
       '<label><input type="radio" name="sob' + i + '" value="on"' + (b.active !== false ? ' checked' : '') + '><span>Carry on</span></label>' +
       '<label><input type="radio" name="sob' + i + '" value="off"' + (b.active === false ? ' checked' : '') + '><span>Pause</span></label></div>' +
       '<label class="f row2"><span>Due day each Ethiopian month</span><input id="sod' + i + '" inputmode="numeric" maxlength="2" value="' + esc(b.dueDay) + '"></label></div>').join('')
@@ -2611,7 +2630,7 @@ function serviceForm(r) {
   const hh = String(soon.getUTCHours()).padStart(2, '0') + ':' + String(soon.getUTCMinutes()).padStart(2, '0');
   return '<form id="svcForm" novalidate><div class="err" role="alert" hidden></div><fieldset><legend>Guest service for ' + esc(guestName(b)) + '</legend>' +
     '<label class="f">Service<select id="s_kind">' + Object.keys(SVC).map(k => '<option value="' + k + '">' + SVC[k][0] + '</option>').join('') + '</select></label>' +
-    '<div class="seg" role="radiogroup" aria-label="Which day"><label><input type="radio" name="s_day" value="today" checked><span>Today</span></label><label><input type="radio" name="s_day" value="tomorrow"><span>Tomorrow</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Which day"><label><input type="radio" name="s_day" value="today" checked><span>Today</span></label><label><input type="radio" name="s_day" value="tomorrow"><span>Tomorrow</span></label></div>' +
     '<label class="f">Time<input id="s_time" type="time" value="' + hh + '"><small>International clock. 7:00 means 7:00 AM; 19:00 means 7:00 PM.</small></label>' +
     '<p class="hint" id="s_eth"></p>' +
     '<label class="f">Guest’s phone<input id="s_phone" inputmode="tel" autocomplete="off" value="' + esc(b.guest.phone) + '"></label>' +
@@ -2666,7 +2685,13 @@ function beep() {
   if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
 }
 function ringsHere() { return onShift() || (isAdmin() && !S.shift); }
-function ringCheck() {
+function ringHeight() {
+  const el = $('#ring');
+  document.documentElement.style.setProperty('--ringh', el && !el.hidden ? el.offsetHeight + 'px' : '0px');
+}
+window.addEventListener('resize', ringHeight);
+function ringCheck() { ringCheck0(); ringHeight(); }
+function ringCheck0() {
   const el = $('#ring');
   if (S.priv) { el.hidden = true; clearInterval(RING.timer); RING.timer = null; RING.id = null; return; }
   if (!S.user) { el.hidden = true; clearInterval(RING.timer); RING.timer = null; return; }
@@ -2942,7 +2967,7 @@ function photoSheet() {
   return '<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div class="sheet-head"><div><h2 id="sh-title" tabindex="-1">Send a photo</h2><p class="sub">' +
     (b ? 'Room ' + rl(b.roomNo) + ', ' + esc(guestName(b)) : 'To the owner and the manager') + '</p></div><button class="btn ghost" data-a="close">Close</button></div>' +
     '<form id="photoForm" novalidate><div class="err" role="alert" hidden></div>' +
-    '<div class="seg" role="radiogroup" aria-label="What is it"><label><input type="radio" name="ph_kind" value="receipt" checked><span>Receipt</span></label><label><input type="radio" name="ph_kind" value="screenshot"><span>Screenshot</span></label><label><input type="radio" name="ph_kind" value="other"><span>Other</span></label></div>' +
+    '<div class="seg" role="group" aria-label="What is it"><label><input type="radio" name="ph_kind" value="receipt" checked><span>Receipt</span></label><label><input type="radio" name="ph_kind" value="screenshot"><span>Screenshot</span></label><label><input type="radio" name="ph_kind" value="other"><span>Other</span></label></div>' +
     '<label class="f">Photo<input id="ph_file" type="file" accept="image/*" capture="environment"><small>Take a photo of the receipt you cut, or choose a screenshot, for example of a bank transfer.</small></label>' +
     '<label class="f">Amount in birr<input id="ph_amt" inputmode="decimal" autocomplete="off"' + (b ? ' value="' + paid(b) + '"' : '') + '><small>Optional.</small></label>' +
     '<label class="f">Note<input id="ph_note" maxlength="200" autocomplete="off"><small>Optional. For example: the receipt number.</small></label>' +
@@ -3429,6 +3454,15 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (!S.sheet) return; if (e.target.id === 's_time') updateSvcForm(); if (e.target.id === 'f_nights') updateBookForm(); else if (/^pv\d$/.test(e.target.id)) updateOutForm(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet && !document.getElementById('pwgate')) askCloseSheet(); });
 
+/* Motion hooks (shared/motion.js): which screen is showing, and what pull-to-refresh does */
+window.motionKey = () => (S.user ? S.user.id : '') + '|' + S.view + '|' + (S.atab || '') + '|' + (S.ftab || '') + '|' + (S.stab || '');
+window.pullRefresh = async () => {
+  if (!S.user) return;
+  if (window.PRACTICE) { toast('Practice: nothing to fetch.'); return; }
+  if (NET.dirty) await netPush();
+  await netPoll();
+  toast(NET.offline ? 'No connection. Your changes are kept on this phone.' : 'Up to date.');
+};
 initState();
 I18N.onChange = () => { render(); renderSheet(); };
 render();

@@ -54,7 +54,8 @@ jobs:
 
   release:
     needs: [android, windows]
-    if: always()
+    # Publish only when every phone and Windows build worked, so "latest" never points at a release with missing apps
+    if: ${{ needs.android.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
