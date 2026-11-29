@@ -85,7 +85,7 @@
   /* ---------- Prices with and without a receipt, and who may change prices ---------- */
   function receiptPriceCard() {
     const ks = Object.keys(TYPES), add = vatAdding();
-    let h = '<div class="card"><h3>With and without a receipt</h3><p class="sub" style="margin-bottom:8px">' + (add ? 'The price sheet is the price without a receipt. A guest who wants a receipt pays 15% VAT on top.' : 'The price sheet is the price with or without a receipt: VAT is inside it.') + ' The owner chooses this under VAT.</p>' +
+    let h = '<div class="card" id="xRcPrice"><h3>With and without a receipt</h3><p class="sub" style="margin-bottom:8px">' + (add ? 'The price sheet is the price without a receipt. A guest who wants a receipt pays 15% VAT on top.' : 'The price sheet is the price with or without a receipt: VAT is inside it.') + ' The owner chooses this under VAT.</p>' +
       '<div class="scroll" tabindex="0"><table class="t"><tr><th>Room type</th><th class="n">No receipt</th><th class="n">With receipt</th></tr>' +
       ks.map(k => '<tr><td>' + TYPES[k].name + '</td><td class="n">' + birr(TYPES[k].night) + '</td><td class="n">' + birr(withVat(TYPES[k].night, true)) + '</td></tr>').join('') + '</table></div>';
     if (isOwner()) h += '<fieldset style="margin-top:12px"><legend>Who may change room prices</legend><label class="check"><input type="radio" name="x_plock" value=""' + (S.priceLock ? '' : ' checked') + '>The owner and the manager</label>' +
@@ -113,7 +113,7 @@
   }
   function staffCard() {
     const own = isOwner() && adminCanChange(), v = S.staffing || 'two', dis = own ? '' : ' disabled';
-    return '<div class="card"><h3>Reception staffing</h3><p class="sub" style="margin-bottom:8px">' + (own ? 'How many receptionists work at the desk.' : 'Set by the owner.') + '</p>' +
+    return '<div class="card" id="xStaff"><h3>Reception staffing</h3><p class="sub" style="margin-bottom:8px">' + (own ? 'How many receptionists work at the desk.' : 'Set by the owner.') + '</p>' +
       [['two', 'Two receptionists take turns', 'When one taps “Done for the day”, the other is put on shift.'], ['ra', 'Only ' + userName('ra') + ' works', 'The same person is put back on the schedule after each shift.'], ['rb', 'Only ' + userName('rb') + ' works', 'The same person is put back on the schedule after each shift.']]
         .map(o => '<label class="check"><input type="radio" name="x_staff" value="' + o[0] + '"' + (v === o[0] ? ' checked' : '') + dis + '><span>' + o[1] + '<small class="sub" style="display:block">' + o[2] + '</small></span></label>').join('') +
       '<p class="note plain" style="margin-top:8px">If a receptionist also does manager work, give them the manager password and let them sign in as the Manager for that work. One account never holds two jobs, so the records always show who did what.</p></div>';
@@ -145,8 +145,8 @@
   function watchCard() {
     const w = watchData(30), names = Object.keys(w.staff).filter(n => !/^(Owner|Manager|System)$/.test(n));
     const line = (b, txt) => '<div class="logline">Room ' + rl(b.roomNo) + ': ' + esc(guestName(b)) + ' · ' + txt + '<small>Checked out ' + whenTxt(b.outAt) + ' by ' + esc(b.outBy || '—') + '</small></div>';
-    let h = '<div class="card"><h3>Watch</h3><p class="sub">The last 30 days. None of this proves anything by itself; it shows where to look. A room that is sold again without a booking usually shows up as a check-out just before a charge, a short stay that “left early”, linen that does not match the stays (in the Costs app), or a room check that does not match.</p>';
-    h += '<h3 class="pg2">Past the exit time now</h3>' + (w.over.length ? w.over.map(o => '<div class="logline">Room ' + rl(o.b.roomNo) + ': ' + esc(guestName(o.b)) + ' · ' + o.m + ' min past ' + (o.b.stay === 'short' ? 'the short-stay end' : 'the exit time') + '</div>').join('') : '<p class="sub">Nobody.</p>');
+    let h = '<div class="card" id="xWatch"><h3>Watch</h3><p class="sub">The last 30 days. None of this proves anything by itself; it shows where to look. A room that is sold again without a booking usually shows up as a check-out just before a charge, a short stay that “left early”, linen that does not match the stays (in the Costs app), or a room check that does not match.</p>';
+    h += '<h3 class="pg2">Past the exit time now</h3>' + (w.over.length ? '<p class="sub">' + w.over.length + (w.over.length === 1 ? ' guest is' : ' guests are') + ' past the exit time, in the free extra time until ' + TT(NOON_MIN) + ': rooms ' + w.over.map(o => rl(o.b.roomNo)).join(', ') + '. After that the app charges them. If a room check finds one of these rooms empty but not checked out, ask why.</p>' : '<p class="sub">Nobody.</p>');
     h += '<h3 class="pg2">Checked out within ' + JIT_MIN + ' minutes of a charge</h3>' + (w.jit.length ? w.jit.slice(-12).reverse().map(b => line(b, (Math.round((stayEnd(b) - D(b.outAt)) / MIN)) + ' min before ' + (b.stay === 'short' ? 'the short-stay end' : TT(NOON_MIN)))).join('') : '<p class="sub">None.</p>');
     h += '<h3 class="pg2">Short stays that left ' + EARLY_MIN + '+ minutes early</h3>' + (w.early.length ? w.early.slice(-12).reverse().map(b => line(b, Math.round((D(b.limitAt) - D(b.outAt)) / MIN) + ' min before the end, ' + (S.bookings.some(x => x !== b && x.roomNo === b.roomNo && D(x.inAt) >= D(b.outAt) && D(x.inAt) < D(b.limitAt)) ? 'room sold again' : 'room then empty'))).join('') : '<p class="sub">None.</p>');
     h += '<h3 class="pg2">By receptionist</h3>' + (names.length ? '<div class="scroll" tabindex="0"><table class="t"><tr><th>Who</th><th class="n">Check-outs</th><th class="n">Just before a charge</th><th class="n">Short stays left early</th><th class="n">Cancelled</th><th class="n">Refunded</th><th class="n">Waivers asked</th></tr>' +
@@ -172,7 +172,7 @@
     let h = '<form id="xSpotForm" class="card" novalidate><h3>Room check</h3><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:8px">Walk the floors, or look into a few rooms without warning. Mark only the rooms you looked into. Anything that does not match the app goes to Telegram at once.</p>' +
       '<div class="xspots">' + S.rooms.map(r => '<label class="xspot"><span><b>' + rl(r.no) + '</b><small>' + SYS[sysState(r)] + '</small></span><select id="xs_' + r.no + '" aria-label="Room ' + rl(r.no) + '">' + FOUND.map(f => '<option value="' + f[0] + '">' + f[1] + '</option>').join('') + '</select></label>').join('') + '</div>' +
       '<label class="f" style="margin-top:10px">Note<input id="xs_note" autocomplete="off" maxlength="200" placeholder="Optional"></label><button class="btn wide" type="submit">Save the room check</button></form>';
-    if (recent.length) h += '<div class="card"><h3>Recent room checks</h3>' + recent.map(x => { const bad = x.rows.filter(r => r.level === 'bad' || r.level === 'warn');
+    if (recent.length) h += '<div class="card" id="xSpots"><h3>Recent room checks</h3>' + recent.map(x => { const bad = x.rows.filter(r => r.level === 'bad' || r.level === 'warn');
       return '<div class="logline"><b>' + x.rows.length + (x.rows.length === 1 ? ' room' : ' rooms') + '</b>, ' + (bad.length ? '<span class="xbad">' + bad.length + ' not matching</span>' : 'all match') + '<small>' + esc(x.by) + ', ' + whenTxt(x.at) + (x.onShift ? ' · on shift: ' + esc(x.onShift) : '') + '</small>' +
         bad.map(r => '<small>Room ' + rl(r.no) + ': ' + esc(r.text) + '</small>').join('') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</div>'; }).join('') + '</div>';
     return h;
@@ -192,7 +192,7 @@
   function wvFor(b) { return S.waivers.filter(x => x.bookingUid === b.uid); }
   function waiverCard(b) {
     const L = wvFor(b), d = due(b);
-    let h = '<div class="card"><h3>Waive or pay later</h3><p class="sub">Only the manager or the owner can let a guest off part of the bill, or let them pay the rest later. Every step is logged.</p>';
+    let h = '<div class="card" id="xWvCard"><h3>Waive or pay later</h3><p class="sub">Only the manager or the owner can let a guest off part of the bill, or let them pay the rest later. Every step is logged.</p>';
     if (L.length) h += L.map(x => '<div class="logline">' + WK[x.kind] + ': ' + birr(x.amount) + ' — ' + esc(x.reason) + '<small>' + (x.status === 'waiting' ? 'Waiting for approval. Asked by ' + esc(x.askedBy) : x.status === 'approved' ? 'Approved by ' + esc(x.decidedBy) + ', ' + whenTxt(x.decidedAt) : 'Refused by ' + esc(x.decidedBy)) + '</small>' +
       (x.status === 'waiting' && adminCanChange() ? '<div class="row" style="margin-top:6px"><button class="btn" data-a="x-wvok" data-u="' + x.uid + '">Approve</button><button class="btn ghost" data-a="x-wvno" data-u="' + x.uid + '">Refuse</button></div>' : '') + '</div>').join('');
     if (canAct()) h += d > 0 ? '<div class="row" style="margin-top:8px"><button class="btn ghost" data-a="x-wvask" data-b="' + b.uid + '">' + (adminCanChange() ? 'Waive or pay later' : 'Ask for approval') + '</button></div>' : '<p class="sub" style="margin-top:6px">Nothing is owed right now.</p>';
@@ -220,7 +220,7 @@
   }
   function wvAdminCard() {
     const w = S.waivers.filter(x => x.status === 'waiting'), done = S.waivers.filter(x => x.status !== 'waiting').slice(-8).reverse();
-    let h = '<div class="card"><h3>Waivers and pay later</h3>' + (w.length ? w.map(x => '<div class="logline">Room ' + rl(x.roomNo) + ' · ' + WK[x.kind] + ' ' + birr(x.amount) + ' — ' + esc(x.reason) + '<small>Asked by ' + esc(x.askedBy) + ', ' + whenTxt(x.at) + '</small>' +
+    let h = '<div class="card" id="xWvAdmin"><h3>Waivers and pay later</h3>' + (w.length ? w.map(x => '<div class="logline">Room ' + rl(x.roomNo) + ' · ' + WK[x.kind] + ' ' + birr(x.amount) + ' — ' + esc(x.reason) + '<small>Asked by ' + esc(x.askedBy) + ', ' + whenTxt(x.at) + '</small>' +
       (adminCanChange() ? '<div class="row" style="margin-top:6px"><button class="btn" data-a="x-wvok" data-u="' + x.uid + '">Approve</button><button class="btn ghost" data-a="x-wvno" data-u="' + x.uid + '">Refuse</button></div>' : '') + '</div>').join('') : '<p class="sub">Nothing waiting.</p>');
     if (done.length) h += '<h3 class="pg2">Decided</h3>' + done.map(x => '<div class="logline">Room ' + rl(x.roomNo) + ' · ' + WK[x.kind] + ' ' + birr(x.amount) + ' — ' + esc(x.reason) + '<small>Asked by ' + esc(x.askedBy) + '. ' + (x.status === 'approved' ? 'Approved' : 'Refused') + ' by ' + esc(x.decidedBy) + ', ' + whenTxt(x.decidedAt) + '</small></div>').join('');
     return h + '</div>';
@@ -228,7 +228,7 @@
   function debtsCard() {
     const open = S.debts.filter(x => x.left > 0.001), t = now();
     if (!open.length && !isAdmin()) return '';
-    let h = '<div class="card"><h3>Money owed by guests</h3>' + (open.length ? '<p class="sub">Approved “pay later”. Record the money when the guest brings it; it counts in the shift report and the cash count.</p>' +
+    let h = '<div class="card" id="xDebts"><h3>Money owed by guests</h3>' + (open.length ? '<p class="sub">Approved “pay later”. Record the money when the guest brings it; it counts in the shift report and the cash count.</p>' +
       open.map(x => { const late = x.payBy && new Date(x.payBy + 'T23:59:00Z') < t;
         return '<div class="logline"><b>' + esc(x.guest) + '</b> (room ' + rl(x.roomNo) + ') owes ' + birr(x.left) + (late ? ' <span class="xbad">late</span>' : '') + '<small>' + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + (x.payBy ? 'to pay by ' + esc(x.payBy) + ' · ' : '') + 'approved by ' + esc(x.approvedBy) + ', ' + whenTxt(x.at) + '</small>' +
           (canAct() ? '<div class="row" style="margin-top:6px"><button class="btn ghost" data-a="x-debtpay" data-u="' + x.uid + '">Record a payment</button></div>' : '') + '</div>'; }).join('') : '<p class="sub">Nobody owes the hotel money.</p>');

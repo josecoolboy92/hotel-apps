@@ -43,9 +43,9 @@
     return out;
   }
   function linenCard() {
-    if (!STORE || !REC_DATA) return '<div class="card"><h3>Linen and stays</h3><p class="sub">Loading the store and reception records…</p></div>';
+    if (!STORE || !REC_DATA) return '<div class="card" id="xLinen"><h3>Linen and stays</h3><p class="sub">Loading the store and reception records…</p></div>';
     const R = rule(), L = linenDays(14), bad = L.filter(d => d.extra > 0), can = isAdm();
-    let h = '<div class="card"><h3>Linen and stays</h3><p class="sub">Bed sheets the store keeper records as collected dirty, against the stays that ended that day. Many more sheets than stays can mean a room was used without a booking. It only works if dirty linen is recorded the same day.</p>';
+    let h = '<div class="card" id="xLinen"><h3>Linen and stays</h3><p class="sub">Bed sheets the store keeper records as collected dirty, against the stays that ended that day. Many more sheets than stays can mean a room was used without a booking. It only works if dirty linen is recorded the same day.</p>';
     h += bad.length ? '<p class="note warn">' + bad.length + (bad.length === 1 ? ' day has' : ' days have') + ' more sheets than the stays explain.</p>' : '<p class="note ok">The sheets match the stays.</p>';
     h += '<div class="scroll" tabindex="0"><table class="t xlin"><tr><th>Day</th><th class="n">Stays ended</th><th class="n">Staying on</th><th class="n">Sheets expected</th><th class="n">Sheets collected</th></tr>' +
       L.slice().reverse().map(d => '<tr' + (d.extra > 0 ? ' class="xwarn"' : '') + '><td>' + fmtDay(d.a) + '</td><td class="n">' + d.left + '</td><td class="n">' + d.over + '</td><td class="n">' + d.exp + '</td><td class="n">' + d.got + (d.extra > 0 ? ' ⚠ +' + d.extra : '') + '</td></tr>').join('') + '</table></div>';
