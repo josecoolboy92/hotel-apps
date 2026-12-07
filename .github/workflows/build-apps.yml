@@ -1,4 +1,4 @@
-# Builds the installable apps: Android (APK) and Windows (EXE) for Reception, Costs, Outreach and the TV screen.
+# Builds the installable apps: Android (APK) and Windows (EXE) for Reception, Costs, Outreach, the TV screen and Laundry Manager.
 # Runs when a version tag like v1.0.0 is pushed, or by hand from the Actions tab. The files appear on the Releases page.
 name: Build installable apps
 
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [reception, costs, outreach, tv]
+        app: [reception, costs, outreach, tv, laundry]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [reception, costs, outreach, tv]
+        app: [reception, costs, outreach, tv, laundry]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,3 +80,4 @@ jobs:
             - Hotel Costs: owner, manager, finance manager and store keeper
             - Hotel Outreach: reviews, photos and lobby text (staff screen)
             - Hotel TV Screen: slideshow for the counter or lobby TV (opens full screen; Esc leaves full screen)
+            - Laundry Manager: the laundry shops and the owner's phone
