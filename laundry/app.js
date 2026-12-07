@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.0.1';
+  const VERSION = '2.1.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -31,21 +31,23 @@
   let AUTH = LS.get('lx_auth', null);
   let DB = LS.get('lx_db', null) || { rows: {}, last: 0, dirty: {}, owner: null };
   if (!DB.rows) DB = { rows: {}, last: 0, dirty: {}, owner: null };
-  let T = [], EXP = [], PR = [], GAPS = {}, SET = {}, DK = null, GC = null; // GC: missing numbers, worked out once per change
-  const SET0 = { stores: Array.from({ length: 8 }, (_, i) => 'Shop ' + (i + 1)), n: 8, cur: 'birr', dd: 2, gapDays: 2, oldDays: 120 };
+  let T = [], EXP = [], PR = [], CST = [], GAPS = {}, SET = {}, DK = null, GC = null; // GC: missing numbers, worked out once per change
+  const SET0 = { stores: Array.from({ length: 8 }, (_, i) => 'Shop ' + (i + 1)), n: 8, cur: 'birr', dd: 2, gapDays: 2, oldDays: 120, hub: 'Wash hub' };
+  const HUB = 19; // the central washing place: its expenses and monthly costs are kept under this number
   let PREF = Object.assign({ cal: 'eu', msgLang: 'am' }, LS.get('lx_pref', {}));
   window.CAL_FIRST = PREF.cal;
   let saveFail = false;
   function persist() { saveFail = !LS.set('lx_db', DB); }
   function rebuild() {
-    const R = DB.rows; T = []; EXP = []; PR = []; GAPS = {}; let s = null;
+    const R = DB.rows; T = []; EXP = []; PR = []; CST = []; GAPS = {}; let s = null;
     for (const k in R) { const r = R[k]; if (r.deleted) continue;
       if (r.kind === 'ticket') T.push(r.data); else if (r.kind === 'expense') EXP.push(r.data); else if (r.kind === 'price') PR.push(r.data);
-      else if (r.kind === 'gap') GAPS[r.id] = r.data; else if (r.kind === 'setting' && r.id === 'main') s = r.data; }
+      else if (r.kind === 'gap') GAPS[r.id] = r.data; else if (r.kind === 'cost') CST.push(r.data); else if (r.kind === 'setting' && r.id === 'main') s = r.data; }
     SET = Object.assign({}, SET0, s || {});
     if (!Array.isArray(SET.stores) || !SET.stores.length) SET.stores = SET0.stores.slice();
     SET.stores = SET0.stores.map((d, i) => (typeof SET.stores[i] === 'string' && SET.stores[i].trim()) ? SET.stores[i].trim().slice(0, 40) : d);
     SET.n = Math.max(1, Math.min(8, Math.round(num(SET.n)) || 8));
+    SET.hub = typeof SET.hub === 'string' && SET.hub.trim() ? SET.hub.trim().slice(0, 40) : 'Wash hub';
     PR.sort((a, b) => a.name.localeCompare(b.name)); DK = null; GC = null;
   }
   rebuild();
@@ -60,7 +62,7 @@
   const isAdmin = () => AUTH && AUTH.role === 'admin';
   const myStore = () => (AUTH && AUTH.role === 'shop' ? AUTH.store : null);
   const shopIdx = () => Array.from({ length: SET.n }, (_, i) => i).filter(i => myStore() == null || i === myStore());
-  const shopName = i => SET.stores[i] || 'Shop ' + (i + 1);
+  const shopName = i => i === HUB ? SET.hub : (SET.stores[i] || 'Shop ' + (i + 1));
   const money = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + (SET.cur ? ' ' + SET.cur : '');
 
   /* ---------------- tickets ---------------- */
@@ -239,13 +241,22 @@
     const b = navBadges();
     $('#navIn').innerHTML = TABS().map(x => '<button type="button" data-tab="' + x[0] + '"' + (tab === x[0] ? ' aria-current="page"' : '') + '>' + x[2] + '<span>' + esc(I18N.lang === 'am' && x[0] === 'cal' ? 'ቀናት' : x[1]) + '</span>' + (b[x[0]] ? '<span class="badge">' + b[x[0]] + '</span>' : '') + '</button>').join('');
   }
+  let BAR_OPEN = false;
   function renderBar() {
     if (!AUTH) { $('#bar').innerHTML = ''; return; }
-    const td = today(), A = live().filter(t => !t.tout && dueOf(t)), P = A.filter(t => dueOf(t) === td), O = A.filter(t => dueOf(t) < td), rd = P.filter(t => stt(t) === 'ready').length;
+    const td = today(), A = live().filter(t => !t.tout && dueOf(t)), P = A.filter(t => dueOf(t) === td), O = A.filter(t => dueOf(t) < td).sort((x, y) => dueOf(x) < dueOf(y) ? -1 : 1);
+    const PR_ = P.filter(t => stt(t) === 'ready'), PW = P.filter(t => stt(t) !== 'ready');
     const g = allGaps(), mine = g.filter(x => x.st === 'open' || x.st === 'rejected');
-    let h = '<button type="button" class="note ' + (O.length ? 'bad' : 'info') + '" data-a="today" style="width:100%;text-align:left;border:0;cursor:pointer;margin:0">' +
-      (P.length ? '<b>' + esc(tr('Today')) + ':</b> ' + P.length + ' ' + esc(tr('to deliver')) + ' · ' + rd + ' ' + esc(tr('ready')) : '<b>' + esc(tr('Today')) + ':</b> ' + esc(tr('nothing due'))) + (O.length ? ' · ⚠ ' + O.length + ' ' + esc(tr('overdue')) : '') + '</button>';
+    let h = '<button type="button" class="note ' + (O.length ? 'bad' : 'info') + '" data-a="bartoggle" aria-expanded="' + BAR_OPEN + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:0;display:flex;gap:8px;align-items:center"><span class="grow">' +
+      (P.length ? '<b>' + esc(tr('Today')) + ':</b> ' + P.length + ' ' + esc(tr('to deliver')) + ' · ' + PR_.length + ' ' + esc(tr('ready')) + ' · ' + PW.length + ' ' + esc(tr('at wash')) : '<b>' + esc(tr('Today')) + ':</b> ' + esc(tr('nothing due'))) + (O.length ? ' · ⚠ ' + O.length + ' ' + esc(tr('overdue')) : '') + '</span><span aria-hidden="true">' + (BAR_OPEN ? '▲' : '▼') + '</span></button>';
+    if (BAR_OPEN) {
+      const row = t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:8px 0"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.star ? ' ⭐' : '') + '<span class="sub" style="display:block">' + (myStore() == null ? esc(shopName(t.s)) + ' · ' : '') + esc(tr('due')) + ' ' + esc(both(dueOf(t))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + (bal(t) > 0 ? ' · ' + esc(tr('owes')) + ' ' + esc(money(bal(t))) : '') + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
+      const grp = (title, L0) => L0.length ? '<h3 style="margin:10px 0 2px">' + esc(tr(title)) + ' (' + L0.length + ')</h3>' + L0.slice(0, 25).map(row).join('') + (L0.length > 25 ? '<p class="sub">' + esc(tr('Showing the first 25.')) + '</p>' : '') : '';
+      h += '<div class="card" style="margin:6px 0 0">' + ((grp('Overdue', O) + grp('Due today, not back from washing', PW) + grp('Due today, ready', PR_)) || '<p class="sub">' + esc(tr('Nothing due today.')) + '</p>') +
+        '<button type="button" class="btn ghost sm" data-a="today" style="margin-top:10px">' + IC.cal + esc(tr('Open the calendar')) + '</button></div>';
+    }
     if (!isAdmin() && mine.length) h += '<button type="button" class="note warn" data-a="gotogaps" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">⚠ ' + mine.length + ' ' + esc(tr('missing ticket numbers need a reason')) + '</button>';
+    if (isAdmin()) { const dueC = costsDue(7); if (dueC.length) h += '<button type="button" class="note warn" data-a="gotocosts" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">💳 ' + dueC.length + ' ' + esc(tr('payments due soon (rent, salaries, bills)')) + '</button>'; }
     if (saveFail) h += '<div class="note bad" style="margin:6px 0 0">' + esc(tr('This phone’s storage is full. Changes may not be kept.')) + '</div>';
     $('#bar').innerHTML = h;
   }
@@ -295,11 +306,11 @@
       h += '<datalist id="prl">' + PR.map(p => '<option value="' + esc(p.name) + '">').join('') + '</datalist>' + F.it.map((x, i) => '<div class="iitem"><input data-i="' + i + '" data-f="d" list="prl" autocomplete="off" placeholder="' + esc(tr('Shirt, suit…')) + '" aria-label="' + esc(tr('Item')) + '" value="' + esc(x.d) + '"><input data-i="' + i + '" data-f="q" inputmode="numeric" aria-label="' + esc(tr('How many')) + '" value="' + esc(x.q) + '"><input data-i="' + i + '" data-f="p" inputmode="decimal" aria-label="' + esc(tr('Price each')) + '" placeholder="' + esc(tr('Price')) + '" value="' + esc(x.p) + '"><button type="button" data-a="rmrow" data-i="' + i + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>').join('') +
         '<button class="btn ghost sm" type="button" data-a="addrow" style="margin-top:8px">+ ' + esc(tr('Add item')) + '</button>' + (PR.length ? '' : '<p class="sub">' + esc(tr('Tip: add your prices in the Prices tab, then the price fills in by itself.')) + '</p>');
     }
-    h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + '</button>').join('') + '</div>' +
-      dateField('Delivery date', 'data-k="due"', F.due) +
-      '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
+    h += '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
       '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><textarea data-k="nt" maxlength="200" rows="2" placeholder="' + esc(tr('e.g. delicate silk, stain on collar')) + '">' + esc(F.nt) + '</textarea></label>';
     if (!ed) h += '<label class="f"><span class="l">' + esc(tr(F.kind === 'open' ? 'Already paid (optional)' : 'Paid now (optional)')) + '</span><input data-k="pre" inputmode="decimal" autocomplete="off" value="' + esc(F.pre) + '"></label>' + pmSel('fp', F.py, F.pb);
+    h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + '</button>').join('') + '</div>' +
+      dateField('Delivery date', 'data-k="due"', F.due);
     h += '<p class="big-total" id="ftot"></p><button class="btn wide" type="button" data-a="save">' + esc(tr(ed ? 'Save changes' : 'Save ticket')) + '</button>' + (ed ? '<button class="btn ghost wide" type="button" data-a="canedit">' + esc(tr('Cancel')) + '</button>' : '') + '</div>';
     return h;
   }
@@ -338,7 +349,7 @@
       if (tt.rw) tt.rw.due = F.due; else tt.due = F.due; lg(tt, 'edited'); saveTicket(tt);
       F = blank(); tab = 'list'; L.q = no; toast(tr('Ticket updated')); return render();
     }
-    const t = { id: now.toString(36) + Math.random().toString(36).slice(2, 7), s: +F.s, no, c: F.c.trim(), ph: F.ph.trim(), it, tin: now, due: F.due, pay: [], by: AUTH.name };
+    const t = { id: now.toString(36) + Math.random().toString(36).slice(2, 7), s: +F.s, no, c: F.c.trim(), ph: F.ph.trim(), it, tin: now, due: F.due, due0: F.due, pay: [], by: AUTH.name };
     if (bulk) t.bulk = bulk; if (F.sv) t.sv = F.sv; if (F.star) t.star = 1; if (F.nt.trim()) t.nt = F.nt.trim().slice(0, 200);
     if (F.kind === 'open') { t.op = true; if (F.st === 'ready') t.twash = now; }
     if (pre) t.pay.push(Object.assign({ t: now, a: r2(pre), k: F.kind === 'open' ? 'open' : 'pre', by: AUTH.name }, pmRead('fp')));
@@ -516,59 +527,190 @@
     return h + '</div>';
   }
 
-  /* ---------- Cash, charts and expenses ---------- */
-  const EXPCAT = ['Detergent and soap', 'Water', 'Electricity', 'Rent', 'Wages', 'Repairs', 'Transport', 'Other'];
+  /* ---------- Cash, reports, monthly costs and expenses ---------- */
+  // Kinds of day-to-day spending, in groups. Rent and salaries are monthly costs (see Monthly costs), not entered here.
+  const EXPG = [
+    ['Washing supplies', ['Liquid soap', 'Powder soap', 'Strong detergent', 'Clothes dye powder', 'Leather paint', 'Scrubbing brushes']],
+    ['Packing', ['Small plastic bags', 'Large plastic bags', 'Hangers', 'Suit covers']],
+    ['Shop supplies', ['Plaster (tape) and pens', 'Receipt books']],
+    ['Car and delivery', ['Diesel', 'Car delivery', 'Car repairs']],
+    ['Bills and other', ['Water', 'Electricity', 'Repairs', 'Transport', 'Other']]
+  ];
+  const EXPCAT = EXPG.flatMap(g => g[1]);
+  const ROLES = { shop: ['Shop keeper', 'Guard', 'Cleaner', 'Other worker'], hub: ['Washer', 'Ironer', 'Quality control', 'Manager', 'Driver', 'Guard', 'Cleaner', 'Other worker'] };
+  const BILLS = ['Electricity (light)', 'Water', 'Phone and internet', 'Guard service', 'Cleaning service', 'Car (monthly)', 'Other'];
+  let CV = 'money';
+  const RCAL = () => PREF.rcal || 'et';           // reports use the Ethiopian calendar unless the admin picks the European one
+  const places = () => shopIdx().concat(isAdmin() ? [HUB] : []);
+  const placeSel = (attr, sel) => '<select ' + attr + '>' + places().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
   function cashIn(store, a, z) { // money received between days a..z (inclusive), not counting opening-stock payments
     let s = 0; T.forEach(t => { if (store != null && t.s !== store) return; (t.pay || []).forEach(p => { if (p.k === 'open') return; const d = ymdOf(p.t); if (d >= a && d <= z) s += num(p.a) || 0; }); }); return r2(s);
   }
   function expOf(store, a, z) { return r2(sum(EXP.filter(e => !e.del && (store == null || e.s === store) && e.d >= a && e.d <= z), e => num(e.a) || 0)); }
+  /* Monthly costs (rent, salaries, bills) are spread day by day: a worker who left on the 10th costs 10 days. */
+  const perDay = c => (num(c.amt) || 0) / (num(c.per) || 1) * 12 / 365;
+  function fixedOf(place, a, z, type) {
+    return Math.round(sum(CST.filter(c => !c.del && (place == null || c.at === place) && (!type || c.type === type)), c => {
+      const f = c.from > a ? c.from : a, t = c.to && c.to < z ? c.to : z; return t >= f ? perDay(c) * (daysBetween(f, t) + 1) : 0; }));
+  }
+  function addMonths(d, n) { const [y, m, dd] = d.split('-').map(Number), x = new Date(y, m - 1 + n, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); return ymdOf(new Date(x.getFullYear(), x.getMonth(), Math.min(dd, last))); }
+  function costsDue(days) { const lim = addDays(today(), days); return CST.filter(c => !c.del && c.next && (!c.to || c.to >= today()) && c.next <= lim).sort((x, y) => x.next < y.next ? -1 : 1); }
+  // In reports the 5 or 6 days of Pagume are counted with Nehase, so no month looks like a sudden drop
+  const isPag = k => k[0] === 'E' && +k.slice(-2) === 13;
+  const rKey = k => isPag(k) ? D8.monthShift(k, -1) : k;
+  const rRange = k => { const r = D8.monthRange(k); return k[0] === 'E' && +k.slice(-2) === 12 ? [r[0], D8.monthRange(D8.monthShift(k, 1))[1]] : r; };
+  const rShift = (k, n) => { let x = k; const st = n > 0 ? 1 : -1; for (let i = 0; i < Math.abs(n); i++) { x = D8.monthShift(x, st); if (isPag(x)) x = D8.monthShift(x, st); } return x; };
+  const monthsBack = (k, n) => { const ks = []; for (let i = n - 1; i >= 0; i--) ks.push(rShift(k, -i)); return ks; };
+  const mShort = m => { const l = D8.monthLabel(m).split(' '); return l[0].slice(0, m[0] === 'E' ? 4 : 3); };
+  const pct = (c, p) => p > 0 ? Math.round((c - p) / p * 100) : null;
+  const growth = g => g == null ? '' : '<small class="' + (g >= 0 ? 'up' : 'down') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(g) + '%</small>';
+
   function vCash() {
-    const td = today(), adm = isAdmin();
-    let h = '<h1>' + esc(tr('Cash')) + '</h1>';
-    const shops = shopIdx();
-    // today, per shop, by method
-    const byM = { cash: 0, tele: 0, bank: 0, none: 0 };
-    T.forEach(t => { if (shops.indexOf(t.s) < 0) return; (t.pay || []).forEach(p => { if (p.k === 'open' || ymdOf(p.t) !== td) return; byM[p.y in byM ? p.y : 'none'] += num(p.a) || 0; }); });
-    h += '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div><div class="stat"><span>' + esc(tr('Expenses today')) + '</span><b>' + esc(money(sum(shops, i => expOf(i, td, td)))) + '</b></div></div>';
+    const adm = isAdmin();
+    let h = '<h1>' + esc(tr(adm ? 'Cash and reports' : 'Cash')) + '</h1>';
     if (adm) {
-      if (!CASH.k || (CASH.k[0] === 'E') !== (PREF.cal === 'et')) CASH.k = D8.monthKey(td, PREF.cal);
-      const k = CASH.k, [a, z] = D8.monthRange(k), pk = D8.monthShift(k, -1), [pa, pz0] = D8.monthRange(pk), td2 = today(), partial = td2 >= a && td2 <= z;
-      // a month still running is compared with the same number of days of the month before
-      const pz = partial ? (D8.addDays(pa, daysBetween(a, td2)) < pz0 ? D8.addDays(pa, daysBetween(a, td2)) : pz0) : pz0;
-      const ci = cashIn(null, a, z), pc = cashIn(null, pa, pz), ex = expOf(null, a, z), gr = pc > 0 ? Math.round((ci - pc) / pc * 100) : null;
-      h += '<div class="row" style="margin-top:14px"><button type="button" class="ib" data-a="cashm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(k)) + '</b><button type="button" class="ib" data-a="cashm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
-        '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in')) + '</span><b>' + esc(money(ci)) + '</b>' + (gr == null ? '' : '<small class="' + (gr >= 0 ? 'up' : 'down') + '">' + (gr >= 0 ? '▲ ' : '▼ ') + Math.abs(gr) + '% ' + esc(tr(partial ? 'vs the same days last month' : 'vs last month')) + '</small>') + '</div><div class="stat"><span>' + esc(tr('Expenses')) + '</span><b>' + esc(money(ex)) + '</b></div><div class="stat"><span>' + esc(tr('Profit')) + '</span><b class="' + (ci - ex >= 0 ? 'up' : 'down') + '">' + esc(money(ci - ex)) + '</b></div></div>';
-      // per shop with growth
-      const rows = shops.map(i => { const c = cashIn(i, a, z), p = cashIn(i, pa, pz), e = expOf(i, a, z); return { i, c, p, e, g: p > 0 ? Math.round((c - p) / p * 100) : null }; });
-      const mx = Math.max(1, ...rows.map(r => r.c));
-      h += '<h2>' + esc(tr('Which shop is doing well')) + '</h2><div class="chart">' + rows.slice().sort((x, y) => y.c - x.c).map((r, n) => '<div class="hbar"><span>' + (n === 0 && r.c > 0 ? '🏆 ' : '') + esc(shopName(r.i)) + '</span><span class="tr"><i style="width:' + Math.round(r.c / mx * 100) + '%;background:' + COL[r.i % COL.length] + '"></i></span><span><b>' + esc(money(r.c)) + '</b> ' + (r.g == null ? '' : '<small class="' + (r.g >= 0 ? 'up' : 'down') + '">' + (r.g >= 0 ? '▲' : '▼') + Math.abs(r.g) + '%</small>') + '</span></div>').join('') + '</div>';
-      h += '<h2>' + esc(tr('Month over month')) + '</h2>' + lineChart(k, shops);
-      h += '<div class="sc"><table><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('Cash in')) + '</th><th>' + esc(tr(partial ? 'Same days last month' : 'Last month')) + '</th><th>' + esc(tr('Growth')) + '</th><th>' + esc(tr('Expenses')) + '</th><th>' + esc(tr('Profit')) + '</th></tr>' +
-        rows.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td>' + esc(money(r.c)) + '</td><td>' + esc(money(r.p)) + '</td><td class="' + (r.g == null ? '' : r.g >= 0 ? 'up' : 'down') + '">' + (r.g == null ? '—' : (r.g >= 0 ? '+' : '') + r.g + '%') + '</td><td>' + esc(money(r.e)) + '</td><td>' + esc(money(r.c - r.e)) + '</td></tr>').join('') +
-        '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + esc(money(ci)) + '</td><td>' + esc(money(pc)) + '</td><td>' + (gr == null ? '—' : (gr >= 0 ? '+' : '') + gr + '%') + '</td><td>' + esc(money(ex)) + '</td><td>' + esc(money(ci - ex)) + '</td></tr></table></div>';
-      const cats = {}; EXP.filter(e => !e.del && e.d >= a && e.d <= z).forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (num(e.a) || 0); });
-      if (Object.keys(cats).length) h += '<h3>' + esc(tr('Expenses by kind')) + '</h3><div class="chart">' + Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, v]) => '<div class="hbar"><span>' + esc(tr(c)) + '</span><span class="tr"><i style="width:' + Math.round(v / Math.max(...Object.values(cats)) * 100) + '%;background:var(--warn)"></i></span><b>' + esc(money(v)) + '</b></div>').join('') + '</div>';
+      h += '<div class="seg" role="group" aria-label="' + esc(tr('Report')) + '">' + [['money', 'Money'], ['work', 'Work'], ['costs', 'Monthly costs']].map(x => '<button type="button" data-a="cv" data-v="' + x[0] + '" aria-pressed="' + (CV === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>';
+      if (CV !== 'costs') {
+        if (!CASH.k || (CASH.k[0] === 'E') !== (RCAL() === 'et')) CASH.k = rKey(D8.monthKey(today(), RCAL()));
+        h += '<div class="row" style="margin-top:10px"><button type="button" class="ib" data-a="cashm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(CASH.k)) + (CASH.k[0] === 'E' && +CASH.k.slice(-2) === 12 ? ' + ' + esc(D8.etMonthName(13)) : '') + '</b><button type="button" class="ib" data-a="cashm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
+          '<div class="chips" role="group" aria-label="' + esc(tr('Calendar')) + '" style="justify-content:center;margin-top:6px"><button type="button" data-a="rcal" data-v="et" aria-pressed="' + (RCAL() === 'et') + '">' + esc(tr('Ethiopian months')) + '</button><button type="button" data-a="rcal" data-v="eu" aria-pressed="' + (RCAL() === 'eu') + '">' + esc(tr('European months')) + '</button></div>';
+      }
+      if (CV === 'work') return h + vWork();
+      if (CV === 'costs') return h + vCosts();
+      h += vMoney();
+    } else {
+      const td = today(), s = myStore(), byM = { cash: 0, tele: 0, bank: 0, none: 0 };
+      T.forEach(t => { if (t.s !== s) return; (t.pay || []).forEach(p => { if (p.k === 'open' || ymdOf(p.t) !== td) return; byM[p.y in byM ? p.y : 'none'] += num(p.a) || 0; }); });
+      h += '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div><div class="stat"><span>' + esc(tr('Expenses today')) + '</span><b>' + esc(money(expOf(s, td, td))) + '</b></div></div>';
     }
-    h += '<h2>' + esc(tr('Expenses')) + '</h2><div class="card"><div class="g2">' + (adm ? '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('id="ex_s"', 0) + '</label>' : '') +
-      '<label class="f"><span class="l">' + esc(tr('Kind')) + '</span><select id="ex_c">' + EXPCAT.map(c => '<option value="' + esc(c) + '">' + esc(tr(c)) + '</option>').join('') + '</select></label>' +
+    return h + vExpenses();
+  }
+
+  function vMoney() {
+    const k = CASH.k, [a, z] = rRange(k), [pa, pz0] = rRange(rShift(k, -1)), td = today(), partial = td >= a && td <= z;
+    // a month still running is compared with the same number of days of the month before
+    const pz = partial && D8.addDays(pa, daysBetween(a, td)) < pz0 ? D8.addDays(pa, daysBetween(a, td)) : pz0;
+    const shops = shopIdx(), byM = { cash: 0, tele: 0, bank: 0, none: 0 };
+    T.forEach(t => (t.pay || []).forEach(p => { if (p.k === 'open' || ymdOf(p.t) !== td) return; byM[p.y in byM ? p.y : 'none'] += num(p.a) || 0; }));
+    const ci = cashIn(null, a, z), pc = cashIn(null, pa, pz), ex = expOf(null, a, z), fx = fixedOf(null, a, z), pr = ci - ex - fx;
+    let h = '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div>' +
+      '<div class="stat"><span>' + esc(tr('Cash in')) + '</span><b>' + esc(money(ci)) + '</b>' + (pct(ci, pc) == null ? '' : '<small class="' + (ci >= pc ? 'up' : 'down') + '">' + (ci >= pc ? '▲ ' : '▼ ') + Math.abs(pct(ci, pc)) + '% ' + esc(tr(partial ? 'vs the same days last month' : 'vs last month')) + '</small>') + '</div>' +
+      '<div class="stat"><span>' + esc(tr('Expenses')) + '</span><b>' + esc(money(ex)) + '</b></div><div class="stat"><span>' + esc(tr('Monthly costs')) + '</span><b>' + esc(money(fx)) + '</b><small class="sub">' + esc(tr('Rent, salaries and bills')) + '</small></div>' +
+      '<div class="stat"><span>' + esc(tr('Profit')) + '</span><b class="' + (pr >= 0 ? 'up' : 'down') + '">' + esc(money(pr)) + '</b></div></div>';
+    // money month by month, all shops and the wash hub together
+    const ks = monthsBack(k, 6), M = ks.map(m => { const [x, y] = rRange(m), c = cashIn(null, x, y), e = expOf(null, x, y) + fixedOf(null, x, y); return { m, c, e, p: c - e }; });
+    h += '<h2>' + esc(tr('Income, costs and profit')) + '</h2>' + barChart(ks.map(mShort), [{ n: tr('Cash in'), c: '#127A4E', v: M.map(x => x.c) }, { n: tr('All costs'), c: '#C2410C', v: M.map(x => x.e) }], { n: tr('Profit'), c: '#0E5EA8', v: M.map(x => x.p) });
+    const rows = shops.map(i => { const c = cashIn(i, a, z), p = cashIn(i, pa, pz), e = expOf(i, a, z), f = fixedOf(i, a, z); return { i, c, p, e, f, g: pct(c, p) }; });
+    const mx = Math.max(1, ...rows.map(r => r.c));
+    h += '<h2>' + esc(tr('Which shop is doing well')) + '</h2><div class="chart">' + rows.slice().sort((x, y) => y.c - x.c).map((r, n) => '<div class="hbar"><span>' + (n === 0 && r.c > 0 ? '🏆 ' : '') + esc(shopName(r.i)) + '</span><span class="tr"><i style="width:' + Math.round(r.c / mx * 100) + '%;background:' + COL[r.i % COL.length] + '"></i></span><span><b>' + esc(money(r.c)) + '</b> ' + growth(r.g) + '</span></div>').join('') + '</div>';
+    h += '<h2>' + esc(tr('Cash in, month over month')) + '</h2>' + lineChart(ks, shops.map(i => ({ n: shopName(i), c: COL[i % COL.length], v: ks.map(m => { const [x, y] = rRange(m); return cashIn(i, x, y); }) })));
+    const hubE = expOf(HUB, a, z), hubF = fixedOf(HUB, a, z);
+    h += '<div class="sc"><table><tr><th>' + esc(tr('Place')) + '</th><th>' + esc(tr('Cash in')) + '</th><th>' + esc(tr(partial ? 'Same days last month' : 'Last month')) + '</th><th>' + esc(tr('Growth')) + '</th><th>' + esc(tr('Expenses')) + '</th><th>' + esc(tr('Monthly costs')) + '</th><th>' + esc(tr('Profit')) + '</th></tr>' +
+      rows.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td>' + esc(money(r.c)) + '</td><td>' + esc(money(r.p)) + '</td><td class="' + (r.g == null ? '' : r.g >= 0 ? 'up' : 'down') + '">' + (r.g == null ? '—' : (r.g >= 0 ? '+' : '') + r.g + '%') + '</td><td>' + esc(money(r.e)) + '</td><td>' + esc(money(r.f)) + '</td><td>' + esc(money(r.c - r.e - r.f)) + '</td></tr>').join('') +
+      '<tr><td>' + esc(SET.hub) + '</td><td>—</td><td>—</td><td>—</td><td>' + esc(money(hubE)) + '</td><td>' + esc(money(hubF)) + '</td><td>' + esc(money(-hubE - hubF)) + '</td></tr>' +
+      '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + esc(money(ci)) + '</td><td>' + esc(money(pc)) + '</td><td>' + (pct(ci, pc) == null ? '—' : (ci >= pc ? '+' : '') + pct(ci, pc) + '%') + '</td><td>' + esc(money(ex)) + '</td><td>' + esc(money(fx)) + '</td><td>' + esc(money(pr)) + '</td></tr></table></div>';
+    const cats = {}; EXP.filter(e => !e.del && e.d >= a && e.d <= z).forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (num(e.a) || 0); });
+    ['rent', 'staff', 'bill'].forEach(t => { const v = fixedOf(null, a, z, t); if (v) cats[{ rent: 'Rent', staff: 'Salaries', bill: 'Monthly bills' }[t]] = v; });
+    if (Object.keys(cats).length) { const cm = Math.max(...Object.values(cats)); h += '<h3>' + esc(tr('Where the money went')) + '</h3><div class="chart">' + Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, v]) => '<div class="hbar"><span>' + esc(tr(c)) + '</span><span class="tr"><i style="width:' + Math.round(v / cm * 100) + '%;background:var(--warn)"></i></span><b>' + esc(money(v)) + '</b></div>').join('') + '</div>'; }
+    return h;
+  }
+
+  /* Work: clothes handed over, clothes in the shops, the hardest-working shop, and how far ahead each shop books */
+  function vWork() {
+    const k = CASH.k, [a, z] = rRange(k), shops = shopIdx(), ks = monthsBack(k, 6), td = today();
+    const inM = (t, x, y) => { const d = ymdOf(t.tin); return d >= x && d <= y; }, outM = (t, x, y) => { if (!t.tout) return false; const d = ymdOf(t.tout); return d >= x && d <= y; };
+    const L0 = T.filter(t => !t.vd);
+    let h = '<h2>' + esc(tr('Clothes handed over')) + '</h2><p class="sub">' + esc(tr('Pieces given back to customers each month.')) + '</p>' +
+      lineChart(ks, shops.map(i => ({ n: shopName(i), c: COL[i % COL.length], v: ks.map(m => { const [x, y] = rRange(m); return sum(L0.filter(t => t.s === i && outM(t, x, y)), pcs); }) })), true);
+    // clothes in the shops right now
+    const st = shops.map(i => { const A = L0.filter(t => t.s === i && !t.tout); return { i, w: sum(A.filter(t => stt(t) === 'wash'), pcs), r: sum(A.filter(t => stt(t) === 'ready'), pcs), rw: sum(A.filter(t => stt(t) === 'rewash'), pcs), o: sum(A.filter(t => isOld(t)), pcs) }; });
+    const sm = Math.max(1, ...st.map(x => x.w + x.r + x.rw));
+    h += '<h2>' + esc(tr('Clothes in the shops now')) + '</h2><div class="chart">' + st.map(x => '<div class="hbar"><span>' + esc(shopName(x.i)) + '</span><span class="tr" style="display:flex"><i style="width:' + (x.w / sm * 100) + '%;background:var(--warn);border-radius:0"></i><i style="width:' + (x.r / sm * 100) + '%;background:var(--ok);border-radius:0"></i><i style="width:' + (x.rw / sm * 100) + '%;background:var(--ac);border-radius:0"></i></span><b>' + (x.w + x.r + x.rw) + '</b></div>').join('') +
+      '<div class="legend"><span><i style="background:var(--warn)"></i>' + esc(tr('At wash')) + '</span><span><i style="background:var(--ok)"></i>' + esc(tr('Ready')) + '</span><span><i style="background:var(--ac)"></i>' + esc(tr('Rewash')) + '</span></div>' +
+      (st.some(x => x.o) ? '<p class="sub">⏳ ' + esc(tr('Waiting more than 4 months')) + ': ' + st.filter(x => x.o).map(x => esc(shopName(x.i)) + ' ' + x.o).join(' · ') + ' ' + esc(tr('pcs')) + '</p>' : '') + '</div>';
+    // the hardest-working shop this month: pieces taken in plus pieces handed over
+    const days = Math.max(1, daysBetween(a, td < z ? (td < a ? a : td) : z) + 1);
+    const wk = shops.map(i => { const inn = L0.filter(t => t.s === i && !t.op && inM(t, a, z)), out = L0.filter(t => t.s === i && outM(t, a, z)); return { i, pin: sum(inn, pcs), pout: sum(out, pcs), tk: inn.length }; }).map(x => Object.assign(x, { score: x.pin + x.pout }));
+    const wm = Math.max(1, ...wk.map(x => x.score));
+    h += '<h2>' + esc(tr('Which shop is working the hardest')) + '</h2><p class="sub">' + esc(tr('Pieces taken in plus pieces handed over this month.')) + '</p><div class="chart">' +
+      wk.slice().sort((x, y) => y.score - x.score).map((x, n) => '<div class="hbar"><span>' + (n === 0 && x.score ? '💪 ' : '') + esc(shopName(x.i)) + '</span><span class="tr"><i style="width:' + Math.round(x.score / wm * 100) + '%;background:' + COL[x.i % COL.length] + '"></i></span><span><b>' + x.score + '</b> <small class="sub">' + x.tk + ' ' + esc(tr('tickets')) + ' · ' + Math.round(x.score / days) + ' ' + esc(tr('a day')) + '</small></span></div>').join('') + '</div>';
+    // appointments: how many days between taking clothes and the delivery date given
+    const ap = shops.map(i => { const A = L0.filter(t => t.s === i && !t.op && inM(t, a, z) && (t.due0 || t.due)); const b = [0, 0, 0, 0]; let tot = 0;
+      A.forEach(t => { const d = Math.max(0, daysBetween(ymdOf(t.tin), t.due0 || t.due)); tot += d; b[Math.min(3, d)]++; }); return { i, b, n: A.length, avg: A.length ? tot / A.length : 0 }; });
+    const AC = ['#B3261E', '#F2B451', '#5AA8F0', '#127A4E'], AL = ['Same day', 'Next day', '2 days', '3 days or more'];
+    h += '<h2>' + esc(tr('Appointments: next day or longer')) + '</h2><p class="sub">' + esc(tr('Longer appointments give the wash hub time to wash well. Same-day work is the hardest.')) + '</p><div class="chart">' +
+      ap.map(x => '<div class="hbar"><span>' + esc(shopName(x.i)) + '</span><span class="tr" style="display:flex">' + (x.n ? x.b.map((v, j) => '<i style="width:' + (v / x.n * 100) + '%;background:' + AC[j] + ';border-radius:0" title="' + esc(tr(AL[j])) + ': ' + v + '"></i>').join('') : '') + '</span><span><b>' + (x.n ? (Math.round(x.avg * 10) / 10) : '—') + '</b> <small class="sub">' + esc(tr('days on average')) + '</small></span></div>').join('') +
+      '<div class="legend">' + AL.map((l, j) => '<span><i style="background:' + AC[j] + '"></i>' + esc(tr(l)) + '</span>').join('') + '</div></div>' +
+      '<div class="sc"><table><tr><th>' + esc(tr('Shop')) + '</th>' + AL.map(l => '<th>' + esc(tr(l)) + '</th>').join('') + '<th>' + esc(tr('Average')) + '</th></tr>' +
+      ap.map(x => '<tr><td>' + esc(shopName(x.i)) + '</td>' + x.b.map(v => '<td>' + (x.n ? Math.round(v / x.n * 100) + '%' : '—') + '</td>').join('') + '<td>' + (x.n ? (Math.round(x.avg * 10) / 10) + ' ' + esc(tr('days')) : '—') + '</td></tr>').join('') + '</table></div>';
+    return h;
+  }
+
+  /* Monthly costs: rent with its due date, salaries of the workers in each shop and in the wash hub, monthly bills */
+  let CF = { at: 0, type: 'staff' };
+  function vCosts() {
+    const td = today(), [a, z] = rRange(rKey(D8.monthKey(td, RCAL())));
+    const typeL = { rent: 'Rent', staff: 'Worker', bill: 'Bill' };
+    const due = costsDue(10);
+    let h = '<p class="sub">' + esc(tr('Rent, salaries and bills that come back every month. They are counted day by day in the profit: a worker added or removed in the middle of a month is counted only for the days worked.')) + '</p>';
+    if (due.length) h += '<h2>' + esc(tr('Payments due soon')) + '</h2><div class="card">' + due.map(c => '<div class="list-item"><div class="grow"><b>' + esc(tr(c.type === 'staff' ? c.role : c.type === 'rent' ? 'Rent' : c.role)) + (c.name ? ' · ' + U(c.name) : '') + '</b> · ' + esc(shopName(c.at)) + '<div class="sub' + (c.next < td ? ' down' : '') + '">' + esc(tr(c.next < td ? 'Late since' : 'Due')) + ' ' + esc(both(c.next)) + ' · ' + esc(money(c.amt)) + '</div></div><button type="button" class="btn ok sm" data-a="cpaid" data-id="' + esc(c.id) + '">' + esc(tr('Paid')) + '</button></div>').join('') + '</div>';
+    const tot = places().map(p => ({ p, v: fixedOf(p, a, z) })), tm = Math.max(1, ...tot.map(x => x.v));
+    h += '<h2>' + esc(tr('This month')) + ' · ' + esc(money(sum(tot, x => x.v))) + '</h2><div class="chart">' + tot.map(x => '<div class="hbar"><span>' + esc(shopName(x.p)) + '</span><span class="tr"><i style="width:' + Math.round(x.v / tm * 100) + '%;background:' + (x.p === HUB ? 'var(--ex)' : COL[x.p % COL.length]) + '"></i></span><b>' + esc(money(x.v)) + '</b></div>').join('') + '</div>';
+    // add form
+    const roles = CF.type === 'staff' ? ROLES[CF.at === HUB ? 'hub' : 'shop'] : CF.type === 'bill' ? BILLS : [];
+    h += '<h2>' + esc(tr('Add a monthly cost')) + '</h2><div class="card"><div class="g2"><label class="f"><span class="l">' + esc(tr('Place')) + '</span>' + placeSel('id="cf_at" data-cf="at"', CF.at) + '</label>' +
+      '<label class="f"><span class="l">' + esc(tr('Kind')) + '</span><select id="cf_type" data-cf="type">' + Object.keys(typeL).map(t => '<option value="' + t + '"' + (CF.type === t ? ' selected' : '') + '>' + esc(tr(typeL[t])) + '</option>').join('') + '</select></label></div>' +
+      (roles.length ? '<div class="g2"><label class="f"><span class="l">' + esc(tr(CF.type === 'staff' ? 'Job' : 'Bill')) + '</span><select id="cf_role">' + roles.map(r => '<option value="' + esc(r) + '">' + esc(tr(r)) + '</option>').join('') + '</select></label>' +
+        (CF.type === 'staff' ? '<label class="f"><span class="l">' + esc(tr('Worker’s name')) + '</span><input id="cf_name" maxlength="40" autocomplete="off"></label>' : '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="cf_name" maxlength="40" autocomplete="off"></label>') + '</div>' : '') +
+      '<div class="g2"><label class="f"><span class="l">' + esc(tr(CF.type === 'staff' ? 'Monthly salary' : 'Amount each time')) + '</span><input id="cf_amt" inputmode="decimal" autocomplete="off"></label>' +
+      '<label class="f"><span class="l">' + esc(tr('Paid every')) + '</span><select id="cf_per">' + [1, 2, 3, 6, 12].map(n => '<option value="' + n + '"' + (CF.type === 'rent' && n === 1 ? ' selected' : '') + '>' + n + ' ' + esc(tr(n === 1 ? 'month' : 'months')) + '</option>').join('') + '</select></label></div>' +
+      '<div class="g2">' + dateField(CF.type === 'staff' ? 'Started work on' : 'Counts from', 'id="cf_from"', a) + dateField('Next payment date', 'id="cf_next"', CF.type === 'rent' ? addMonths(a, 1) : z) + '</div>' +
+      '<button type="button" class="btn wide" data-a="cadd">' + esc(tr('Add')) + '</button></div>';
+    // per place
+    places().forEach(p => {
+      const C = CST.filter(c => !c.del && c.at === p).sort((x, y) => (x.to ? 1 : 0) - (y.to ? 1 : 0) || x.type.localeCompare(y.type));
+      if (!C.length) return;
+      h += '<h3>' + esc(shopName(p)) + ' · ' + esc(money(fixedOf(p, a, z))) + ' ' + esc(tr('this month')) + '</h3><div class="card">' + C.map(c => { const gone = c.to && c.to < td;
+        return '<div class="list-item pr"' + (gone ? ' style="opacity:.55"' : '') + '><div class="grow"><b>' + esc(tr(c.type === 'rent' ? 'Rent' : c.role)) + (c.name ? ' · ' + U(c.name) : '') + '</b><div class="sub">' + esc(money(c.amt)) + (num(c.per) > 1 ? ' ' + esc(tr('every')) + ' ' + c.per + ' ' + esc(tr('months')) : ' ' + esc(tr('a month'))) +
+          ' · ' + esc(tr('since')) + ' ' + esc(short(c.from)) + (c.to ? ' · ' + esc(tr(gone ? 'left on' : 'until')) + ' ' + esc(short(c.to)) : '') + (c.next && !gone ? ' · ' + esc(tr('next payment')) + ' ' + esc(short(c.next)) : '') + '</div></div>' +
+          (gone ? '' : (c.type === 'staff' ? '<button type="button" class="btn ghost sm" data-a="craise" data-id="' + esc(c.id) + '">' + esc(tr('Change salary')) + '</button><button type="button" class="btn ghost sm" data-a="cend" data-id="' + esc(c.id) + '">' + esc(tr('Not needed')) + '</button>' : '<button type="button" class="btn ghost sm" data-a="craise" data-id="' + esc(c.id) + '">' + esc(tr('Change amount')) + '</button><button type="button" class="btn ghost sm" data-a="cend" data-id="' + esc(c.id) + '">' + esc(tr('Stop')) + '</button>')) +
+          '<button type="button" class="btn ghost sm" data-a="cdel" data-id="' + esc(c.id) + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>'; }).join('') + '</div>';
+    });
+    if (!CST.length) h += '<div class="empty">' + esc(tr('No monthly costs yet. Add the rent of each shop and the workers of each shop and of the wash hub.')) + '</div>';
+    return h;
+  }
+
+  function vExpenses() {
+    const adm = isAdmin(), td = today(), pl = adm ? places() : [myStore()];
+    let h = '<h2>' + esc(tr('Expenses')) + '</h2><div class="card"><div class="g2">' + (adm ? '<label class="f"><span class="l">' + esc(tr('Place')) + '</span>' + placeSel('id="ex_s"', 0) + '</label>' : '') +
+      '<label class="f"><span class="l">' + esc(tr('Kind')) + '</span><select id="ex_c">' + EXPG.map(g => '<optgroup label="' + esc(tr(g[0])) + '">' + g[1].map(c => '<option value="' + esc(c) + '">' + esc(tr(c)) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
       '<label class="f"><span class="l">' + esc(tr('Amount')) + '</span><input id="ex_a" inputmode="decimal" autocomplete="off"></label></div>' + dateField('Day', 'id="ex_d"', td) +
-      '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="ex_n" maxlength="100" autocomplete="off"></label><button type="button" class="btn wide" data-a="exadd">' + esc(tr('Add expense')) + '</button></div>';
-    const recent = EXP.filter(e => !e.del && shops.indexOf(e.s) >= 0).sort((x, y) => (y.d + y.t) > (x.d + x.t) ? 1 : -1).slice(0, 15);
+      '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="ex_n" maxlength="100" autocomplete="off" placeholder="' + esc(tr('e.g. 20 litres, 2 packs')) + '"></label><button type="button" class="btn wide" data-a="exadd">' + esc(tr('Add expense')) + '</button></div>';
+    const recent = EXP.filter(e => !e.del && pl.indexOf(e.s) >= 0).sort((x, y) => (y.d + y.t) > (x.d + x.t) ? 1 : -1).slice(0, 15);
     if (recent.length) h += '<div class="card">' + recent.map(e => '<div class="list-item"><div class="grow"><b>' + esc(money(e.a)) + '</b> · ' + esc(tr(e.cat)) + (e.note ? ' · ' + U(e.note) : '') + '<div class="sub">' + esc(both(e.d)) + (adm ? ' · ' + esc(shopName(e.s)) : '') + ' · ' + esc(e.by || '') + '</div></div>' + (adm || e.by === AUTH.name ? '<button type="button" class="btn ghost sm" data-a="exdel" data-id="' + esc(e.id) + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button>' : '') + '</div>').join('') + '</div>';
     return h;
   }
+
   const COL = ['#0E5EA8', '#C2410C', '#127A4E', '#7C3AED', '#B45309', '#0891B2', '#BE185D', '#4D7C0F'];
-  function lineChart(k, shops) {
-    const ks = []; for (let i = 5; i >= 0; i--) ks.push(D8.monthShift(k, -i));
-    const data = shops.map(s => ks.map(m => { const [a, z] = D8.monthRange(m); return cashIn(s, a, z); }));
-    const mx = Math.max(1, ...data.flat()), W = 640, H = 220, L0 = 56, B = 30, T0 = 12, R0 = 10, x = i => L0 + i * (W - L0 - R0) / 5, y = v => T0 + (H - T0 - B) * (1 - v / mx);
-    const ticks = [0, .5, 1].map(f => mx * f);
-    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Cash in per shop, last 6 months')) + '">';
-    ticks.forEach(v => { s += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>'; });
-    ks.forEach((m, i) => { const lab = D8.monthLabel(m).split(' ')[0].slice(0, 3); s += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">' + esc(lab) + '</text>'; });
-    data.forEach((d, si) => { const c = COL[shops[si] % COL.length]; s += '<polyline fill="none" stroke="' + c + '" stroke-width="2.5" stroke-linejoin="round" points="' + d.map((v, i) => x(i) + ',' + y(v)).join(' ') + '"/>' + d.map((v, i) => '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3.5" fill="' + c + '"><title>' + esc(shopName(shops[si]) + ' · ' + D8.monthLabel(ks[i]) + ': ' + money(v)) + '</title></circle>').join(''); });
-    s += '</svg>';
-    return '<div class="chart">' + s + '<div class="legend">' + shops.map(i => '<span><i style="background:' + COL[i % COL.length] + '"></i>' + esc(shopName(i)) + '</span>').join('') + '</div></div>';
+  const fmtK = v => Math.abs(v) >= 1000 ? Math.round(v / 1000) + 'k' : String(Math.round(v));
+  function lineChart(ks, series, plain) {
+    const all = series.flatMap(s => s.v), mx = Math.max(1, ...all), W = 640, H = 220, L0 = 58, B = 34, T0 = 12, R0 = 10, n = ks.length, x = i => L0 + i * (W - L0 - R0) / (n - 1), y = v => T0 + (H - T0 - B) * (1 - v / mx);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(series.map(z => z.n).join(', ')) + '">';
+    [0, .5, 1].forEach(f => { const v = mx * f; s += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="17" fill="currentColor" opacity=".6">' + fmtK(v) + '</text>'; });
+    ks.forEach((m, i) => { s += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="17" fill="currentColor" opacity=".7">' + esc(mShort(m)) + '</text>'; });
+    series.forEach(z => { s += '<polyline fill="none" stroke="' + z.c + '" stroke-width="2.5" stroke-linejoin="round" points="' + z.v.map((v, i) => x(i) + ',' + y(v)).join(' ') + '"/>' + z.v.map((v, i) => '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3.5" fill="' + z.c + '"><title>' + esc(z.n + ' · ' + D8.monthLabel(ks[i]) + ': ' + (plain ? v + ' ' + tr('pcs') : money(v))) + '</title></circle>').join(''); });
+    return '<div class="chart">' + s + '</svg><div class="legend">' + series.map(z => '<span><i style="background:' + z.c + '"></i>' + esc(z.n) + '</span>').join('') + '</div></div>';
+  }
+  function barChart(labels, bars, line) {
+    const vals = bars.flatMap(b => b.v).concat(line ? line.v : []), mx = Math.max(1, ...vals), mn = Math.min(0, ...vals), W = 640, H = 230, L0 = 58, B = 34, T0 = 12, R0 = 10, n = labels.length, gw = (W - L0 - R0) / n, bw = gw * .7 / bars.length;
+    const y = v => T0 + (H - T0 - B) * (mx - v) / (mx - mn);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(bars.map(b => b.n).concat(line ? [line.n] : []).join(', ')) + '">';
+    [mn, (mx + mn) / 2, mx].forEach(v => { s += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="17" fill="currentColor" opacity=".6">' + fmtK(v) + '</text>'; });
+    if (mn < 0) s += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="currentColor" stroke-opacity=".4"/>';
+    labels.forEach((l, i) => { const gx = L0 + i * gw + gw * .15; bars.forEach((b, j) => { const v = b.v[i], y0 = y(Math.max(0, v)), hh = Math.abs(y(v) - y(0)); s += '<rect x="' + (gx + j * bw) + '" y="' + y0 + '" width="' + (bw - 2) + '" height="' + Math.max(1, hh) + '" rx="3" fill="' + b.c + '"><title>' + esc(b.n + ' · ' + l + ': ' + money(v)) + '</title></rect>'; });
+      s += '<text x="' + (L0 + i * gw + gw / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="17" fill="currentColor" opacity=".7">' + esc(l) + '</text>'; });
+    if (line) s += '<polyline fill="none" stroke="' + line.c + '" stroke-width="2.5" points="' + line.v.map((v, i) => (L0 + i * gw + gw / 2) + ',' + y(v)).join(' ') + '"/>' + line.v.map((v, i) => '<circle cx="' + (L0 + i * gw + gw / 2) + '" cy="' + y(v) + '" r="4" fill="' + line.c + '"><title>' + esc(line.n + ' · ' + labels[i] + ': ' + money(v)) + '</title></circle>').join('');
+    return '<div class="chart">' + s + '</svg><div class="legend">' + bars.concat(line ? [line] : []).map(b => '<span><i style="background:' + b.c + '"></i>' + esc(b.n) + '</span>').join('') + '</div></div>';
   }
 
   /* ---------- Prices ---------- */
@@ -586,6 +728,14 @@
   function vMore() {
     const adm = isAdmin();
     let h = '<h1>' + esc(tr('More')) + '</h1>';
+    if (adm) {
+      h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Shops: names and PINs')) + '</h3><p class="sub">' + esc(tr('To rename a shop, change its name here and tap Save. The new name shows on every phone.')) + '</p><label class="f"><span class="l">' + esc(tr('Shops in use')) + '</span><select id="st_n">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option' + (n === SET.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+        SET.stores.map((n, i) => '<div class="g2" style="align-items:end"' + (i >= SET.n ? ' hidden' : '') + '><label class="f"><span class="l">' + esc(tr('Shop')) + ' ' + (i + 1) + '</span><input id="st_' + i + '" maxlength="40" value="' + esc(n) + '"></label><label class="f"><span class="l">' + esc(tr('New PIN for this shop')) + '</span><input id="sp_' + i + '" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + esc(tr('leave empty to keep')) + '"></label></div>').join('') +
+        '<label class="f"><span class="l">' + esc(tr('Name of the central washing place')) + '</span><input id="st_hub" maxlength="40" value="' + esc(SET.hub) + '"></label>' +
+        '<div class="g2"><label class="f"><span class="l">' + esc(tr('Currency')) + '</span><input id="st_cur" maxlength="8" value="' + esc(SET.cur) + '"></label><label class="f"><span class="l">' + esc(tr('Usual days until ready')) + '</span><input id="st_dd" inputmode="numeric" value="' + SET.dd + '"></label></div>' +
+        '<div class="g2"><label class="f"><span class="l">' + esc(tr('Flag a missing number after (days)')) + '</span><input id="st_gap" inputmode="numeric" value="' + SET.gapDays + '"></label><label class="f"><span class="l">' + esc(tr('Uncollected penalty after (days)')) + '</span><input id="st_old" inputmode="numeric" value="' + SET.oldDays + '"></label></div>' +
+        '<button type="button" class="btn wide" data-a="savesettings">' + esc(tr('Save shops and settings')) + '</button></div>';
+    }
     h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Signed in as')) + ' ' + esc(isAdmin() ? tr('Admin') : shopName(myStore())) + '</h3><p class="sub">' + esc(tr('Version')) + ' ' + VERSION + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Show dates first in')) + '</span></label><div class="seg" role="group"><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (PREF.cal === 'eu') + '">' + esc(tr('European calendar')) + '</button><button type="button" data-a="calset" data-v="et" aria-pressed="' + (PREF.cal === 'et') + '">' + esc(tr('Ethiopian calendar')) + '</button></div>' +
       '<p class="sub">' + esc(tr('Today')) + ': ' + esc(both(today(), true)) + '</p>' +
@@ -594,11 +744,7 @@
       '<label class="f"><span class="l">' + esc(tr('Bring in a file from the old app')) + '</span><input type="file" id="oldfile" accept=".json,.txt,application/json"><small>' + esc(tr('A backup or a “Send to admin” file. Tickets are merged; nothing is lost.')) + '</small></label>' +
       '<button type="button" class="btn ghost wide" data-a="signout">' + esc(tr('Sign out')) + '</button></div>';
     if (adm) {
-      h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Shops')) + '</h3><label class="f"><span class="l">' + esc(tr('Shops in use')) + '</span><select id="st_n">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option' + (n === SET.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
-        SET.stores.map((n, i) => '<div class="g2" style="align-items:end"' + (i >= SET.n ? ' hidden' : '') + '><label class="f"><span class="l">' + esc(tr('Shop')) + ' ' + (i + 1) + '</span><input id="st_' + i + '" maxlength="40" value="' + esc(n) + '"></label><label class="f"><span class="l">' + esc(tr('New PIN for this shop')) + '</span><input id="sp_' + i + '" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + esc(tr('leave empty to keep')) + '"></label></div>').join('') +
-        '<div class="g2"><label class="f"><span class="l">' + esc(tr('Currency')) + '</span><input id="st_cur" maxlength="8" value="' + esc(SET.cur) + '"></label><label class="f"><span class="l">' + esc(tr('Usual days until ready')) + '</span><input id="st_dd" inputmode="numeric" value="' + SET.dd + '"></label></div>' +
-        '<div class="g2"><label class="f"><span class="l">' + esc(tr('Flag a missing number after (days)')) + '</span><input id="st_gap" inputmode="numeric" value="' + SET.gapDays + '"></label><label class="f"><span class="l">' + esc(tr('Uncollected penalty after (days)')) + '</span><input id="st_old" inputmode="numeric" value="' + SET.oldDays + '"></label></div>' +
-        '<button type="button" class="btn wide" data-a="savesettings">' + esc(tr('Save shops and settings')) + '</button></div>';
+
       h += '<div class="card" id="tgcard"><h3 style="margin-top:0">' + esc(tr('Telegram: evening report')) + '</h3><p class="sub">' + esc(tr('Every evening at 9 PM the owner gets each shop’s cash in, tickets in and out, expenses, what is owed and clothes waiting over 4 months.')) + '</p><div id="tgstate" class="sub">…</div>' +
         '<label class="f"><span class="l">' + esc(tr('Bot token (from @BotFather)')) + '</span><input id="tg_tok" autocomplete="off" spellcheck="false" placeholder="123456789:ABC…"></label><button type="button" class="btn ghost wide" data-a="tgset">' + esc(tr('Save token')) + '</button>' +
         '<p class="sub">' + esc(tr('Then open your bot in Telegram, send it any message, and tap Link.')) + '</p><button type="button" class="btn wide" data-a="tglink">' + esc(tr('Link Telegram')) + '</button><button type="button" class="btn ghost wide" data-a="tgtest">' + esc(tr('Send a test message')) + '</button></div>';
@@ -672,6 +818,7 @@
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'sfilt') { SFILT = t.value; render(); }
+    else if (t.dataset && t.dataset.cf) { CF[t.dataset.cf] = t.dataset.cf === 'at' ? +t.value : t.value; render(); }
     else if (t.id === 'st_n') { $$('[id^=st_]').forEach(() => {}); const n = +t.value; SET.stores.forEach((_, i) => { const r = $('#st_' + i); if (r) r.closest('.g2').hidden = i >= n; }); }
     else if (t.id === 'oldfile' && t.files && t.files[0]) { const r = new FileReader(); r.onload = () => importOld(r.result); r.readAsText(t.files[0]); t.value = ''; }
     else if (t.id === 'lmore') L.more = t.open;
@@ -718,7 +865,26 @@
       case 'day': CM.sel = v; return render();
       case 'bmv': { const d = $('#bmd').value; if (!d) return toast(tr('Pick a date.')); const td = today(), sel = CM.sel, L0 = live().filter(x => (dueOf(x) === sel || (sel === td && !x.tout && dueOf(x) && dueOf(x) < td)) && ['wash', 'rewash'].indexOf(stt(x)) >= 0);
         L0.forEach(x => { const c = JSON.parse(JSON.stringify(x)); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); saveTicket(c); }); toast(tr('Moved') + ' ' + L0.length); return render(); }
-      case 'cashm': CASH.k = D8.monthShift(CASH.k, +v); return render();
+      case 'cashm': CASH.k = rShift(CASH.k, +v); return render();
+      case 'cv': CV = v; return render();
+      case 'rcal': PREF.rcal = v; LS.set('lx_pref', PREF); CASH.k = null; return render();
+      case 'bartoggle': BAR_OPEN = !BAR_OPEN; return renderBar();
+      case 'gotocosts': tab = 'cash'; CV = 'costs'; return render();
+      case 'cadd': { const at = +$('#cf_at').value, type = $('#cf_type').value, amt = num($('#cf_amt').value), per = +$('#cf_per').value, from = $('#cf_from').value, next = $('#cf_next').value, role = ($('#cf_role') || {}).value || '', name = (($('#cf_name') || {}).value || '').trim().slice(0, 40);
+        if (!(amt > 0)) return toast(tr('Enter the amount.')); if (!from) return toast(tr('Pick a date.'));
+        if (type === 'staff' && !name) return toast(tr('Write the worker’s name.'));
+        const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        put('cost', id, { id, at, type, role: type === 'rent' ? 'Rent' : role, name, amt: r2(amt), per: per || 1, from, to: '', next: next || '', by: AUTH.name, t: Date.now(), paid: [] }, null);
+        CF = { at, type }; toast(tr('Added')); return render(); }
+      case 'cend': { const c = CST.find(x => x.id === b.dataset.id); if (!c) return; const d = prompt(tr('Last day to count (YYYY-MM-DD). Leave as it is for today.'), today()); if (d == null) return; if (!/^\d{4}-\d\d-\d\d$/.test(d) || d < c.from) return toast(tr('Pick a date.'));
+        put('cost', c.id, Object.assign({}, c, { to: d }), null); toast(tr('Stopped from') + ' ' + both(d)); return render(); }
+      case 'craise': { const c = CST.find(x => x.id === b.dataset.id); if (!c) return; const v2 = prompt(tr('New amount'), c.amt); if (v2 == null) return; const n2 = num(v2); if (!(n2 > 0)) return toast(tr('Enter the amount.'));
+        const td = today(), id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        if (c.from >= td) { put('cost', c.id, Object.assign({}, c, { amt: r2(n2) }), null); } else { put('cost', c.id, Object.assign({}, c, { to: addDays(td, -1), next: '' }), null); put('cost', id, Object.assign({}, c, { id, amt: r2(n2), from: td, to: '', t: Date.now(), paid: [] }), null); }
+        toast(tr('Saved.')); return render(); }
+      case 'cdel': { const c = CST.find(x => x.id === b.dataset.id); if (!c || !confirm(tr('Remove this monthly cost completely? It will also leave the past months. To stop it from today, use Not needed or Stop instead.'))) return; put('cost', c.id, Object.assign({}, c, { del: 1 }), null, true); return render(); }
+      case 'cpaid': { const c = CST.find(x => x.id === b.dataset.id); if (!c) return; const p = (c.paid || []).concat([{ d: c.next, t: Date.now(), by: AUTH.name }]).slice(-24);
+        put('cost', c.id, Object.assign({}, c, { paid: p, next: addMonths(c.next, num(c.per) || 1) }), null); toast(tr('Paid. Next payment') + ' ' + both(addMonths(c.next, num(c.per) || 1))); return render(); }
       case 'exadd': { const x = num($('#ex_a').value), d = $('#ex_d').value, s = isAdmin() ? +$('#ex_s').value : myStore(); if (!(x > 0)) return toast(tr('Enter the amount.')); if (!d) return toast(tr('Pick a date.'));
         const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); put('expense', id, { id, s, d, a: r2(x), cat: $('#ex_c').value, note: $('#ex_n').value.trim(), by: AUTH.name, t: Date.now() }, s); toast(tr('Expense added')); return render(); }
       case 'exdel': { const x = EXP.find(y => y.id === b.dataset.id); if (!x || !confirm(tr('Remove this expense?'))) return; put('expense', x.id, Object.assign({}, x, { del: 1 }), x.s, true); return render(); }
@@ -748,7 +914,7 @@
     if (!(dd >= 0 && dd <= 60) || !(gd >= 1 && gd <= 30) || !(od >= 30 && od <= 720)) return toast(tr('Check the numbers: days until ready 0–60, missing number 1–30, penalty 30–720.'), 4000);
     const pins = []; for (let i = 0; i < 8; i++) { const p = (($('#sp_' + i) || {}).value || '').trim(); if (p) { if (!/^\d{4,8}$/.test(p)) return toast(tr('A shop PIN is 4 to 8 digits.')); pins.push([i, p]); } }
     const old = SET.stores.slice();
-    put('setting', 'main', Object.assign({}, SET, { stores: names, n, cur: $('#st_cur').value.replace(/[<>&"']/g, '').trim().slice(0, 8), dd, gapDays: gd, oldDays: od }), null);
+    put('setting', 'main', Object.assign({}, SET, { stores: names, n, hub: (($('#st_hub') || {}).value || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'Wash hub', cur: $('#st_cur').value.replace(/[<>&"']/g, '').trim().slice(0, 8), dd, gapDays: gd, oldDays: od }), null);
     let bad = 0;
     try {
       for (let i = 0; i < 8; i++) if (names[i] !== old[i]) { const r = await rpc('lx_rename', { p_user: AUTH.user, p_pin: AUTH.pin, p_target: 's' + i, p_name: names[i] }); if (!r || !r.ok) bad++; }
@@ -769,5 +935,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   render(); loadAccounts();
   if (AUTH) Sync.run();
-  window.LX = { get T() { return T; }, get SET() { return SET; }, get DB() { return DB; }, put, nextNo, gapsFor, allGaps, dupOf, Sync, rebuild, render, tot, bal, cashIn, D8, importOld, Migrate };
+  window.LX = { get T() { return T; }, get CST() { return CST; }, fixedOf, costsDue, addMonths, HUB, get SET() { return SET; }, get DB() { return DB; }, put, nextNo, gapsFor, allGaps, dupOf, Sync, rebuild, render, tot, bal, cashIn, D8, importOld, Migrate };
 })();

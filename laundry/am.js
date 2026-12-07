@@ -123,3 +123,35 @@ window.AM_WORDS = [
 [/\bJan\b/g, "ጃንዩ"], [/\bFeb\b/g, "ፌብ"], [/\bMar\b/g, "ማርች"], [/\bApr\b/g, "ኤፕሪል"], [/\bJun\b/g, "ጁን"], [/\bJul\b/g, "ጁላይ"], [/\bAug\b/g, "ኦገስ"], [/\bSep\b/g, "ሴፕቴ"], [/\bOct\b/g, "ኦክቶ"], [/\bNov\b/g, "ኖቬ"], [/\bDec\b/g, "ዲሴ"],
 [/\bShop (\d)\b/g, "ሱቅ $1"], [/\bpcs\b/g, "ቁራጭ"], [/\btickets\b/g, "ቲኬቶች"]
 ];
+
+/* Monthly costs, reports, wash hub and the new expense kinds */
+Object.assign(window.AM_DICT, {
+"2 days": "2 ቀን", "3 days or more": "3 ቀን ወይም ከዚያ በላይ", "Add": "ጨምር", "Add a monthly cost": "ወርሃዊ ወጪ ጨምር", "Added": "ተጨምሯል", "All costs": "ሁሉም ወጪዎች",
+"Amount each time": "በየጊዜው የሚከፈለው መጠን", "Appointments: next day or longer": "ቀጠሮዎች፦ በነገው ወይም ከዚያ በላይ", "Average": "አማካይ", "Bill": "ደረሰኝ ክፍያ", "Bills and other": "ክፍያዎችና ሌሎች",
+"Car (monthly)": "መኪና (ወርሃዊ)", "Car and delivery": "መኪናና ማድረስ", "Car delivery": "በመኪና ማድረስ", "Car repairs": "የመኪና ጥገና", "Cash in, month over month": "የገባ ገንዘብ፣ ከወር ወደ ወር",
+"Cash and reports": "ጥሬ ገንዘብና ሪፖርቶች", "Change amount": "መጠኑን ቀይር", "Change salary": "ደመወዝ ቀይር", "Cleaner": "ጽዳት ሠራተኛ", "Cleaning service": "የጽዳት አገልግሎት", "Clothes dye powder": "የልብስ ማቅለሚያ ዱቄት",
+"Clothes handed over": "የተረከቡ ልብሶች", "Clothes in the shops now": "አሁን በሱቆቹ ያሉ ልብሶች", "Counts from": "የሚቆጠረው ከ", "Diesel": "ናፍጣ", "Driver": "ሹፌር", "Due": "የሚከፈልበት",
+"Due today, not back from washing": "ዛሬ የሚደርሱ፣ ገና ከእጥበት ያልተመለሱ", "Due today, ready": "ዛሬ የሚደርሱ፣ ዝግጁ",
+"Electricity (light)": "መብራት", "Ethiopian months": "የኢትዮጵያ ወራት", "European months": "የአውሮፓ ወራት", "Guard": "ዘበኛ", "Guard service": "የጥበቃ አገልግሎት", "Hangers": "መስቀያዎች (ሃንገር)",
+"Income, costs and profit": "ገቢ፣ ወጪና ትርፍ", "Ironer": "ተኳሽ (ብረት የሚተኩስ)", "Job": "ሥራ", "Large plastic bags": "ትልቅ የፕላስቲክ ከረጢቶች",
+"Last day to count (YYYY-MM-DD). Leave as it is for today.": "የሚቆጠርበት የመጨረሻ ቀን (YYYY-MM-DD)። ለዛሬ እንዳለ ይተዉት።", "Late since": "ከዚህ ቀን ጀምሮ ዘግይቷል",
+"Leather paint": "የቆዳ ቀለም", "Liquid soap": "ፈሳሽ ሳሙና", "Longer appointments give the wash hub time to wash well. Same-day work is the hardest.": "ረዘም ያሉ ቀጠሮዎች ማጠቢያ ማዕከሉ በደንብ እንዲያጥብ ጊዜ ይሰጣሉ። በዚያው ቀን የሚሠራ ሥራ በጣም ከባዱ ነው።",
+"Manager": "ሥራ አስኪያጅ", "Money": "ገንዘብ", "Monthly bills": "ወርሃዊ ክፍያዎች", "Monthly costs": "ወርሃዊ ወጪዎች", "Monthly salary": "ወርሃዊ ደመወዝ", "Name of the central washing place": "የማዕከላዊ ማጠቢያው ስም",
+"New amount": "አዲስ መጠን", "Next day": "በነገው", "Next payment date": "ቀጣዩ የክፍያ ቀን",
+"No monthly costs yet. Add the rent of each shop and the workers of each shop and of the wash hub.": "እስካሁን ወርሃዊ ወጪ የለም። የእያንዳንዱን ሱቅ ኪራይ፣ የሱቆቹንና የማጠቢያ ማዕከሉን ሠራተኞች ይጨምሩ።",
+"Not needed": "አያስፈልግም", "Nothing due today.": "ዛሬ የሚደርስ የለም።", "Open the calendar": "ቀን መቁጠሪያውን ክፈት", "Other worker": "ሌላ ሠራተኛ", "Packing": "ማሸጊያ", "Paid every": "የሚከፈለው በየ",
+"Paid. Next payment": "ተከፍሏል። ቀጣዩ ክፍያ", "Payments due soon": "በቅርቡ የሚከፈሉ", "Phone and internet": "ስልክና ኢንተርኔት", "Pieces given back to customers each month.": "በየወሩ ለደንበኞች የተመለሱ ቁራጮች።",
+"Pieces taken in plus pieces handed over this month.": "በዚህ ወር የተቀበሉትና ያስረከቡት ቁራጮች ድምር።", "Place": "ቦታ", "Plaster (tape) and pens": "ፕላስተርና እስክሪብቶ", "Powder soap": "የዱቄት ሳሙና",
+"Quality control": "የጥራት ቁጥጥር", "Receipt books": "የደረሰኝ ደብተሮች",
+"Remove this monthly cost completely? It will also leave the past months. To stop it from today, use Not needed or Stop instead.": "ይህ ወርሃዊ ወጪ ሙሉ በሙሉ ይወገድ? ካለፉት ወራትም ይወጣል። ከዛሬ ጀምሮ ለማቆም “አያስፈልግም” ወይም “አቁም” ይጠቀሙ።",
+"Rent, salaries and bills": "ኪራይ፣ ደመወዝና ክፍያዎች",
+"Rent, salaries and bills that come back every month. They are counted day by day in the profit: a worker added or removed in the middle of a month is counted only for the days worked.": "በየወሩ የሚመለሱ ኪራይ፣ ደመወዝና ክፍያዎች። በትርፉ ውስጥ በየቀኑ ይቆጠራሉ፦ በወሩ መካከል የተጨመረ ወይም የተቀነሰ ሠራተኛ የሚቆጠረው ለሠራባቸው ቀናት ብቻ ነው።",
+"Report": "ሪፖርት", "Salaries": "ደመወዞች", "Scrubbing brushes": "የማሻሻ ብሩሾች", "Shop keeper": "ሱቅ ጠባቂ", "Shop supplies": "የሱቅ ዕቃዎች", "Shops: names and PINs": "ሱቆች፦ ስሞችና ፒኖች",
+"Showing the first 25.": "የመጀመሪያዎቹ 25 ብቻ ታይተዋል።", "Small plastic bags": "ትንሽ የፕላስቲክ ከረጢቶች", "Started work on": "ሥራ የጀመረበት ቀን", "Stop": "አቁም", "Stopped from": "የቆመው ከ",
+"Strong detergent": "ጠንካራ ዲተርጀንት", "Suit covers": "የሱፍ መሸፈኛዎች", "This month": "በዚህ ወር",
+"To rename a shop, change its name here and tap Save. The new name shows on every phone.": "የሱቅን ስም ለመቀየር እዚህ ስሙን ቀይረው “አስቀምጥ” ይንኩ። አዲሱ ስም በሁሉም ስልኮች ይታያል።",
+"Wash hub": "የማጠቢያ ማዕከል", "Washer": "አጣቢ", "Washing supplies": "የማጠቢያ ዕቃዎች", "Where the money went": "ገንዘቡ የወጣበት", "Which shop is working the hardest": "በብዛት እየሠራ ያለው የትኛው ሱቅ ነው",
+"Work": "ሥራ", "Worker": "ሠራተኛ", "Worker’s name": "የሠራተኛው ስም", "Write the worker’s name.": "የሠራተኛውን ስም ይጻፉ።", "a day": "በቀን", "a month": "በወር", "at wash": "በእጥበት ላይ",
+"days on average": "ቀናት በአማካይ", "e.g. 20 litres, 2 packs": "ለምሳሌ 20 ሊትር፣ 2 ፓኬት", "every": "በየ", "month": "ወር", "next payment": "ቀጣይ ክፍያ", "owes": "ዕዳ", "left on": "የለቀቀው",
+"until": "እስከ", "payments due soon (rent, salaries, bills)": "በቅርቡ የሚከፈሉ (ኪራይ፣ ደመወዝ፣ ክፍያዎች)", "since": "ከ", "this month": "በዚህ ወር"
+});
