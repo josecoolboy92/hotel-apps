@@ -155,3 +155,9 @@ Object.assign(window.AM_DICT, {
 "days on average": "ቀናት በአማካይ", "e.g. 20 litres, 2 packs": "ለምሳሌ 20 ሊትር፣ 2 ፓኬት", "every": "በየ", "month": "ወር", "next payment": "ቀጣይ ክፍያ", "owes": "ዕዳ", "left on": "የለቀቀው",
 "until": "እስከ", "payments due soon (rent, salaries, bills)": "በቅርቡ የሚከፈሉ (ኪራይ፣ ደመወዝ፣ ክፍያዎች)", "since": "ከ", "this month": "በዚህ ወር"
 });
+
+Object.assign(window.AM_DICT, {
+"Cash in hand": "በእጅ ጥሬ ገንዘብ", "bank not named": "ባንኩ ያልተጠቀሰ", "How it was paid": "የተከፈለበት መንገድ", "Payments": "ክፍያዎች", "All money received": "የተቀበሉት ገንዘብ በሙሉ",
+"No money received yet.": "እስካሁን ገንዘብ አልተቀበሉም።", "How the money came in today": "ዛሬ ገንዘቡ የገባበት መንገድ", "How the money came in": "ገንዘቡ የገባበት መንገድ",
+"All of it is cash in: cash in hand, Telebirr and each bank, shop by shop. A payment with no method counts as cash in hand.": "ሁሉም የገባ ገንዘብ ነው፦ በእጅ ጥሬ ገንዘብ፣ ቴሌብርና እያንዳንዱ ባንክ፣ በየሱቁ። መንገዱ ያልተጠቀሰ ክፍያ በእጅ ጥሬ ገንዘብ ይቆጠራል።"
+});

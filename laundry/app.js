@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.1.0';
+  const VERSION = '2.1.1';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -282,11 +282,27 @@
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
   const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><input type="date" ' + attr + ' value="' + esc(val || '') + '"><span class="datee" data-et-for>' + (val ? esc(D8.etText(val, true) + ' · ' + D8.euText(val, true)) : '') + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
   const BANKS = ['CBE', 'Awash', 'BOA', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
-  const PML = { cash: 'Cash', tele: 'Telebirr', bank: 'Bank' };
-  const pmSel = (id, y, b) => '<div class="g2" style="margin-top:8px"><select id="' + id + 'y" data-pm aria-label="' + esc(tr('Payment method')) + '"><option value="">' + esc(tr('Payment method')) + '</option>' + Object.keys(PML).map(k => '<option value="' + k + '"' + (y === k ? ' selected' : '') + '>' + esc(tr(PML[k])) + '</option>').join('') + '</select>' +
+  const PML = { cash: 'Cash in hand', tele: 'Telebirr', bank: 'Bank' };
+  const pmSel = (id, y, b) => '<div class="g2" style="margin-top:8px"><select id="' + id + 'y" data-pm aria-label="' + esc(tr('Payment method')) + '">' + Object.keys(PML).map(k => '<option value="' + k + '"' + ((y || 'cash') === k ? ' selected' : '') + '>' + esc(tr(PML[k])) + '</option>').join('') + '</select>' +
     '<select id="' + id + 'b" aria-label="' + esc(tr('Which bank')) + '"' + (y === 'bank' ? '' : ' hidden') + '><option value="">' + esc(tr('Which bank')) + '</option>' + BANKS.map(k => '<option' + (b === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>';
-  const pmRead = id => { const y = ($('#' + id + 'y') || {}).value || '', b = ($('#' + id + 'b') || {}).value || ''; return y ? (y === 'bank' && b ? { y, b } : { y }) : {}; };
-  const pmTxt = t => [...new Set((t.pay || []).filter(p => p.y).map(p => tr(PML[p.y] || '') + (p.y === 'bank' && p.b ? ' ' + p.b : '')))].join(', ');
+  const pmRead = id => { const y = ($('#' + id + 'y') || {}).value || 'cash', b = ($('#' + id + 'b') || {}).value || ''; return y === 'bank' && b ? { y, b } : { y }; };
+  const pmTxt = t => [...new Set((t.pay || []).map(p => tr(PML[p.y] || PML.cash) + (p.y === 'bank' && p.b ? ' ' + p.b : '')))].join(', ');
+  /* Every payment is money received. A payment with no method counts as cash in hand; each bank is listed on its own. */
+  const methodOf = p => p.y === 'tele' ? 'Telebirr' : p.y === 'bank' ? 'Bank: ' + (p.b || '?') : 'Cash in hand';
+  const methodName = m => m.indexOf('Bank: ') === 0 ? tr('Bank') + ': ' + (m.slice(6) === '?' ? tr('bank not named') : m.slice(6)) : tr(m);
+  function payBreak(stores, a, z) {
+    const M = {}; T.forEach(t => { if (stores && stores.indexOf(t.s) < 0) return; (t.pay || []).forEach(p => { if (p.k === 'open') return; const d = ymdOf(p.t); if (d < a || d > z) return;
+      const k = methodOf(p), x = M[k] = M[k] || { n: 0, a: 0, by: {} }; x.n++; x.a += num(p.a) || 0; x.by[t.s] = (x.by[t.s] || 0) + (num(p.a) || 0); }); });
+    return Object.keys(M).sort((x, y) => (x === 'Cash in hand' ? 0 : x === 'Telebirr' ? 1 : 2) - (y === 'Cash in hand' ? 0 : y === 'Telebirr' ? 1 : 2) || M[y].a - M[x].a).map(k => Object.assign({ k }, M[k]));
+  }
+  function payTable(stores, a, z, perShop) {
+    const R = payBreak(stores, a, z), cols = perShop ? stores.filter(i => R.some(r => r.by[i])) : [];
+    if (!R.length) return '<p class="sub">' + esc(tr('No money received yet.')) + '</p>';
+    return '<div class="sc"><table><tr><th>' + esc(tr('How it was paid')) + '</th><th>' + esc(tr('Payments')) + '</th>' + cols.map(i => '<th>' + esc(shopName(i)) + '</th>').join('') + '<th>' + esc(tr('Total')) + '</th></tr>' +
+      R.map(r => '<tr><td>' + esc(methodName(r.k)) + '</td><td>' + r.n + '</td>' + cols.map(i => '<td>' + esc(money(r.by[i] || 0)) + '</td>').join('') + '<td><b>' + esc(money(r.a)) + '</b></td></tr>').join('') +
+      '<tr class="tt"><td>' + esc(tr('All money received')) + '</td><td>' + sum(R, r => r.n) + '</td>' + cols.map(i => '<td>' + esc(money(sum(R, r => r.by[i] || 0))) + '</td>').join('') + '<td>' + esc(money(sum(R, r => r.a))) + '</td></tr></table></div>';
+  }
+  const payLine = (stores, d) => payBreak(stores, d, d).map(r => esc(methodName(r.k)) + ' ' + esc(money(r.a))).join(' · ') || esc(tr('No money received yet.'));
 
   /* ---------- New ticket ---------- */
   function priceOf(name) { const n = String(name || '').trim().toLowerCase(); const p = PR.find(x => x.name.toLowerCase() === n); return p ? p.price : null; }
@@ -581,7 +597,8 @@
     } else {
       const td = today(), s = myStore(), byM = { cash: 0, tele: 0, bank: 0, none: 0 };
       T.forEach(t => { if (t.s !== s) return; (t.pay || []).forEach(p => { if (p.k === 'open' || ymdOf(p.t) !== td) return; byM[p.y in byM ? p.y : 'none'] += num(p.a) || 0; }); });
-      h += '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div><div class="stat"><span>' + esc(tr('Expenses today')) + '</span><b>' + esc(money(expOf(s, td, td))) + '</b></div></div>';
+      h += '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + payLine([s], td) + '</small></div><div class="stat"><span>' + esc(tr('Expenses today')) + '</span><b>' + esc(money(expOf(s, td, td))) + '</b></div></div>' +
+        '<h2>' + esc(tr('How the money came in today')) + '</h2>' + payTable([s], td, td, false);
     }
     return h + vExpenses();
   }
@@ -593,10 +610,11 @@
     const shops = shopIdx(), byM = { cash: 0, tele: 0, bank: 0, none: 0 };
     T.forEach(t => (t.pay || []).forEach(p => { if (p.k === 'open' || ymdOf(p.t) !== td) return; byM[p.y in byM ? p.y : 'none'] += num(p.a) || 0; }));
     const ci = cashIn(null, a, z), pc = cashIn(null, pa, pz), ex = expOf(null, a, z), fx = fixedOf(null, a, z), pr = ci - ex - fx;
-    let h = '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div>' +
+    let h = '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + payLine(null, td) + '</small></div>' +
       '<div class="stat"><span>' + esc(tr('Cash in')) + '</span><b>' + esc(money(ci)) + '</b>' + (pct(ci, pc) == null ? '' : '<small class="' + (ci >= pc ? 'up' : 'down') + '">' + (ci >= pc ? '▲ ' : '▼ ') + Math.abs(pct(ci, pc)) + '% ' + esc(tr(partial ? 'vs the same days last month' : 'vs last month')) + '</small>') + '</div>' +
       '<div class="stat"><span>' + esc(tr('Expenses')) + '</span><b>' + esc(money(ex)) + '</b></div><div class="stat"><span>' + esc(tr('Monthly costs')) + '</span><b>' + esc(money(fx)) + '</b><small class="sub">' + esc(tr('Rent, salaries and bills')) + '</small></div>' +
       '<div class="stat"><span>' + esc(tr('Profit')) + '</span><b class="' + (pr >= 0 ? 'up' : 'down') + '">' + esc(money(pr)) + '</b></div></div>';
+    h += '<h2>' + esc(tr('How the money came in')) + '</h2><p class="sub">' + esc(tr('All of it is cash in: cash in hand, Telebirr and each bank, shop by shop. A payment with no method counts as cash in hand.')) + '</p>' + payTable(shops, a, z, true);
     // money month by month, all shops and the wash hub together
     const ks = monthsBack(k, 6), M = ks.map(m => { const [x, y] = rRange(m), c = cashIn(null, x, y), e = expOf(null, x, y) + fixedOf(null, x, y); return { m, c, e, p: c - e }; });
     h += '<h2>' + esc(tr('Income, costs and profit')) + '</h2>' + barChart(ks.map(mShort), [{ n: tr('Cash in'), c: '#127A4E', v: M.map(x => x.c) }, { n: tr('All costs'), c: '#C2410C', v: M.map(x => x.e) }], { n: tr('Profit'), c: '#0E5EA8', v: M.map(x => x.p) });
