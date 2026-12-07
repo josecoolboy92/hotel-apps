@@ -108,7 +108,7 @@ window.AM_DICT = {
 "penalty removed": "ቅጣት ተወግዷል", "ready": "ዝግጁ", "received": "ተቀብሏል", "restored": "ተመልሷል", "returned for rewash": "ለድጋሚ እጥበት ተመልሷል", "rewash": "ድጋሚ እጥበት", "the next in order would be": "በቅደም ተከተል ቀጣዩ",
 "tickets": "ቲኬቶች", "to": "እስከ", "to deliver": "የሚረከቡ", "tries left.": "ሙከራ ቀርቷል።", "undo handover": "ማስረከብ ተቀልብሷል", "undo handover, payment removed": "ማስረከብ ተቀልብሷል፣ ክፍያ ተወግዷል", "updated": "ተቀይሯል",
 "voided": "ተሰርዟል", "vs last month": "ካለፈው ወር ጋር", "waiting": "በመጠበቅ ላይ", "verified": "ተረጋግጧል",
-"4+ months": "4+ ወራት", "Showing the first 40.": "የመጀመሪያዎቹ 40 ብቻ ታይተዋል።", "in all": "በአጠቃላይ", "See all in Tickets": "ሁሉንም በቲኬቶች ገጽ ተመልከት"
+"4+ months": "4+ ወራት", "vs the same days last month": "ካለፈው ወር ተመሳሳይ ቀናት ጋር", "Same days last month": "ያለፈው ወር ተመሳሳይ ቀናት", "Showing the first 40.": "የመጀመሪያዎቹ 40 ብቻ ታይተዋል።", "in all": "በአጠቃላይ", "See all in Tickets": "ሁሉንም በቲኬቶች ገጽ ተመልከት"
 };
 window.AM_PATTERNS = [
   ["(January|February|March|April|May|June|July|August|September|October|November|December) (\\d{4})", "$1 $2"]

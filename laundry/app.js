@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -450,6 +450,7 @@
   /* ---------- Customer messages ---------- */
   function msgText(t, kind, lang) {
     const shop = shopName(t.s), b = bal(t), name = t.c || '';
+    const money = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + (SET.cur ? ' ' + (lang === 'am' && /^birr$/i.test(SET.cur) ? 'ብር' : SET.cur) : '');
     if (lang === 'am') {
       if (kind === 'ready') return 'ሰላም ' + name + '፣ ልብሶችዎ (ቲኬት #' + t.no + ') ዝግጁ ናቸው። ' + shop + (b > 0 ? '። ቀሪ ክፍያ፦ ' + money(b) : '') + '። እናመሰግናለን!';
       if (kind === 'remind') return 'ሰላም ' + name + '፣ ልብሶችዎ (ቲኬት #' + t.no + ') በ' + shop + ' እየጠበቁዎት ነው' + (b > 0 ? '። ቀሪ ክፍያ፦ ' + money(b) : '') + '። እባክዎ በቅርቡ ይውሰዱ።';
@@ -531,16 +532,18 @@
     h += '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in today')) + '</span><b>' + esc(money(sum(Object.values(byM)))) + '</b><small class="sub">' + esc(tr('Cash')) + ' ' + esc(money(byM.cash)) + ' · ' + esc(tr('Telebirr')) + ' ' + esc(money(byM.tele)) + ' · ' + esc(tr('Bank')) + ' ' + esc(money(byM.bank)) + '</small></div><div class="stat"><span>' + esc(tr('Expenses today')) + '</span><b>' + esc(money(sum(shops, i => expOf(i, td, td)))) + '</b></div></div>';
     if (adm) {
       if (!CASH.k || (CASH.k[0] === 'E') !== (PREF.cal === 'et')) CASH.k = D8.monthKey(td, PREF.cal);
-      const k = CASH.k, [a, z] = D8.monthRange(k), pk = D8.monthShift(k, -1), [pa, pz] = D8.monthRange(pk);
+      const k = CASH.k, [a, z] = D8.monthRange(k), pk = D8.monthShift(k, -1), [pa, pz0] = D8.monthRange(pk), td2 = today(), partial = td2 >= a && td2 <= z;
+      // a month still running is compared with the same number of days of the month before
+      const pz = partial ? (D8.addDays(pa, daysBetween(a, td2)) < pz0 ? D8.addDays(pa, daysBetween(a, td2)) : pz0) : pz0;
       const ci = cashIn(null, a, z), pc = cashIn(null, pa, pz), ex = expOf(null, a, z), gr = pc > 0 ? Math.round((ci - pc) / pc * 100) : null;
       h += '<div class="row" style="margin-top:14px"><button type="button" class="ib" data-a="cashm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(k)) + '</b><button type="button" class="ib" data-a="cashm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
-        '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in')) + '</span><b>' + esc(money(ci)) + '</b>' + (gr == null ? '' : '<small class="' + (gr >= 0 ? 'up' : 'down') + '">' + (gr >= 0 ? '▲ ' : '▼ ') + Math.abs(gr) + '% ' + esc(tr('vs last month')) + '</small>') + '</div><div class="stat"><span>' + esc(tr('Expenses')) + '</span><b>' + esc(money(ex)) + '</b></div><div class="stat"><span>' + esc(tr('Profit')) + '</span><b class="' + (ci - ex >= 0 ? 'up' : 'down') + '">' + esc(money(ci - ex)) + '</b></div></div>';
+        '<div class="stats"><div class="stat"><span>' + esc(tr('Cash in')) + '</span><b>' + esc(money(ci)) + '</b>' + (gr == null ? '' : '<small class="' + (gr >= 0 ? 'up' : 'down') + '">' + (gr >= 0 ? '▲ ' : '▼ ') + Math.abs(gr) + '% ' + esc(tr(partial ? 'vs the same days last month' : 'vs last month')) + '</small>') + '</div><div class="stat"><span>' + esc(tr('Expenses')) + '</span><b>' + esc(money(ex)) + '</b></div><div class="stat"><span>' + esc(tr('Profit')) + '</span><b class="' + (ci - ex >= 0 ? 'up' : 'down') + '">' + esc(money(ci - ex)) + '</b></div></div>';
       // per shop with growth
       const rows = shops.map(i => { const c = cashIn(i, a, z), p = cashIn(i, pa, pz), e = expOf(i, a, z); return { i, c, p, e, g: p > 0 ? Math.round((c - p) / p * 100) : null }; });
       const mx = Math.max(1, ...rows.map(r => r.c));
       h += '<h2>' + esc(tr('Which shop is doing well')) + '</h2><div class="chart">' + rows.slice().sort((x, y) => y.c - x.c).map((r, n) => '<div class="hbar"><span>' + (n === 0 && r.c > 0 ? '🏆 ' : '') + esc(shopName(r.i)) + '</span><span class="tr"><i style="width:' + Math.round(r.c / mx * 100) + '%;background:' + COL[r.i % COL.length] + '"></i></span><span><b>' + esc(money(r.c)) + '</b> ' + (r.g == null ? '' : '<small class="' + (r.g >= 0 ? 'up' : 'down') + '">' + (r.g >= 0 ? '▲' : '▼') + Math.abs(r.g) + '%</small>') + '</span></div>').join('') + '</div>';
       h += '<h2>' + esc(tr('Month over month')) + '</h2>' + lineChart(k, shops);
-      h += '<div class="sc"><table><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('Cash in')) + '</th><th>' + esc(tr('Last month')) + '</th><th>' + esc(tr('Growth')) + '</th><th>' + esc(tr('Expenses')) + '</th><th>' + esc(tr('Profit')) + '</th></tr>' +
+      h += '<div class="sc"><table><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('Cash in')) + '</th><th>' + esc(tr(partial ? 'Same days last month' : 'Last month')) + '</th><th>' + esc(tr('Growth')) + '</th><th>' + esc(tr('Expenses')) + '</th><th>' + esc(tr('Profit')) + '</th></tr>' +
         rows.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td>' + esc(money(r.c)) + '</td><td>' + esc(money(r.p)) + '</td><td class="' + (r.g == null ? '' : r.g >= 0 ? 'up' : 'down') + '">' + (r.g == null ? '—' : (r.g >= 0 ? '+' : '') + r.g + '%') + '</td><td>' + esc(money(r.e)) + '</td><td>' + esc(money(r.c - r.e)) + '</td></tr>').join('') +
         '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + esc(money(ci)) + '</td><td>' + esc(money(pc)) + '</td><td>' + (gr == null ? '—' : (gr >= 0 ? '+' : '') + gr + '%') + '</td><td>' + esc(money(ex)) + '</td><td>' + esc(money(ci - ex)) + '</td></tr></table></div>';
       const cats = {}; EXP.filter(e => !e.del && e.d >= a && e.d <= z).forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (num(e.a) || 0); });
@@ -573,7 +576,7 @@
     const adm = isAdmin(), old = p => Date.now() - (p.t || 0) > 180 * 864e5;
     let h = '<h1>' + esc(tr('Prices')) + '</h1><p class="sub">' + esc(tr(adm ? 'The price for each kind of clothes. When reception picks an item, its price fills in. Prices not changed for 6 months are marked.' : 'Set by the admin. They fill in when you pick an item.')) + '</p>';
     if (adm) h += '<div class="card"><div class="g2"><label class="f"><span class="l">' + esc(tr('Item')) + '</span><input id="pr_n" maxlength="40" autocomplete="off" placeholder="' + esc(tr('e.g. Suit (2 pieces)')) + '"></label><label class="f"><span class="l">' + esc(tr('Price')) + '</span><input id="pr_p" inputmode="decimal" autocomplete="off"></label></div><button type="button" class="btn wide" data-a="pradd">' + esc(tr('Add price')) + '</button></div>';
-    h += PR.length ? '<div class="card">' + PR.map(p => '<div class="list-item"><div class="grow"><b>' + U(p.name) + '</b><div class="sub' + (old(p) ? ' price-old' : '') + '">' + (old(p) ? '⚠ ' + esc(tr('Not updated for')) + ' ' + Math.floor((Date.now() - p.t) / 864e5 / 30) + ' ' + esc(tr('months')) : esc(tr('Updated')) + ' ' + esc(short(ymdOf(p.t || Date.now())))) + (p.by ? ' · ' + esc(p.by) : '') + '</div>' +
+    h += PR.length ? '<div class="card">' + PR.map(p => '<div class="list-item pr"><div class="grow"><b>' + U(p.name) + '</b><div class="sub' + (old(p) ? ' price-old' : '') + '">' + (old(p) ? '⚠ ' + esc(tr('Not updated for')) + ' ' + Math.floor((Date.now() - p.t) / 864e5 / 30) + ' ' + esc(tr('months')) : esc(tr('Updated')) + ' ' + esc(short(ymdOf(p.t || Date.now())))) + (p.by ? ' · ' + esc(p.by) : '') + '</div>' +
       (Array.isArray(p.h) && p.h.length ? '<details class="sub"><summary>' + esc(tr('Earlier prices')) + '</summary>' + p.h.slice().reverse().map(x => '<div>' + esc(short(ymdOf(x.t))) + ' · ' + esc(money(x.p)) + '</div>').join('') + '</details>' : '') + '</div>' +
       (adm ? '<input style="width:110px" inputmode="decimal" id="pp-' + esc(p.id) + '" value="' + p.price + '" aria-label="' + esc(p.name) + '"><button type="button" class="btn sm" data-a="prsave" data-id="' + esc(p.id) + '">' + esc(tr('Save')) + '</button><button type="button" class="btn ghost sm" data-a="prdel" data-id="' + esc(p.id) + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button>' : '<b>' + esc(money(p.price)) + '</b>') + '</div>').join('') + '</div>' : '<div class="empty">' + esc(tr('No prices yet.')) + '</div>';
     return h;
@@ -604,7 +607,7 @@
         (mi.length ? mi.map(m => '<div class="list-item"><div class="grow"><b>' + (m.my == null ? esc(tr('Admin phone')) : esc(shopName(+m.my))) + '</b> · ' + m.tickets + ' ' + esc(tr('tickets')) + '<div class="sub">' + esc(both(ymdOf(Date.parse(m.at)))) + ' · ' + (m.applied_at ? '✓ ' + esc(tr('brought in')) + (m.result ? ': ' + m.result.new + ' ' + esc(tr('new')) + ', ' + m.result.updated + ' ' + esc(tr('updated')) : '') : esc(tr('waiting'))) + '</div></div></div>').join('') : '<p class="sub">' + esc(tr('Nothing has arrived yet.')) + '</p>') +
         '<button type="button" class="btn ghost wide" data-a="migcheck">' + esc(tr('Check now')) + '</button></div>';
     }
-    h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Help')) + '</h3><a class="btn ghost wide" href="https://josecoolboy92.github.io/hotel-apps/learn/#laundry" target="_blank" rel="noopener">' + esc(tr('Lessons and videos')) + '</a></div>';
+    h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Help')) + '</h3><a class="btn ghost wide" href="https://josecoolboy92.github.io/hotel-apps/learn/#' + (isAdmin() ? 'lowner' : 'lshop') + '" target="_blank" rel="noopener">' + esc(tr('Lessons and videos')) + '</a></div>';
     return h;
   }
   async function tgState() { const e = $('#tgstate'); if (!e) return; try { const r = await rpc('lx_tg_status', { p_user: AUTH.user, p_pin: AUTH.pin }); e.textContent = r && r.ok ? (r.linked ? '✅ ' + tr('Linked. Reports are on.') : r.token ? tr('Token saved. Send the bot a message, then tap Link.') : tr('Not set up.')) : tr('Could not check (no internet?).'); } catch (x) { e.textContent = tr('Could not check (no internet?).'); } }
