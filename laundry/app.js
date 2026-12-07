@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.1.1';
+  const VERSION = '2.2.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -72,8 +72,8 @@
   const paid = t => sum(t.pay || [], p => num(p.a) || 0);
   const bal = t => r2(tot(t) - paid(t));
   const dueOf = t => t.rw ? t.rw.due : t.due;
-  const stt = t => t.vd ? 'void' : t.rw ? 'rewash' : t.tout ? 'out' : t.twash ? 'ready' : 'wash';
-  const LB = { wash: 'At wash', ready: 'Ready', rewash: 'Rewash', out: 'Delivered', void: 'Voided' };
+  const stt = t => t.vd ? 'void' : t.rw ? 'rewash' : t.tout ? 'out' : t.twash ? 'ready' : t.part ? 'part' : 'wash';
+  const LB = { wash: 'At wash', part: 'Partly back', ready: 'Ready', rewash: 'Rewash', out: 'Delivered', void: 'Voided' };
   const pst = t => bal(t) <= 0.005 ? 'full' : paid(t) > 0 ? 'part' : 'none';
   const nv = no => parseInt(String(no || '').replace(/\D/g, ''), 10);
   const visT = () => T.filter(t => myStore() == null || t.s === myStore());
@@ -98,14 +98,20 @@
   function gapsFor(store) {
     const used = new Map(); T.forEach(t => { if (t.s === store) { const n = nv(t.no); if (Number.isFinite(n)) { const o = used.get(n); if (!o || t.tin < o) used.set(n, t.tin); } } });
     const since = Date.now() - 120 * 864e5, cut = Date.now() - SET.gapDays * 864e5;
-    const recent = T.filter(t => t.s === store && !t.op && t.tin >= since && Number.isFinite(nv(t.no))).map(t => nv(t.no));
-    if (recent.length < 2) return [];
-    const ns = [...new Set(recent)].sort((a, b) => a - b), out = [];
+    // the order of numbers is checked only for tickets written in this app (they carry "by"); tickets brought in
+    // from the old app were not numbered in order, but their numbers still count as used
+    const ns = [...new Set(T.filter(t => t.s === store && t.by && !t.op && t.tin >= since && Number.isFinite(nv(t.no))).map(t => nv(t.no)))].sort((a, b) => a - b), out = [];
+    if (ns.length < 2) return [];
     for (let i = 0; i < ns.length - 1; i++) {
       const a = ns[i], b = ns[i + 1]; if (b - a <= 1) continue;
       if ((used.get(b) || 0) > cut) continue;
-      if (b - a > 30) { out.push({ id: store + '-j' + a + '-' + b, store, no: (a + 1) + '–' + (b - 1), jump: true, since: used.get(b) }); continue; }
-      for (let n = a + 1; n < b; n++) if (!used.has(n)) out.push({ id: store + '-' + n, store, no: String(n), since: used.get(b) });
+      const since_ = used.get(b);
+      if (b - a > 3000) { out.push({ id: store + '-j' + (a + 1) + '-' + (b - 1), store, no: (a + 1) + '–' + (b - 1), jump: true, since: since_ }); continue; }
+      // only numbers that were never used are missing; a long empty stretch is one item
+      let run = [];
+      const flush = () => { if (!run.length) return; if (run.length > 30) out.push({ id: store + '-j' + run[0] + '-' + run[run.length - 1], store, no: run[0] + '–' + run[run.length - 1], jump: true, since: since_ }); else run.forEach(n => out.push({ id: store + '-' + n, store, no: String(n), since: since_ })); run = []; };
+      for (let n = a + 1; n < b; n++) { if (used.has(n)) flush(); else run.push(n); }
+      flush();
     }
     return out;
   }
@@ -245,14 +251,15 @@
   function renderBar() {
     if (!AUTH) { $('#bar').innerHTML = ''; return; }
     const td = today(), A = live().filter(t => !t.tout && dueOf(t)), P = A.filter(t => dueOf(t) === td), O = A.filter(t => dueOf(t) < td).sort((x, y) => dueOf(x) < dueOf(y) ? -1 : 1);
-    const PR_ = P.filter(t => stt(t) === 'ready'), PW = P.filter(t => stt(t) !== 'ready');
+    const PR_ = P.filter(t => stt(t) === 'ready'), PW = P.filter(t => stt(t) !== 'ready'), RB = live().filter(t => stt(t) === 'part' && t.part.due <= td).sort((x, y) => x.part.due < y.part.due ? -1 : 1);
     const g = allGaps(), mine = g.filter(x => x.st === 'open' || x.st === 'rejected');
-    let h = '<button type="button" class="note ' + (O.length ? 'bad' : 'info') + '" data-a="bartoggle" aria-expanded="' + BAR_OPEN + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:0;display:flex;gap:8px;align-items:center"><span class="grow">' +
-      (P.length ? '<b>' + esc(tr('Today')) + ':</b> ' + P.length + ' ' + esc(tr('to deliver')) + ' · ' + PR_.length + ' ' + esc(tr('ready')) + ' · ' + PW.length + ' ' + esc(tr('at wash')) : '<b>' + esc(tr('Today')) + ':</b> ' + esc(tr('nothing due'))) + (O.length ? ' · ⚠ ' + O.length + ' ' + esc(tr('overdue')) : '') + '</span><span aria-hidden="true">' + (BAR_OPEN ? '▲' : '▼') + '</span></button>';
+    const OW = O.filter(t => stt(t) !== 'ready'), OR = O.filter(t => stt(t) === 'ready');
+    let h = '<button type="button" class="note ' + (OW.length ? 'bad' : 'info') + '" data-a="bartoggle" aria-expanded="' + BAR_OPEN + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:0;display:flex;gap:8px;align-items:center"><span class="grow">' +
+      (P.length ? '<b>' + esc(tr('Today')) + ':</b> ' + P.length + ' ' + esc(tr('to deliver')) + ' · ' + PR_.length + ' ' + esc(tr('ready')) + ' · ' + PW.length + ' ' + esc(tr('at wash')) : '<b>' + esc(tr('Today')) + ':</b> ' + esc(tr('nothing due'))) + (OW.length ? ' · ⚠ ' + OW.length + ' ' + esc(tr('late from wash')) : '') + (OR.length ? ' · ' + OR.length + ' ' + esc(tr('ready, not collected')) : '') + (RB.length ? ' · 🧺 ' + RB.length + ' ' + esc(tr('rest expected from wash')) : '') + '</span><span aria-hidden="true">' + (BAR_OPEN ? '▲' : '▼') + '</span></button>';
     if (BAR_OPEN) {
       const row = t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:8px 0"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.star ? ' ⭐' : '') + '<span class="sub" style="display:block">' + (myStore() == null ? esc(shopName(t.s)) + ' · ' : '') + esc(tr('due')) + ' ' + esc(both(dueOf(t))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + (bal(t) > 0 ? ' · ' + esc(tr('owes')) + ' ' + esc(money(bal(t))) : '') + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
       const grp = (title, L0) => L0.length ? '<h3 style="margin:10px 0 2px">' + esc(tr(title)) + ' (' + L0.length + ')</h3>' + L0.slice(0, 25).map(row).join('') + (L0.length > 25 ? '<p class="sub">' + esc(tr('Showing the first 25.')) + '</p>' : '') : '';
-      h += '<div class="card" style="margin:6px 0 0">' + ((grp('Overdue', O) + grp('Due today, not back from washing', PW) + grp('Due today, ready', PR_)) || '<p class="sub">' + esc(tr('Nothing due today.')) + '</p>') +
+      h += '<div class="card" style="margin:6px 0 0">' + ((grp('Rest of the clothes expected back from wash', RB) + grp('Late from wash: the date has passed and they are not ready', OW) + grp('Ready, the customer has not come (date passed)', OR) + grp('Due today, not back from washing', PW) + grp('Due today, ready', PR_)) || '<p class="sub">' + esc(tr('Nothing due today.')) + '</p>') +
         '<button type="button" class="btn ghost sm" data-a="today" style="margin-top:10px">' + IC.cal + esc(tr('Open the calendar')) + '</button></div>';
     }
     if (!isAdmin() && mine.length) h += '<button type="button" class="note warn" data-a="gotogaps" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">⚠ ' + mine.length + ' ' + esc(tr('missing ticket numbers need a reason')) + '</button>';
@@ -270,7 +277,7 @@
     const app = $('#app'); app.innerHTML = '<div class="fade">' + (V[tab] || vNew)() + '</div>';
     if (tab === 'new') { updTotal(); noHint(); }
     if (tab === 'list') renderListBody();
-    if (sheet) renderSheet();
+    renderSheet();
   }
   function softRender() {
     if (!AUTH) return;
@@ -381,7 +388,7 @@
     const adm = myStore() == null;
     return '<div class="row" style="justify-content:space-between"><h1 style="margin:6px 0">' + esc(tr('Tickets')) + '</h1><button class="btn ghost sm" type="button" data-a="csv">' + IC.dl + esc(tr('CSV')) + '</button></div>' +
       '<input id="lq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name or ticket number')) + '" aria-label="' + esc(tr('Search by name or ticket number')) + '" value="' + esc(L.q) + '">' +
-      '<div class="chips" role="group" aria-label="' + esc(tr('Status')) + '" style="margin-top:8px">' + [['active', 'Active'], ['wash', 'At wash'], ['ready', 'Ready'], ['rewash', 'Rewash'], ['out', 'Delivered'], ['owed', 'Owes money'], ['old', '4+ months'], ['void', 'Voided'], ['all', 'All']].map(c => '<button type="button" data-a="lst" data-v="' + c[0] + '" aria-pressed="' + (L.st === c[0]) + '">' + esc(tr(c[1])) + '</button>').join('') + '</div>' +
+      '<div class="chips" role="group" aria-label="' + esc(tr('Status')) + '" style="margin-top:8px">' + [['active', 'Active'], ['wash', 'At wash'], ['part', 'Partly back'], ['ready', 'Ready'], ['rewash', 'Rewash'], ['out', 'Delivered'], ['owed', 'Owes money'], ['old', '4+ months'], ['void', 'Voided'], ['all', 'All']].map(c => '<button type="button" data-a="lst" data-v="' + c[0] + '" aria-pressed="' + (L.st === c[0]) + '">' + esc(tr(c[1])) + '</button>').join('') + '</div>' +
       '<details' + (L.more ? ' open' : '') + ' id="lmore"><summary class="sub" style="cursor:pointer;padding:4px 0">' + esc(tr('More filters')) + '</summary><div class="card">' +
       (adm ? '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-l="s"', L.s, true) + '</label>' : '') +
       '<div class="g2"><label class="f"><span class="l">' + esc(tr('Received from')) + '</span><input type="date" data-l="d1" value="' + esc(L.d1) + '"></label><label class="f"><span class="l">' + esc(tr('to')) + '</span><input type="date" data-l="d2" value="' + esc(L.d2) + '"></label></div>' +
@@ -397,7 +404,7 @@
       if (st === 'active' && t.tout) return false;
       if (st === 'owed' && !(t.tout && bal(t) > 0.005)) return false;
       if (st === 'old' && !isOld(t)) return false;
-      if (['wash', 'ready', 'rewash', 'out', 'void'].indexOf(st) >= 0 && stt(t) !== st) return false;
+      if (['wash', 'part', 'ready', 'rewash', 'out', 'void'].indexOf(st) >= 0 && stt(t) !== st) return false;
       if (q) { const hit = (Number.isFinite(qn) && (nv(t.no) === qn || String(t.no).indexOf(q) === 0)) || (t.c || '').toLowerCase().includes(ql) || (qd.length >= 4 && phNorm(t.ph).includes(phNorm(qd))) || (t.nt || '').toLowerCase().includes(ql) || (t.it || []).some(i => String(i.d || '').toLowerCase().includes(ql)); if (!hit) return false; }
       if (L.d1 && ymdOf(t.tin) < L.d1) return false; if (L.d2 && ymdOf(t.tin) > L.d2) return false;
       if (L.pay && pst(t) !== L.pay) return false;
@@ -417,9 +424,11 @@
   function card(t) {
     const s = stt(t), b = bal(t), dk = dueOf(t), late = dk && !t.tout && dk < today(), open = L.open === t.id;
     let acts = '';
-    if (s === 'wash' || s === 'rewash') acts += btn('ok', 'washed', s === 'rewash' ? 'Back from rewash' : 'Back from wash', t) + btn('ghost', 'p-date', 'New date', t);
+    if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + btn('ghost', 'p-date', 'New date', t);
+    if (s === 'part') acts += btn('ok', 'washed', 'The rest is back', t) + btn('ghost', 'p-part', 'Change what is back', t) + btn('ghost', 'p-date', 'New date', t);
+    if (s === 'rewash') acts += btn('ok', 'washed', 'Back from rewash', t) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'ready') acts += btn('ok', 'p-out', 'Hand over', t) + btn('ghost', 'p-date', 'New date', t) + btn('ghost', 'unwash', 'Back to wash', t);
-    if (s === 'out') acts += (b > 0 ? btn('', 'p-col', 'Collect balance', t) : '') + btn('ghost', 'p-rw', 'Return for rewash', t) + btn('ghost', 'undoout', 'Undo handover', t);
+    if (s === 'out') acts += (b > 0 ? btn('', 'p-col', 'Collect balance', t) : '') + btn('ghost', 'p-rw', 'Returned to wash (all or part)', t) + btn('ghost', 'undoout', 'Undo handover', t);
     if (s === 'void') acts += btn('ghost', 'unvoid', 'Restore', t);
     if (s !== 'void') {
       if (b > 0 && s !== 'out') acts += btn('ghost', 'p-col', 'Take payment', t);
@@ -434,7 +443,7 @@
     if (open) panel = '<div class="panel">' + panelHtml(t) + '</div>';
     return '<article class="tk ' + s + '" id="t-' + esc(t.id) + '"><div class="hd"><div class="grow"><span class="no">#' + esc(t.no) + '</span> ' + (t.star ? '⭐ ' : '') + (t.sv ? '<span class="tag xp">' + (t.sv === 'same' ? '⚡ ' + esc(tr('Same day')) : '🌅 ' + esc(tr('Next morning'))) + '</span> ' : '') + (myStore() == null ? '<span class="sub">· ' + esc(shopName(t.s)) + '</span>' : '') + '</div><span class="tag t-' + s + '">' + esc(tr(LB[s])) + '</span></div>' +
       '<div class="meta">' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.ph ? ' · <a href="tel:' + esc(String(t.ph).replace(/[^\d+]/g, '')) + '">' + esc(t.ph) + '</a>' : '') + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + ' · ' + esc(tr('in')) + ' ' + esc(short(ymdOf(t.tin))) +
-      (dk && !t.tout ? ' · <span' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + esc(tr('due')) + ' ' + esc(both(dk)) + '</span>' : '') + (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
+      (dk && !t.tout ? ' · <span' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + esc(tr('due')) + ' ' + esc(both(dk)) + '</span>' : '') + (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.part && !t.twash ? ' · <b style="color:#B45309">' + t.part.back + '/' + t.part.of + ' ' + esc(tr('pcs back')) + ' · ' + esc(tr('rest due')) + ' ' + esc(short(t.part.due)) + '</b>' : '') + (t.rw ? ' · <b style="color:var(--ac)">' + (t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + esc(tr('pcs back for rewash')) : esc(tr('all back for rewash'))) + '</b>' + (t.rw.note ? ' · ' + U(t.rw.note) : '') : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
       '<div class="its">' + (t.bulk ? esc(items) : U(items)) + '</div>' + (t.nt ? '<div class="ntx">📝 ' + U(t.nt) + '</div>' : '') + (isOld(t) ? '<div class="note bad" style="margin:6px 0 0">⏳ ' + esc(tr('Waiting more than 4 months')) + ' (' + Math.floor((Date.now() - readyAt(t)) / 864e5) + ' ' + esc(tr('days')) + ')' + (t.pen ? '' : ' · ' + esc(tr('penalty can be added'))) + '</div>' : '') +
       '<div class="money"><b>' + esc(money(tot(t))) + '</b>' + (t.pen ? '<span class="sub">(' + esc(tr('incl. penalty')) + ' ' + esc(money(t.pen.a)) + ')</span>' : '') + (paid(t) ? '<span class="sub">· ' + esc(tr('paid')) + ' ' + esc(money(paid(t))) + (pmTxt(t) ? ' (' + esc(pmTxt(t)) + ')' : '') + '</span>' : '') +
       '<span class="paid-' + pst(t) + '">' + (pst(t) === 'full' ? '✓ ' + esc(tr('Paid')) : esc(tr(pst(t) === 'part' ? 'Owes' : 'Not paid')) + ' ' + esc(money(b))) + '</span></div>' +
@@ -445,7 +454,10 @@
     const b = bal(t), p = L.panel, cx = '<button type="button" class="btn ghost sm" data-a="pcancel">' + esc(tr('Cancel')) + '</button>';
     if (p === 'out' || p === 'col') return '<label class="f"><span class="l">' + esc(tr(p === 'out' ? 'Money taken now' : 'Amount')) + '</span><input id="pamt" inputmode="decimal" value="' + (b > 0 ? b : 0) + '"></label>' + pmSel('pp', '', '') + '<div class="row" style="margin-top:10px"><button type="button" class="btn ok sm" data-a="' + (p === 'out' ? 'outgo' : 'colgo') + '" data-id="' + esc(t.id) + '">' + esc(tr(p === 'out' ? 'Confirm handover' : 'Confirm payment')) + '</button>' + cx + '</div>';
     if (p === 'date') return dateField('New date', 'id="pdate"', addDays(today(), 1)) + '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="dategoo" data-id="' + esc(t.id) + '">' + esc(tr('Set date')) + '</button>' + cx + '</div>';
-    if (p === 'rw') return dateField('New due date', 'id="pdate"', addDays(today(), 1)) + '<label class="f"><span class="l">' + esc(tr('Reason (optional)')) + '</span><input id="prsn" maxlength="100"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="rwgo" data-id="' + esc(t.id) + '">' + esc(tr('Return for rewash')) + '</button>' + cx + '</div>';
+    if (p === 'rw') return '<p class="sub">' + esc(tr('The customer brought clothes back to be washed again. Write how many pieces; if it is only some of them, the shop checks those when they come back.')) + '</p><label class="f"><span class="l">' + esc(tr('Pieces returned to wash')) + ' (' + esc(tr('of')) + ' ' + pcs(t) + ')</span><input id="pq" inputmode="numeric" value="' + pcs(t) + '"></label>' +
+      dateField('Ready again on', 'id="pdate"', addDays(today(), 1)) + '<label class="f"><span class="l">' + esc(tr('What to correct (optional)')) + '</span><input id="prsn" maxlength="120" placeholder="' + esc(tr('e.g. stain on the collar, iron again')) + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="rwgo" data-id="' + esc(t.id) + '">' + esc(tr('Return to wash')) + '</button>' + cx + '</div>';
+    if (p === 'part') return '<p class="sub">' + esc(tr('Only some of the clothes came back from the wash hub. The rest is expected later and you will be reminded.')) + '</p><label class="f"><span class="l">' + esc(tr('Pieces back now')) + ' (' + esc(tr('of')) + ' ' + pcs(t) + ')</span><input id="pq" inputmode="numeric" value="' + (t.part ? t.part.back : '') + '"></label>' +
+      dateField('The rest comes on', 'id="pdate"', t.part ? t.part.due : addDays(today(), 1)) + '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="prsn" maxlength="120" value="' + esc(t.part && t.part.note || '') + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="partgo" data-id="' + esc(t.id) + '">' + esc(tr('Save: partly back')) + '</button>' + cx + '</div>';
     if (p === 'void') return '<label class="f"><span class="l">' + esc(tr('Why void this ticket? (required)')) + '</span><input id="prsn" maxlength="100"></label><div class="row" style="margin-top:10px"><button type="button" class="btn bad sm" data-a="voidgo" data-id="' + esc(t.id) + '">' + esc(tr('Void')) + '</button>' + cx + '</div>';
     if (p === 'pen') return '<p class="sub">' + esc(tr('Clothes left more than 4 months. Add the penalty you decide; it is added to what the customer owes.')) + '</p><label class="f"><span class="l">' + esc(tr('Penalty amount')) + '</span><input id="pamt" inputmode="decimal" value="' + (t.pen ? t.pen.a : '') + '"></label><label class="f"><span class="l">' + esc(tr('Reason')) + '</span><input id="prsn" maxlength="100" value="' + esc(t.pen ? t.pen.r : tr('Storage over 4 months')) + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="pengo" data-id="' + esc(t.id) + '">' + esc(tr('Save penalty')) + '</button>' + (t.pen ? '<button type="button" class="btn ghost sm" data-a="penrm" data-id="' + esc(t.id) + '">' + esc(tr('Remove penalty')) + '</button>' : '') + cx + '</div>';
     if (p === 'pay') return (t.pay || []).map((x, i) => '<div class="g2" style="align-items:end"><span class="sub">' + esc(short(ymdOf(x.t))) + ' · ' + esc(tr({ pre: 'Paid at drop-off', open: 'Already paid', pick: 'At handover', late: 'Collected later' }[x.k] || '')) + (x.by ? ' · ' + esc(x.by) : '') + '</span><input id="pe' + i + '" inputmode="decimal" value="' + x.a + '" aria-label="' + esc(tr('Amount')) + '"></div>' + pmSel('pm' + i, x.y || '', x.b || '')).join('') + '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="paygo" data-id="' + esc(t.id) + '">' + esc(tr('Save payments')) + '</button>' + cx + '</div>';
@@ -453,13 +465,15 @@
   }
   function act(a, t) {
     const now = Date.now(), c = JSON.parse(JSON.stringify(t));
-    const done = (msg) => { saveTicket(c); L.open = null; L.panel = ''; if (msg) toast(msg); render(); };
-    if (a === 'washed') { if (c.rw && c.rw.due) c.due = c.rw.due; lg(c, c.rw ? 'back from rewash' : 'back from wash'); c.twash = now; c.rw = null; return done(tr('Ready in the shop')); }
+    const done = (msg) => { saveTicket(c); L.open = null; L.panel = ''; if (sheet && sheet.k === 'tk') sheet = null; if (msg) toast(msg); render(); };
+    if (a === 'washed') { if (c.rw && c.rw.due) c.due = c.rw.due; lg(c, c.rw ? 'back from rewash' : c.part ? 'the rest is back from wash' : 'back from wash'); c.twash = now; c.rw = null; if (c.part) { c.partDone = c.part; delete c.part; } return done(tr('Ready in the shop')); }
+    if (a === 'partgo') { const n = Math.round(num($('#pq').value)), all = pcs(c), d = $('#pdate').value; if (!(n >= 1 && n < all)) return toast(tr('Pieces back must be at least 1 and fewer than') + ' ' + all + '. ' + tr('If all are back, use All back from wash.'), 4500); if (!d) return toast(tr('Pick a date.'));
+      c.part = { back: n, of: all, due: d, t: now, note: $('#prsn').value.trim().slice(0, 120), by: AUTH.name }; lg(c, 'partly back from wash', n + '/' + all + ' · ' + d); return done(tr('Partly back') + ': ' + n + '/' + all + ' · ' + tr('rest due') + ' ' + both(d)); }
     if (a === 'unwash') { c.twash = null; lg(c, 'back to wash'); return done(); }
     if (a === 'outgo') { const x = num($('#pamt').value); if (!(x >= 0) || x > bal(c) + 0.005) return toast(tr('The amount must be between 0 and what is owed.')); if (x) c.pay.push(Object.assign({ t: now, a: r2(x), k: 'pick', by: AUTH.name }, pmRead('pp'))); c.tout = now; lg(c, 'handed over', x ? money(x) : ''); return done(tr('Handed over') + (x ? ' · ' + money(x) : '')); }
     if (a === 'colgo') { const x = num($('#pamt').value); if (!(x > 0) || x > bal(c) + 0.005) return toast(tr('The amount must be above 0 and not more than what is owed.')); c.pay.push(Object.assign({ t: now, a: r2(x), k: c.tout ? 'late' : 'pre', by: AUTH.name }, pmRead('pp'))); lg(c, 'payment', money(x)); return done(tr('Payment recorded') + ' · ' + money(x)); }
     if (a === 'dategoo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); return done(tr('New date') + ': ' + both(d)); }
-    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout }; c.rwn = (c.rwn || 0) + 1; c.tout = null; lg(c, 'returned for rewash', c.rw.note); return done(tr('Back for rewash')); }
+    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout }; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' ' : '') + c.rw.note); return done(tr('Back for rewash')); }
     if (a === 'undoout') { if (c.rw) return; c.tout = null; const i = (c.pay || []).map(p => p.k).lastIndexOf('pick'); if (i >= 0) { lg(c, 'undo handover, payment removed', money(c.pay[i].a)); c.pay.splice(i, 1); } else lg(c, 'undo handover'); return done(); }
     if (a === 'voidgo') { const r = $('#prsn').value.trim(); if (!r) return toast(tr('A reason is needed.')); c.vd = { t: now, r, by: AUTH.name }; lg(c, 'voided', r); return done(tr('Ticket voided')); }
     if (a === 'unvoid') { if (!c.tout && dupOf(c.s, c.no, c.id)) return toast(tr('This number is in use by another ticket.')); c.vd = null; lg(c, 'restored'); return done(); }
@@ -509,7 +523,7 @@
       const big = cal === 'et' ? e.d : gd, small = cal === 'et' ? gd + ' ' + D8.MO[+k.slice(5, 7) - 1] : D8.etMonthName(e.m).slice(0, 3) + ' ' + e.d;
       g += '<button type="button" class="day' + (k === CM.sel ? ' sel' : '') + (k === td ? ' now' : '') + '" data-a="day" data-v="' + k + '" aria-label="' + esc(both(k)) + (x.p ? ', ' + x.p + ' ' + esc(tr('to deliver')) : '') + '"><span>' + big + '</span><small>' + esc(small) + '</small>' + (x.p ? '<b class="bg' + (k < td ? ' late' : '') + '">' + x.p + '</b>' : x.d ? '<b class="bg done">✓</b>' : '') + '</button>'; }
     const sel = CM.sel, D = live().filter(t => dueOf(t) === sel).sort((x, y) => (!!x.tout) - (!!y.tout)), O = sel === td ? live().filter(t => !t.tout && dueOf(t) && dueOf(t) < td) : [];
-    const miss = D.concat(O).filter(t => ['wash', 'rewash'].indexOf(stt(t)) >= 0);
+    const miss = D.concat(O).filter(t => ['wash', 'part', 'rewash'].indexOf(stt(t)) >= 0);
     return '<h1>' + esc(tr('Calendar')) + '</h1><div class="seg" role="group" aria-label="' + esc(tr('Calendar')) + '"><button type="button" data-a="calset" data-v="et" aria-pressed="' + (cal === 'et') + '">' + esc(tr('Ethiopian')) + '</button><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (cal === 'eu') + '">' + esc(tr('European')) + '</button></div>' +
       '<div class="row" style="margin-top:10px"><button type="button" class="ib" data-a="cm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(CM.k)) + '</b><button type="button" class="ib" data-a="cm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
       '<div class="cal">' + g + '</div><h2>' + esc(both(sel, true)) + '</h2>' +
@@ -518,18 +532,43 @@
   }
 
   /* ---------- Stock ---------- */
+  // Like the old app: each shop with Ready / At wash buttons; the chosen one shows its tickets in a grid. Tap a ticket to act on it,
+  // and after the action you come back to the same shop and the same list.
+  const STK = { sec: PREF.stkSec || 'ready', xf: '', more: {}, gaps: false, old: false, shut: {} };
+  const SECS = [['ready', 'Ready', 'Ready for pickup'], ['wash', 'At wash', 'At wash (not in the shop yet)'], ['part', 'Partly back', 'Partly back: the rest is still at wash'], ['rewash', 'Rewash', 'Back for rewash']];
+  const daysIn = t => Math.floor((Date.now() - (t.twash || t.tin)) / 864e5);
+  const priOf = t => (t.sv === 'same' ? 4 : t.sv === 'next' ? 3 : 0) + (t.star ? 1 : 0);
+  const svIcon = t => (t.star ? '⭐' : '') + (t.sv === 'same' ? '⚡' : t.sv === 'next' ? '🌅' : '');
+  function tile(t, k) {
+    const b = bal(t), td = today(), due = k === 'part' ? t.part.due : dueOf(t), late = k === 'ready' ? daysIn(t) >= 7 : due && due < td;
+    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + tr('rest') + ' ' + short(due) : (k === 'rewash' && t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') + ' · ' : '') + tr('due') + ' ' + (due ? short(due) : '—');
+    return '<button type="button" class="tile ' + k + (late ? ' late' : '') + '" data-a="stk" data-id="' + esc(t.id) + '"><b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small><small' + (late ? ' class="down"' : '') + '>' + esc(line) + '</small>' + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
+  }
   function vStock() {
-    const A = live().filter(t => !t.tout), adm = myStore() == null, shops = shopIdx().filter(i => SFILT === 'all' || i === +SFILT);
-    const g = k => A.filter(t => stt(t) === k && shops.indexOf(t.s) >= 0);
-    const box = (cls, l, a) => '<div class="stat"><span>' + esc(tr(l)) + '</span><b class="' + cls + '">' + a.length + '</b><small class="sub">' + sum(a, pcs) + ' ' + esc(tr('pcs')) + '</small></div>';
-    let h = '<h1>' + esc(tr('Stock')) + '</h1>' + (adm ? shopSel('data-a="sfilt" id="sfilt"', SFILT, true) : '') +
-      '<div class="stats">' + box('', 'Ready', g('ready')) + box('', 'At wash', g('wash')) + box('', 'Rewash', g('rewash')) + '<div class="stat"><span>' + esc(tr('Owed on delivered')) + '</span><b style="color:var(--bad)">' + esc(money(sum(live().filter(t => t.tout && shops.indexOf(t.s) >= 0), t => Math.max(0, bal(t))))) + '</b></div></div>';
-    const gaps = allGaps().filter(x => shops.indexOf(x.store) >= 0 && x.st !== 'ok');
-    h += '<h2 id="gaps">' + esc(tr('Missing ticket numbers')) + '</h2><p class="sub">' + esc(tr('A number was skipped and a higher one was used more than')) + ' ' + SET.gapDays + ' ' + esc(tr('days ago. The shop gives a reason; the admin accepts it.')) + '</p>';
-    h += gaps.length ? gaps.slice(0, 40).map(gapCard).join('') + (gaps.length > 40 ? '<p class="sub">' + esc(tr('Showing the first 40.')) + ' ' + gaps.length + ' ' + esc(tr('in all')) + '</p>' : '') : '<div class="note ok">✓ ' + esc(tr('No missing numbers.')) + '</div>';
-    const old = A.filter(t => isOld(t) && shops.indexOf(t.s) >= 0).sort((a, b) => readyAt(a) - readyAt(b));
-    h += '<h2>' + esc(tr('Uncollected for more than 4 months')) + ' (' + old.length + ')</h2>' + (old.length ? '<p class="sub">' + esc(tr(isAdmin() ? 'Add a penalty where you see fit. Call the customer first.' : 'The admin decides the penalty. Call the customer.')) + '</p>' + old.slice(0, 40).map(card).join('') + (old.length > 40 ? '<button type="button" class="btn ghost wide" data-a="seeold">' + esc(tr('See all in Tickets')) + ' (' + old.length + ')</button>' : '') : '<div class="note ok">✓ ' + esc(tr('Nothing waiting that long.')) + '</div>');
-    h += '<h2>' + esc(tr('Ready, waiting longest')) + '</h2>' + (g('ready').length ? g('ready').filter(t => !isOld(t)).sort((a, b) => readyAt(a) - readyAt(b)).slice(0, 20).map(card).join('') : '<div class="empty">' + esc(tr('Nothing ready in the shop.')) + '</div>');
+    const adm = myStore() == null, shops = shopIdx().filter(i => SFILT === 'all' || i === +SFILT);
+    const A = live().filter(t => !t.tout && shops.indexOf(t.s) >= 0), xf = t => !STK.xf || (STK.xf === 'star' ? t.star : t.sv === STK.xf);
+    const of = k => A.filter(t => stt(t) === k);
+    let h = '<h1>' + esc(tr('Stock')) + '</h1>' + (adm ? shopSel('data-a="sfilt" id="sfilt"', SFILT, true) : '');
+    h += '<div class="stats stk-sec" role="group" aria-label="' + esc(tr('Which clothes')) + '">' + SECS.map(x => { const L0 = of(x[0]); if (x[0] === 'part' && !L0.length && STK.sec !== 'part') return ''; if (x[0] === 'rewash' && !L0.length && STK.sec !== 'rewash') return '';
+      return '<button type="button" class="stat sbtn s-' + x[0] + '" data-a="stksec" data-v="' + x[0] + '" aria-pressed="' + (STK.sec === x[0]) + '"><span>' + esc(tr(x[1])) + '</span><b>' + L0.length + '</b><small class="sub">' + sum(L0, pcs) + ' ' + esc(tr('pcs')) + '</small></button>'; }).join('') + '</div>';
+    const cnt = k => A.filter(t => stt(t) === STK.sec && (k === 'star' ? t.star : t.sv === k)).length;
+    h += '<div class="chips" role="group" aria-label="' + esc(tr('Speed')) + '">' + [['same', '⚡ ' + tr('Same day')], ['next', '🌅 ' + tr('Next morning')], ['star', '⭐ ' + tr('Special attention')]].map(x => '<button type="button" data-a="stkxf" data-v="' + x[0] + '" aria-pressed="' + (STK.xf === x[0]) + '">' + esc(x[1]) + ' · ' + cnt(x[0]) + '</button>').join('') + '</div>';
+    h += '<p class="sub" style="margin:4px 0">' + esc(tr('Tap a ticket to open it. Red = waiting 7 days or more, or late.')) + ' ' + esc(tr('Owed on delivered tickets')) + ': <b class="down">' + esc(money(sum(live().filter(t => t.tout && shops.indexOf(t.s) >= 0), t => Math.max(0, bal(t))))) + '</b></p>';
+    const sec = SECS.find(x => x[0] === STK.sec) || SECS[0];
+    shops.forEach(i => {
+      const a = A.filter(t => t.s === i), L0 = a.filter(t => stt(t) === sec[0] && xf(t)).sort(sec[0] === 'ready' ? (x, y) => priOf(y) - priOf(x) || readyAt(x) - readyAt(y) : (x, y) => priOf(y) - priOf(x) || String((x.part && x.part.due) || dueOf(x) || '').localeCompare(String((y.part && y.part.due) || dueOf(y) || '')));
+      const pill = k => { const n = a.filter(t => stt(t) === k).length; return (k === 'part' || k === 'rewash') && !n ? '' : '<button type="button" class="pillb s-' + k + '" data-a="stksec" data-v="' + k + '" aria-pressed="' + (STK.sec === k) + '">' + esc(tr(LB[k])) + ' ' + n + '</button>'; };
+      const cap = STK.more[i] ? 1000 : 60;
+      h += '<details class="shopbox" data-shop="' + i + '"' + (STK.shut[i] ? '' : ' open') + '><summary><span class="grow"><b>' + esc(shopName(i)) + '</b></span>' + ['ready', 'wash', 'part', 'rewash'].map(pill).join('') + '</summary>' +
+        '<h3 class="s-' + sec[0] + '">' + esc(tr(sec[2])) + ' · ' + L0.length + ' / ' + sum(L0, pcs) + ' ' + esc(tr('pcs')) + '</h3>' +
+        (L0.length ? '<div class="tiles">' + L0.slice(0, cap).map(t => tile(t, sec[0])).join('') + '</div>' + (L0.length > cap ? '<button type="button" class="btn ghost wide" data-a="stkmore" data-v="' + i + '">' + esc(tr('Show all')) + ' (' + L0.length + ')</button>' : '') : '<p class="sub">' + esc(tr('Nothing here.')) + '</p>') +
+        (a.some(t => bal(t) > 0) ? '<p class="sub" style="margin:10px 0 0">' + esc(tr('Balance to collect')) + ': <b class="down">' + esc(money(sum(a, t => Math.max(0, bal(t))))) + '</b></p>' : '') + '</details>';
+    });
+    const gaps = allGaps().filter(x => shops.indexOf(x.store) >= 0 && x.st !== 'ok'), need = gaps.filter(g => isAdmin() ? g.st === 'waiting' : g.st !== 'waiting').length;
+    h += '<details class="shopbox" id="gaps"' + (STK.gaps || (need && !STK.gapsShut) ? ' open' : '') + ' data-box="gaps"><summary><span class="grow"><b>' + esc(tr('Missing ticket numbers')) + '</b></span>' + (gaps.length ? '<span class="pillb s-late">' + gaps.length + '</span>' : '<span class="pillb s-ready">✓</span>') + '</summary><p class="sub">' + esc(tr('A number was skipped and a higher one was used more than')) + ' ' + SET.gapDays + ' ' + esc(tr('days ago. The shop gives a reason; the admin accepts it.')) + '</p>' +
+      (gaps.length ? gaps.slice(0, 40).map(gapCard).join('') + (gaps.length > 40 ? '<p class="sub">' + esc(tr('Showing the first 40.')) + ' ' + gaps.length + ' ' + esc(tr('in all')) + '</p>' : '') : '<div class="note ok">✓ ' + esc(tr('No missing numbers.')) + '</div>') + '</details>';
+    const old = A.filter(t => isOld(t)).sort((a, b) => readyAt(a) - readyAt(b));
+    h += '<details class="shopbox" data-box="old"' + (STK.old ? ' open' : '') + '><summary><span class="grow"><b>' + esc(tr('Uncollected for more than 4 months')) + '</b></span>' + (old.length ? '<span class="pillb s-late">' + old.length + '</span>' : '<span class="pillb s-ready">✓</span>') + '</summary>' + (old.length ? '<p class="sub">' + esc(tr(isAdmin() ? 'Add a penalty where you see fit. Call the customer first.' : 'The admin decides the penalty. Call the customer.')) + '</p><div class="tiles">' + old.slice(0, 120).map(t => tile(t, stt(t))).join('') + '</div>' : '<div class="note ok">✓ ' + esc(tr('Nothing waiting that long.')) + '</div>') + '</details>';
     return h;
   }
   function gapCard(g) {
@@ -641,7 +680,7 @@
     let h = '<h2>' + esc(tr('Clothes handed over')) + '</h2><p class="sub">' + esc(tr('Pieces given back to customers each month.')) + '</p>' +
       lineChart(ks, shops.map(i => ({ n: shopName(i), c: COL[i % COL.length], v: ks.map(m => { const [x, y] = rRange(m); return sum(L0.filter(t => t.s === i && outM(t, x, y)), pcs); }) })), true);
     // clothes in the shops right now
-    const st = shops.map(i => { const A = L0.filter(t => t.s === i && !t.tout); return { i, w: sum(A.filter(t => stt(t) === 'wash'), pcs), r: sum(A.filter(t => stt(t) === 'ready'), pcs), rw: sum(A.filter(t => stt(t) === 'rewash'), pcs), o: sum(A.filter(t => isOld(t)), pcs) }; });
+    const st = shops.map(i => { const A = L0.filter(t => t.s === i && !t.tout); return { i, w: sum(A.filter(t => stt(t) === 'wash' || stt(t) === 'part'), pcs), r: sum(A.filter(t => stt(t) === 'ready'), pcs), rw: sum(A.filter(t => stt(t) === 'rewash'), pcs), o: sum(A.filter(t => isOld(t)), pcs) }; });
     const sm = Math.max(1, ...st.map(x => x.w + x.r + x.rw));
     h += '<h2>' + esc(tr('Clothes in the shops now')) + '</h2><div class="chart">' + st.map(x => '<div class="hbar"><span>' + esc(shopName(x.i)) + '</span><span class="tr" style="display:flex"><i style="width:' + (x.w / sm * 100) + '%;background:var(--warn);border-radius:0"></i><i style="width:' + (x.r / sm * 100) + '%;background:var(--ok);border-radius:0"></i><i style="width:' + (x.rw / sm * 100) + '%;background:var(--ac);border-radius:0"></i></span><b>' + (x.w + x.r + x.rw) + '</b></div>').join('') +
       '<div class="legend"><span><i style="background:var(--warn)"></i>' + esc(tr('At wash')) + '</span><span><i style="background:var(--ok)"></i>' + esc(tr('Ready')) + '</span><span><i style="background:var(--ac)"></i>' + esc(tr('Rewash')) + '</span></div>' +
@@ -782,6 +821,7 @@
     if (!sheet) { el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; return; }
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
+    if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
     if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '"><div id="gres"></div>';
     el.innerHTML = '<div class="in" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; document.body.style.overflow = 'hidden';
     if (sheet.k === 'search') { const i = $('#gq'); i.focus(); gsearch(); }
@@ -841,12 +881,13 @@
     else if (t.id === 'oldfile' && t.files && t.files[0]) { const r = new FileReader(); r.onload = () => importOld(r.result); r.readAsText(t.files[0]); t.value = ''; }
     else if (t.id === 'lmore') L.more = t.open;
   });
+  document.addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('shopbox')) return; if (d.dataset.shop != null) STK.shut[+d.dataset.shop] = !d.open; else if (d.dataset.box === 'gaps') { STK.gaps = d.open; STK.gapsShut = !d.open; } else if (d.dataset.box === 'old') STK.old = d.open; }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'lpin') login(); if (e.key === 'Escape' && sheet) { sheet = null; renderSheet(); } });
   document.addEventListener('click', async e => {
     if (e.target.id === 'langBtn' || e.target.closest('#langBtn') || e.target.id === 'langBtn2') { I18N.toggle(); return render(); }
     if (e.target.closest('#srchBtn')) { sheet = { k: 'search', q: '' }; return renderSheet(); }
     if (e.target.closest('#sync')) { if (Sync.state === 'auth') { pick = AUTH.user; AUTH = null; LS.del('lx_auth'); Sync.state = 'idle'; render(); const lp = $('#lpin'); if (lp) lp.focus(); return; } Sync.run(true); return; }
-    if (e.target.id === 'sheet') { sheet = null; return renderSheet(); }
+    if (e.target.id === 'sheet') { if (sheet && sheet.k === 'tk') { L.open = null; L.panel = ''; } sheet = null; return renderSheet(); }
     const nb = e.target.closest('[data-tab]'); if (nb) { tab = nb.dataset.tab; L.open = null; if (tab === 'new' && F.eid) F = blank(); render(); window.scrollTo(0, 0); $('#app').focus({ preventScroll: true }); if (tab === 'more' && isAdmin()) tgState(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v, t = b.dataset.id ? T.find(x => x.id === b.dataset.id) : null;
@@ -862,26 +903,30 @@
       case 'save': return saveTicketForm();
       case 'canedit': F = blank(); tab = 'list'; return render();
       case 'today': tab = 'cal'; CM = { k: null, sel: today() }; return render();
-      case 'gotogaps': tab = 'stock'; render(); { const g = $('#gaps'); if (g) g.scrollIntoView(); } return;
+      case 'gotogaps': tab = 'stock'; STK.gaps = true; render(); { const g = $('#gaps'); if (g) g.scrollIntoView(); } return;
+      case 'stksec': e.preventDefault(); STK.sec = v; PREF.stkSec = v; LS.set('lx_pref', PREF); return render();
+      case 'stkxf': STK.xf = STK.xf === v ? '' : v; return render();
+      case 'stkmore': STK.more[+v] = 1; return render();
+      case 'stk': { const x = T.find(y => y.id === b.dataset.id); if (!x) return; sheet = { k: 'tk', id: x.id }; const k = stt(x); L.open = k === 'ready' ? x.id : null; L.panel = k === 'ready' ? 'out' : ''; renderSheet(); const i = $('#sheet #pamt'); if (i) i.focus(); return; }
       case 'lst': L.st = v; return render();
       case 'seeold': tab = 'list'; L.st = 'old'; L.q = ''; return render();
       case 'lclear': Object.assign(L, { q: '', st: 'active', s: 'all', d1: '', d2: '', pay: '', sp: '' }); return render();
       case 'csv': return csv(LAST);
       case 'washed': case 'unwash': case 'undoout': case 'unvoid': return act(a, t);
-      case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (tab === 'list') renderListBody(); else render(); { const c = $('#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
+      case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-part': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (tab === 'list') renderListBody(); else render(); { const c = $('#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
       case 'pcancel': L.open = null; L.panel = ''; return tab === 'list' ? renderListBody() : render();
-      case 'outgo': case 'colgo': case 'dategoo': case 'rwgo': case 'voidgo': case 'pengo': case 'penrm': case 'paygo': if (t) act(a, t); return;
-      case 'edit': F = { eid: t.id, s: t.s, no: t.no, noAuto: false, c: t.c || '', ph: t.ph || '', mode: t.bulk ? 'count' : 'items', bq: t.bulk ? String(t.bulk.q) : '', ba: t.bulk ? String(t.bulk.a) : '', it: t.bulk ? [{ d: '', q: 1, p: '' }] : (t.it || []).map(x => ({ d: x.d, q: x.q, p: x.p })), sv: t.sv || '', star: !!t.star, nt: t.nt || '', pre: '', due: dueOf(t) || today(), kind: t.op ? 'open' : 'new', st: 'wash' }; tab = 'new'; L.open = null; render(); window.scrollTo(0, 0); return;
+      case 'outgo': case 'colgo': case 'dategoo': case 'rwgo': case 'partgo': case 'voidgo': case 'pengo': case 'penrm': case 'paygo': if (t) act(a, t); return;
+      case 'edit': sheet = null; renderSheet(); F = { eid: t.id, s: t.s, no: t.no, noAuto: false, c: t.c || '', ph: t.ph || '', mode: t.bulk ? 'count' : 'items', bq: t.bulk ? String(t.bulk.q) : '', ba: t.bulk ? String(t.bulk.a) : '', it: t.bulk ? [{ d: '', q: 1, p: '' }] : (t.it || []).map(x => ({ d: x.d, q: x.q, p: x.p })), sv: t.sv || '', star: !!t.star, nt: t.nt || '', pre: '', due: dueOf(t) || today(), kind: t.op ? 'open' : 'new', st: 'wash' }; tab = 'new'; L.open = null; render(); window.scrollTo(0, 0); return;
       case 'msg': sheet = { k: 'msg', id: t.id }; return renderSheet();
       case 'mkind': sheet.kind = v; return renderSheet();
       case 'mlang': sheet.lang = v; PREF.msgLang = v; LS.set('lx_pref', PREF); return renderSheet();
       case 'mcopy': try { await navigator.clipboard.writeText($('#mtxt').value); toast(tr('Copied')); } catch (x) { $('#mtxt').select(); } return;
-      case 'close': sheet = null; return renderSheet();
+      case 'close': if (sheet && sheet.k === 'tk') { L.open = null; L.panel = ''; } sheet = null; return renderSheet();
       case 'gopen': { const x = T.find(y => y.id === b.dataset.id); sheet = null; renderSheet(); tab = 'list'; L.q = x ? x.no : ''; L.st = 'all'; if (x && myStore() == null) L.s = 'all'; render(); return; }
       case 'calset': PREF.cal = v; window.CAL_FIRST = v; LS.set('lx_pref', PREF); CM.k = null; CASH.k = null; return render();
       case 'cm': CM.k = D8.monthShift(CM.k, +v); { const [x] = D8.monthRange(CM.k); CM.sel = x; } return render();
       case 'day': CM.sel = v; return render();
-      case 'bmv': { const d = $('#bmd').value; if (!d) return toast(tr('Pick a date.')); const td = today(), sel = CM.sel, L0 = live().filter(x => (dueOf(x) === sel || (sel === td && !x.tout && dueOf(x) && dueOf(x) < td)) && ['wash', 'rewash'].indexOf(stt(x)) >= 0);
+      case 'bmv': { const d = $('#bmd').value; if (!d) return toast(tr('Pick a date.')); const td = today(), sel = CM.sel, L0 = live().filter(x => (dueOf(x) === sel || (sel === td && !x.tout && dueOf(x) && dueOf(x) < td)) && ['wash', 'part', 'rewash'].indexOf(stt(x)) >= 0);
         L0.forEach(x => { const c = JSON.parse(JSON.stringify(x)); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); saveTicket(c); }); toast(tr('Moved') + ' ' + L0.length); return render(); }
       case 'cashm': CASH.k = rShift(CASH.k, +v); return render();
       case 'cv': CV = v; return render();

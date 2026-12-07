@@ -161,3 +161,26 @@ Object.assign(window.AM_DICT, {
 "No money received yet.": "እስካሁን ገንዘብ አልተቀበሉም።", "How the money came in today": "ዛሬ ገንዘቡ የገባበት መንገድ", "How the money came in": "ገንዘቡ የገባበት መንገድ",
 "All of it is cash in: cash in hand, Telebirr and each bank, shop by shop. A payment with no method counts as cash in hand.": "ሁሉም የገባ ገንዘብ ነው፦ በእጅ ጥሬ ገንዘብ፣ ቴሌብርና እያንዳንዱ ባንክ፣ በየሱቁ። መንገዱ ያልተጠቀሰ ክፍያ በእጅ ጥሬ ገንዘብ ይቆጠራል።"
 });
+
+/* Stock grid, partly back, partly returned to wash */
+Object.assign(window.AM_DICT, {
+"Partly back": "በከፊል ተመልሷል", "Ready for pickup": "ለመውሰድ ዝግጁ", "At wash (not in the shop yet)": "በእጥበት ላይ (ገና ሱቅ አልደረሰም)", "Partly back: the rest is still at wash": "በከፊል ተመልሷል፦ ቀሪው ገና በእጥበት ላይ ነው",
+"Back for rewash": "ለድጋሚ እጥበት የተመለሰ", "days in the shop": "ቀን በሱቅ", "in the shop today": "ዛሬ ሱቅ ገባ", "back": "ተመልሷል", "rest": "ቀሪው", "Which clothes": "የትኞቹ ልብሶች",
+"Tap a ticket to open it. Red = waiting 7 days or more, or late.": "ለመክፈት ቲኬት ይንኩ። ቀይ = 7 ቀን ወይም ከዚያ በላይ የቆየ፣ ወይም የዘገየ።", "Owed on delivered tickets": "በተረከቡ ቲኬቶች ላይ ያልተከፈለ",
+"Show all": "ሁሉንም አሳይ", "Nothing here.": "እዚህ ምንም የለም።", "Balance to collect": "የሚሰበሰብ ቀሪ", "All back from wash": "ሁሉም ከእጥበት ተመልሷል", "The rest is back": "ቀሪው ተመልሷል",
+"Change what is back": "የተመለሰውን ቀይር", "Returned to wash (all or part)": "ወደ እጥበት ተመልሷል (ሁሉም ወይም ከፊሉ)", "pcs back": "ቁራጭ ተመልሷል", "rest due": "ቀሪው የሚደርስበት",
+"pcs back for rewash": "ቁራጭ ለድጋሚ እጥበት ተመልሷል", "all back for rewash": "ሁሉም ለድጋሚ እጥበት ተመልሷል", "of": "ከ",
+"The customer brought clothes back to be washed again. Write how many pieces; if it is only some of them, the shop checks those when they come back.": "ደንበኛው ልብሶችን እንደገና እንዲታጠቡ መልሶ አምጥቷል። ስንት ቁራጭ እንደሆነ ይጻፉ፤ ከፊሉ ብቻ ከሆነ ሲመለሱ ሱቁ እነዚያን ያረጋግጣል።",
+"Pieces returned to wash": "ወደ እጥበት የተመለሱ ቁራጮች", "Ready again on": "እንደገና የሚደርስበት", "What to correct (optional)": "የሚስተካከለው (ካለ)", "e.g. stain on the collar, iron again": "ለምሳሌ አንገት ላይ እድፍ፣ እንደገና ተኩስ",
+"Return to wash": "ወደ እጥበት መልስ", "Only some of the clothes came back from the wash hub. The rest is expected later and you will be reminded.": "ከማጠቢያ ማዕከሉ የተመለሱት ከፊሎቹ ልብሶች ብቻ ናቸው። ቀሪው በኋላ ይጠበቃል፣ ማስታወሻም ይደርስዎታል።",
+"Pieces back now": "አሁን የተመለሱ ቁራጮች", "The rest comes on": "ቀሪው የሚመጣበት", "Save: partly back": "አስቀምጥ፦ በከፊል ተመልሷል",
+"Pieces back must be at least 1 and fewer than": "የተመለሱት ቁራጮች ቢያንስ 1 እና ከዚህ ያነሱ መሆን አለባቸው፦", "If all are back, use All back from wash.": "ሁሉም ከተመለሱ “ሁሉም ከእጥበት ተመልሷል” ይጠቀሙ።",
+"Pieces returned must be between 1 and": "የተመለሱት ቁራጮች ከ1 እስከ ይህ መሆን አለባቸው፦", "rest expected from wash": "ቀሪው ከእጥበት ይጠበቃል",
+"Rest of the clothes expected back from wash": "ከእጥበት የሚጠበቁ ቀሪ ልብሶች", "the rest is back from wash": "ቀሪው ከእጥበት ተመልሷል", "partly back from wash": "በከፊል ከእጥበት ተመልሷል"
+});
+
+Object.assign(window.AM_DICT, {
+"late from wash": "ከእጥበት የዘገዩ", "ready, not collected": "ዝግጁ፣ ያልተወሰዱ",
+"Late from wash: the date has passed and they are not ready": "ከእጥበት የዘገዩ፦ ቀኑ አልፏል፣ ገና ዝግጁ አይደሉም",
+"Ready, the customer has not come (date passed)": "ዝግጁ፣ ደንበኛው አልመጣም (ቀኑ አልፏል)"
+});
