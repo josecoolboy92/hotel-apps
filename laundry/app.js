@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.4.0';
+  const VERSION = '2.4.1';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -341,7 +341,7 @@
     if (!ed) h += '<label class="f"><span class="l">' + esc(tr(F.kind === 'open' ? 'Already paid (optional)' : 'Paid now (optional)')) + '</span><input data-k="pre" inputmode="decimal" autocomplete="off" value="' + esc(F.pre) + '"></label>' + pmSel('fp', F.py, F.pb);
     h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + (xpPct(o[0]) ? ' <small>+' + xpPct(o[0]) + '%</small>' : '') + '</button>').join('') + '</div>' +
       dateField('Delivery date', 'data-k="due"', F.due);
-    h += '<p class="big-total" id="ftot"></p><button class="btn wide" type="button" data-a="save">' + esc(tr(ed ? 'Save changes' : 'Save ticket')) + '</button>' + (ed ? '' : '<button class="btn ghost wide" type="button" data-a="saveprint">🖨 ' + esc(tr('Save and print')) + '</button>') + (ed ? '<button class="btn ghost wide" type="button" data-a="canedit">' + esc(tr('Cancel')) + '</button>' : '') + '</div>';
+    h += '<p class="big-total" id="ftot"></p><button class="btn wide" type="button" data-a="save">' + esc(tr(ed ? 'Save changes' : 'Save ticket')) + '</button>' + (ed || PREF.noPrint ? '' : '<button class="btn ghost wide" type="button" data-a="saveprint">🖨 ' + esc(tr('Save and print')) + '</button>') + (ed ? '<button class="btn ghost wide" type="button" data-a="canedit">' + esc(tr('Cancel')) + '</button>' : '') + '</div>';
     return h;
   }
   function fSub() { return F.mode === 'count' ? (num(F.ba) || 0) : sum(F.it, i => (num(i.q) || 0) * (num(i.p) || 0)); }
@@ -528,7 +528,8 @@
     if (s !== 'void') {
       if (b > 0 && s !== 'out') acts += btn('ghost', 'p-col', 'Take payment', t);
       if (t.ph) acts += '<button type="button" class="btn sm ghost" data-a="msg" data-id="' + esc(t.id) + '">' + IC.msg + esc(tr('Message')) + '</button>';
-      acts += '<button type="button" class="btn sm ghost" data-a="print" data-id="' + esc(t.id) + '">🖨 ' + esc(tr('Print')) + '</button>' + btn('ghost', 'edit', 'Edit', t);
+      if (!PREF.noPrint) acts += '<button type="button" class="btn sm ghost" data-a="print" data-id="' + esc(t.id) + '">🖨 ' + esc(tr('Print')) + '</button>';
+      acts += btn('ghost', 'edit', 'Edit', t);
       if (isAdmin() && (t.pay || []).length) acts += btn('ghost', 'p-pay', 'Payments', t);
       if (isAdmin() && (isOld(t) || t.pen)) acts += btn('ghost', 'p-pen', t.pen ? 'Change penalty' : 'Add penalty', t);
       acts += btn('ghost', 'p-void', 'Void', t);
@@ -1164,6 +1165,7 @@
     h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Signed in as')) + ' ' + esc(isAdmin() ? tr('Admin') : shopName(myStore())) + '</h3><p class="sub">' + esc(tr('Version')) + ' ' + VERSION + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Show dates first in')) + '</span></label><div class="seg" role="group"><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (PREF.cal === 'eu') + '">' + esc(tr('European calendar')) + '</button><button type="button" data-a="calset" data-v="et" aria-pressed="' + (PREF.cal === 'et') + '">' + esc(tr('Ethiopian calendar')) + '</button></div>' +
       '<p class="sub">' + esc(tr('Today')) + ': ' + esc(both(today(), true)) + '</p>' +
+      '<label class="f"><span class="l">🖨 ' + esc(tr('Printing on this phone')) + '</span></label><div class="seg" role="group"><button type="button" data-a="prset" data-v="on" aria-pressed="' + !PREF.noPrint + '">' + esc(tr('Show print buttons')) + '</button><button type="button" data-a="prset" data-v="off" aria-pressed="' + !!PREF.noPrint + '">' + esc(tr('No printer: hide them')) + '</button></div><p class="sub">' + esc(tr('Printing is never required. Tickets are saved the same way either way.')) + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Change my PIN')) + '</span><input id="mypin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + esc(tr('New PIN, 4 to 8 digits')) + '"></label><button type="button" class="btn ghost wide" data-a="mypin">' + esc(tr('Change PIN')) + '</button>' +
       '<button type="button" class="btn ghost wide" data-a="backup">' + IC.dl + esc(tr('Save a backup file')) + '</button>' +
       '<label class="f"><span class="l">' + esc(tr('Bring in a file from the old app')) + '</span><input type="file" id="oldfile" accept=".json,.txt,application/json"><small>' + esc(tr('A backup or a “Send to admin” file. Tickets are merged; nothing is lost.')) + '</small></label>' +
@@ -1283,6 +1285,7 @@
       case 'addrow': F.it.push({ d: '', q: 1, p: '', k: (F.it[F.it.length - 1] || {}).k || 'w' }); render(); { const r = $$('[data-f=d]'); if (r.length) r[r.length - 1].focus(); } return;
       case 'rmrow': F.it.splice(+b.dataset.i, 1); if (!F.it.length) F.it.push({ d: '', q: 1, p: '' }); return render();
       case 'save': return saveTicketForm();
+      case 'prset': PREF.noPrint = v === 'off'; LS.set('lx_pref', PREF); toast(tr('Saved')); return render();
       case 'saveprint': return saveTicketForm(true);
       case 'print': if (!t) return; L.open = null; sheet = { k: 'print', id: t.id }; return renderSheet();
       case 'popt': { const ti = $('#ptags'); sheet.o = Object.assign({}, sheet.o || {}, { [b.dataset.k]: v }); if (ti) sheet.o.tags = Math.max(1, Math.min(20, Math.round(num(ti.value)) || 1)); PREF.print = Object.assign(printOpts(), sheet.o); LS.set('lx_pref', PREF); return renderSheet(); }

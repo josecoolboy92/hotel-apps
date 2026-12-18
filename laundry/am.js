@@ -2,6 +2,10 @@
    To fix a word, change the Amharic side only. */
 window.I18N_KEY = 'laundry-lang'; // this app keeps its own language choice
 window.AM_DICT = {
+"Printing on this phone": "በዚህ ስልክ ማተም",
+"Show print buttons": "የማተሚያ ቁልፎችን አሳይ",
+"No printer: hide them": "አታሚ የለም፦ ደብቃቸው",
+"Printing is never required. Tickets are saved the same way either way.": "ማተም ፈጽሞ ግዴታ አይደለም። ቲኬቶች በሁለቱም መንገድ በተመሳሳይ ይቀመጣሉ።",
 "Active orders": "ንቁ ትዕዛዞች",
 "Add a price": "ዋጋ ጨምር",
 "Add carpet": "ምንጣፍ ጨምር",
