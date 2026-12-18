@@ -126,6 +126,17 @@ tr.tt td{font-weight:700;border-bottom:0}
 .tile:active{transform:scale(.98)}.tile b{font:700 21px/1.1 "Barlow Semi Condensed",Barlow,sans-serif}
 .tile small{display:block;max-width:100%;font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile small.down{color:var(--bad)}
 .tile.wash{border-left-color:var(--warn)}.tile.part{border-left-color:#D97706}.tile.rewash{border-left-color:var(--ac)}.tile.late{border-left-color:var(--bad)}
+/* carpets */
+.cpline,.cplhd{display:grid;grid-template-columns:1.6fr .75fr .75fr 1fr 40px;gap:6px;margin-top:6px;align-items:center}
+.cplhd{margin-top:8px;font-size:12px}
+.cpline input{min-width:0}
+.cpline button{min-height:46px;border:1px solid var(--line);border-radius:11px;background:var(--card);cursor:pointer}
+@media (max-width:420px){.cpline{grid-template-columns:1fr 1fr 1fr 40px}.cpline>[data-cf2=d]{grid-column:1/-1}.cplhd{display:none}.cpline{padding-top:8px;border-top:1px dashed var(--line);margin-top:10px}}
+.cpsteps{display:flex;gap:4px;margin:6px 0 2px}.cpsteps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.cpsteps i.ok{background:var(--ok)}.cpsteps i.now{background:var(--ac)}
+/* printing: on screen only the preview in the sheet; on paper only #print */
+#print{display:none}
+.pprev{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;max-height:46vh;overflow:auto;color:#000}
+@media print{body>*:not(#print){display:none!important}#print{display:block!important}body{background:#fff!important}}
 /* transfer times, batches, stock check */
 .when{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--ac2);font-size:14px}
 .when.open{display:block}.when .f{margin-top:6px}
@@ -174,9 +185,11 @@ html[lang=am] nav#nav button{font-size:10px}
 .acc button[aria-pressed=true]{border-color:var(--ac);background:var(--ac2);color:var(--ac)}
 .kbd{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--bg);padding:1px 6px;border-radius:6px}
 .datee{display:block;font-size:12.5px;color:var(--sub);margin-top:4px;font-weight:500}
-.iitem{display:grid;grid-template-columns:1fr 64px 86px 40px;gap:6px;margin-top:6px;align-items:center}
+.iitem{display:grid;grid-template-columns:1fr 64px 86px 40px;gap:6px;margin-top:10px;align-items:center;padding-top:8px;border-top:1px dashed var(--line)}
+.iitem>[data-f=d]{grid-column:1/-1}
+.iitem>select[data-f=k]{min-width:0}
 .iitem button{min-height:46px;border:1px solid var(--line);border-radius:11px;background:var(--card);cursor:pointer}
-@media (max-width:380px){.iitem{grid-template-columns:1fr 54px 76px 36px}.g2{grid-template-columns:1fr}}
+@media (max-width:380px){.iitem{grid-template-columns:1fr 52px 72px 36px}.g2{grid-template-columns:1fr}}
 .price-old{color:var(--warn);font-weight:600}
 .big-total{font:700 22px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;margin:14px 0 0}
 .spin{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
@@ -195,9 +208,11 @@ html[lang=am] nav#nav button{font-size:10px}
 <nav id="nav" hidden aria-label="Main"><div class="in" id="navIn"></div></nav>
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="print" data-notr aria-hidden="true"></div>
 <script src="am.js"></script>
 <script src="i18n.js"></script>
 <script src="dates.js"></script>
+<script src="print.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

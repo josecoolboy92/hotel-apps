@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<meta name="referrer" content="no-referrer">
+<title>Print · Laundry Manager</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+body{margin:0;background:#eef1f4;font-family:"Noto Sans Ethiopic",system-ui,sans-serif}
+.bar{display:flex;gap:10px;justify-content:center;padding:14px;position:sticky;top:0;background:#0E5EA8}
+.bar button{font:600 17px system-ui,sans-serif;padding:12px 22px;border-radius:12px;border:0;background:#fff;color:#0E5EA8;min-height:48px;cursor:pointer}
+.paper{background:#fff;margin:16px auto;padding:10px;width:max-content;max-width:96vw;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.err{padding:30px;text-align:center}
+@media print{.bar{display:none}body{background:#fff}.paper{box-shadow:none;margin:0;padding:0}}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" id="go">🖨 Print / አትም</button></div>
+<div class="paper" id="out"></div>
+<script src="print.js"></script>
+<script src="print-page.js"></script>
+</body>
+</html>
