@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -288,10 +288,10 @@
   }
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
   const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><input type="date" ' + attr + ' value="' + esc(val || '') + '"><span class="datee" data-et-for>' + (val ? esc(D8.etText(val, true) + ' · ' + D8.euText(val, true)) : '') + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
-  const BANKS = ['CBE', 'Awash', 'BOA', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
+  const BANKS = ['CBE', 'BOA', 'Awash', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
   const PML = { cash: 'Cash in hand', tele: 'Telebirr', bank: 'Bank' };
   const pmSel = (id, y, b) => '<div class="g2" style="margin-top:8px"><select id="' + id + 'y" data-pm aria-label="' + esc(tr('Payment method')) + '">' + Object.keys(PML).map(k => '<option value="' + k + '"' + ((y || 'cash') === k ? ' selected' : '') + '>' + esc(tr(PML[k])) + '</option>').join('') + '</select>' +
-    '<select id="' + id + 'b" aria-label="' + esc(tr('Which bank')) + '"' + (y === 'bank' ? '' : ' hidden') + '><option value="">' + esc(tr('Which bank')) + '</option>' + BANKS.map(k => '<option' + (b === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>';
+    '<select id="' + id + 'b" aria-label="' + esc(tr('Which bank')) + '"' + (y === 'bank' ? '' : ' hidden') + '>' + BANKS.map(k => '<option' + ((b || 'CBE') === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>';
   const pmRead = id => { const y = ($('#' + id + 'y') || {}).value || 'cash', b = ($('#' + id + 'b') || {}).value || ''; return y === 'bank' && b ? { y, b } : { y }; };
   const pmTxt = t => [...new Set((t.pay || []).map(p => tr(PML[p.y] || PML.cash) + (p.y === 'bank' && p.b ? ' ' + p.b : '')))].join(', ');
   /* Every payment is money received. A payment with no method counts as cash in hand; each bank is listed on its own. */
@@ -421,10 +421,49 @@
       (A.length > 80 ? '<p class="sub">' + esc(tr('Showing the newest 80. Search to find others.')) + '</p>' : '');
   }
   const btn = (cls, a, label, t) => '<button type="button" class="btn sm ' + cls + '" data-a="' + a + '" data-id="' + esc(t.id) + '">' + esc(tr(label)) + '</button>';
+  /* ---------- When a move happened ----------
+     Each move of clothes (sent to the wash hub, back from wash, handed over, returned to wash) is saved with its date and time.
+     By default it is now; it can be changed to another day and time, or to a time range when the exact time is not known. */
+  const WH = {};
+  const hhmm = ms => D8.time(ms);
+  const atTime = (d, tm) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = (tm || '00:00').split(':').map(Number); return new Date(y, m - 1, dd, h || 0, mi || 0).getTime(); };
+  function whenRead(key) {
+    const w = WH[key]; if (!w) return { t: Date.now() };
+    if (!/^\d{4}-\d\d-\d\d$/.test(w.d || '')) return { err: tr('Pick a date.') };
+    if (w.mode === 'range') { const a = atTime(w.d, w.a), b = atTime(w.d, w.b); if (!(b > a)) return { err: tr('The end of the time range must be after its start.') }; if (a > Date.now() + 120000) return { err: tr('The time cannot be in the future.') }; return { t: Math.round((a + b) / 2), r: [a, Math.min(b, Math.max(a, Date.now()))] }; }
+    const t = atTime(w.d, w.t); if (t > Date.now() + 120000) return { err: tr('The time cannot be in the future.') }; return { t };
+  }
+  const whenLabel = w => w.r ? short(ymdOf(w.r[0])) + ' ' + hhmm(w.r[0]) + '–' + hhmm(w.r[1]) : short(ymdOf(w.t)) + ' ' + hhmm(w.t);
+  const momText = (t0, r) => r ? short(ymdOf(r[0])) + ' ' + hhmm(r[0]) + '–' + hhmm(r[1]) : short(ymdOf(t0)) + ' ' + hhmm(t0);
+  function whenHtml(key) {
+    const w = WH[key];
+    if (!w || !w.edit) return '<div class="when">🕒 <span class="grow">' + esc(tr('Time of this move')) + ': <b>' + (w ? esc(whenLabel(whenRead(key).err ? { t: Date.now() } : whenRead(key))) : esc(tr('now')) + ' · ' + esc(short(today())) + ' ' + hhmm(Date.now())) + '</b></span><button type="button" class="btn ghost sm" data-a="wedit" data-k="' + esc(key) + '">' + esc(tr('Change')) + '</button></div>';
+    return '<div class="when open"><div class="g2"><label class="f"><span class="l">' + esc(tr('Day')) + '</span><input type="date" data-w="d" data-k="' + esc(key) + '" value="' + esc(w.d) + '" max="' + today() + '"><span class="datee" data-et-for>' + esc(D8.etText(w.d, true)) + '</span></label>' +
+      '<label class="f"><span class="l">' + esc(tr('Time')) + '</span><select data-w="mode" data-k="' + esc(key) + '"><option value="exact"' + (w.mode !== 'range' ? ' selected' : '') + '>' + esc(tr('Exact time')) + '</option><option value="range"' + (w.mode === 'range' ? ' selected' : '') + '>' + esc(tr('Not sure: a time range')) + '</option></select></label></div>' +
+      (w.mode === 'range' ? '<div class="g2"><label class="f"><span class="l">' + esc(tr('From')) + '</span><input type="time" data-w="a" data-k="' + esc(key) + '" value="' + esc(w.a) + '"></label><label class="f"><span class="l">' + esc(tr('To')) + '</span><input type="time" data-w="b" data-k="' + esc(key) + '" value="' + esc(w.b) + '"></label></div>'
+        : '<label class="f"><span class="l">' + esc(tr('Exact time')) + '</span><input type="time" data-w="t" data-k="' + esc(key) + '" value="' + esc(w.t) + '"></label>') +
+      '<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-a="wnow" data-k="' + esc(key) + '">' + esc(tr('Use now')) + '</button></div></div>';
+  }
+  /* One move on one ticket. Returns the changed copy, or an error text. */
+  function moveTicket(kind, t, w) {
+    const c = JSON.parse(JSON.stringify(t)), lab = whenLabel(w);
+    if (kind === 'sent') { if (stt(c) !== 'wash') return tr('Only clothes not yet back can be sent.'); c.tsent = w.t; if (w.r) c.tsentR = w.r; else delete c.tsentR; lg(c, 'sent to the wash hub', lab); return c; }
+    if (kind === 'back') {
+      const s0 = stt(c); if (['wash', 'part', 'rewash'].indexOf(s0) < 0) return tr('This ticket is not at wash.');
+      if (w.t < c.tin - 60000) return tr('The time is before the clothes were received.');
+      if (c.rw && c.rw.due) c.due = c.rw.due; lg(c, c.rw ? 'back from rewash' : c.part ? 'the rest is back from wash' : 'back from wash', lab);
+      c.twash = w.t; if (w.r) c.twashR = w.r; else delete c.twashR; c.rw = null; if (c.part) { c.partDone = c.part; delete c.part; } return c;
+    }
+    return 'bad move';
+  }
+  function movesLine(t) {
+    const m = [[tr('In'), t.tin], [tr('Sent'), t.tsent, t.tsentR], [tr('Back'), t.twash, t.twashR], [tr('Out'), t.tout, t.toutR]].filter(x => x[1]);
+    return m.length > 1 ? '<div class="moves">🕒 ' + m.map(x => '<span><b>' + esc(x[0]) + '</b> ' + esc(momText(x[1], x[2])) + '</span>').join('<span class="sub"> → </span>') + '</div>' : '';
+  }
   function card(t) {
     const s = stt(t), b = bal(t), dk = dueOf(t), late = dk && !t.tout && dk < today(), open = L.open === t.id;
     let acts = '';
-    if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + btn('ghost', 'p-date', 'New date', t);
+    if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + (t.tsent ? '' : btn('ghost', 'sentgo', 'Sent to the wash hub', t)) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'part') acts += btn('ok', 'washed', 'The rest is back', t) + btn('ghost', 'p-part', 'Change what is back', t) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'rewash') acts += btn('ok', 'washed', 'Back from rewash', t) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'ready') acts += btn('ok', 'p-out', 'Hand over', t) + btn('ghost', 'p-date', 'New date', t) + btn('ghost', 'unwash', 'Back to wash', t);
@@ -448,7 +487,7 @@
       '<div class="money"><b>' + esc(money(tot(t))) + '</b>' + (t.pen ? '<span class="sub">(' + esc(tr('incl. penalty')) + ' ' + esc(money(t.pen.a)) + ')</span>' : '') + (paid(t) ? '<span class="sub">· ' + esc(tr('paid')) + ' ' + esc(money(paid(t))) + (pmTxt(t) ? ' (' + esc(pmTxt(t)) + ')' : '') + '</span>' : '') +
       '<span class="paid-' + pst(t) + '">' + (pst(t) === 'full' ? '✓ ' + esc(tr('Paid')) : esc(tr(pst(t) === 'part' ? 'Owes' : 'Not paid')) + ' ' + esc(money(b))) + '</span></div>' +
       (Array.isArray(t.lg) && t.lg.length ? '<details><summary>' + esc(tr('History')) + '</summary>' + t.lg.slice().reverse().map(e => '<div>' + esc(short(ymdOf(e.t))) + ' ' + D8.time(e.t) + ' · ' + esc(tr(e.a)) + (e.v ? ' · ' + (/^\d{4}-\d\d-\d\d$/.test(e.v) ? esc(short(e.v)) : U(e.v)) : '') + (e.by ? ' · ' + esc(tr(e.by)) : '') + '</div>').join('') + '</details>' : '') +
-      panel + (open ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
+      movesLine(t) + (['wash', 'part', 'rewash', 'ready', 'out'].indexOf(s) >= 0 ? whenHtml(t.id) : '') + panel + (open ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
   }
   function panelHtml(t) {
     const b = bal(t), p = L.panel, cx = '<button type="button" class="btn ghost sm" data-a="pcancel">' + esc(tr('Cancel')) + '</button>';
@@ -466,14 +505,17 @@
   function act(a, t) {
     const now = Date.now(), c = JSON.parse(JSON.stringify(t));
     const done = (msg) => { saveTicket(c); L.open = null; L.panel = ''; if (sheet && sheet.k === 'tk') sheet = null; if (msg) toast(msg); render(); };
-    if (a === 'washed') { if (c.rw && c.rw.due) c.due = c.rw.due; lg(c, c.rw ? 'back from rewash' : c.part ? 'the rest is back from wash' : 'back from wash'); c.twash = now; c.rw = null; if (c.part) { c.partDone = c.part; delete c.part; } return done(tr('Ready in the shop')); }
+    const W = whenRead(t.id);
+    if (['washed', 'sentgo', 'partgo', 'outgo', 'rwgo'].indexOf(a) >= 0 && W.err) return toast(W.err);
+    const fin = msg => { delete WH[t.id]; done(msg); };
+    if (a === 'washed' || a === 'sentgo') { const r = moveTicket(a === 'washed' ? 'back' : 'sent', t, W); if (typeof r === 'string') return toast(r); Object.keys(c).forEach(k => delete c[k]); Object.assign(c, r); return fin(tr(a === 'washed' ? 'Ready in the shop' : 'Sent to the wash hub') + ' · ' + whenLabel(W)); }
     if (a === 'partgo') { const n = Math.round(num($('#pq').value)), all = pcs(c), d = $('#pdate').value; if (!(n >= 1 && n < all)) return toast(tr('Pieces back must be at least 1 and fewer than') + ' ' + all + '. ' + tr('If all are back, use All back from wash.'), 4500); if (!d) return toast(tr('Pick a date.'));
-      c.part = { back: n, of: all, due: d, t: now, note: $('#prsn').value.trim().slice(0, 120), by: AUTH.name }; lg(c, 'partly back from wash', n + '/' + all + ' · ' + d); return done(tr('Partly back') + ': ' + n + '/' + all + ' · ' + tr('rest due') + ' ' + both(d)); }
+      c.part = { back: n, of: all, due: d, t: W.t, note: $('#prsn').value.trim().slice(0, 120), by: AUTH.name }; if (W.r) c.part.r = W.r; lg(c, 'partly back from wash', n + '/' + all + ' · ' + whenLabel(W) + ' · ' + tr('rest') + ' ' + d); return fin(tr('Partly back') + ': ' + n + '/' + all + ' · ' + tr('rest due') + ' ' + both(d)); }
     if (a === 'unwash') { c.twash = null; lg(c, 'back to wash'); return done(); }
-    if (a === 'outgo') { const x = num($('#pamt').value); if (!(x >= 0) || x > bal(c) + 0.005) return toast(tr('The amount must be between 0 and what is owed.')); if (x) c.pay.push(Object.assign({ t: now, a: r2(x), k: 'pick', by: AUTH.name }, pmRead('pp'))); c.tout = now; lg(c, 'handed over', x ? money(x) : ''); return done(tr('Handed over') + (x ? ' · ' + money(x) : '')); }
+    if (a === 'outgo') { const x = num($('#pamt').value); if (!(x >= 0) || x > bal(c) + 0.005) return toast(tr('The amount must be between 0 and what is owed.')); if (W.t < (c.twash || c.tin) - 60000) return toast(tr('The time is before the clothes were back.')); if (x) c.pay.push(Object.assign({ t: W.t, a: r2(x), k: 'pick', by: AUTH.name }, pmRead('pp'))); c.tout = W.t; if (W.r) c.toutR = W.r; else delete c.toutR; lg(c, 'handed over', (x ? money(x) + ' · ' : '') + whenLabel(W)); return fin(tr('Handed over') + (x ? ' · ' + money(x) : '')); }
     if (a === 'colgo') { const x = num($('#pamt').value); if (!(x > 0) || x > bal(c) + 0.005) return toast(tr('The amount must be above 0 and not more than what is owed.')); c.pay.push(Object.assign({ t: now, a: r2(x), k: c.tout ? 'late' : 'pre', by: AUTH.name }, pmRead('pp'))); lg(c, 'payment', money(x)); return done(tr('Payment recorded') + ' · ' + money(x)); }
     if (a === 'dategoo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); return done(tr('New date') + ': ' + both(d)); }
-    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout }; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' ' : '') + c.rw.note); return done(tr('Back for rewash')); }
+    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout, t: W.t }; if (W.r) c.rw.r = W.r; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; delete c.toutR; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' · ' : '') + whenLabel(W) + (c.rw.note ? ' · ' + c.rw.note : '')); return fin(tr('Back for rewash')); }
     if (a === 'undoout') { if (c.rw) return; c.tout = null; const i = (c.pay || []).map(p => p.k).lastIndexOf('pick'); if (i >= 0) { lg(c, 'undo handover, payment removed', money(c.pay[i].a)); c.pay.splice(i, 1); } else lg(c, 'undo handover'); return done(); }
     if (a === 'voidgo') { const r = $('#prsn').value.trim(); if (!r) return toast(tr('A reason is needed.')); c.vd = { t: now, r, by: AUTH.name }; lg(c, 'voided', r); return done(tr('Ticket voided')); }
     if (a === 'unvoid') { if (!c.tout && dupOf(c.s, c.no, c.id)) return toast(tr('This number is in use by another ticket.')); c.vd = null; lg(c, 'restored'); return done(); }
@@ -534,15 +576,17 @@
   /* ---------- Stock ---------- */
   // Like the old app: each shop with Ready / At wash buttons; the chosen one shows its tickets in a grid. Tap a ticket to act on it,
   // and after the action you come back to the same shop and the same list.
-  const STK = { sec: PREF.stkSec || 'ready', xf: '', more: {}, gaps: false, old: false, shut: {} };
+  const STK = { sec: PREF.stkSec || 'ready', xf: '', more: {}, gaps: false, old: false, shut: {}, selOn: null, sel: {} };
+  let CHK = LS.get('lx_chk', null); // a stock check in progress (kept on this phone until it is finished)
   const SECS = [['ready', 'Ready', 'Ready for pickup'], ['wash', 'At wash', 'At wash (not in the shop yet)'], ['part', 'Partly back', 'Partly back: the rest is still at wash'], ['rewash', 'Rewash', 'Back for rewash']];
   const daysIn = t => Math.floor((Date.now() - (t.twash || t.tin)) / 864e5);
   const priOf = t => (t.sv === 'same' ? 4 : t.sv === 'next' ? 3 : 0) + (t.star ? 1 : 0);
   const svIcon = t => (t.star ? '⭐' : '') + (t.sv === 'same' ? '⚡' : t.sv === 'next' ? '🌅' : '');
   function tile(t, k) {
     const b = bal(t), td = today(), due = k === 'part' ? t.part.due : dueOf(t), late = k === 'ready' ? daysIn(t) >= 7 : due && due < td;
-    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + tr('rest') + ' ' + short(due) : (k === 'rewash' && t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') + ' · ' : '') + tr('due') + ' ' + (due ? short(due) : '—');
-    return '<button type="button" class="tile ' + k + (late ? ' late' : '') + '" data-a="stk" data-id="' + esc(t.id) + '"><b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small><small' + (late ? ' class="down"' : '') + '>' + esc(line) + '</small>' + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
+    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + tr('rest') + ' ' + short(due) : (k === 'rewash' && t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') + ' · ' : '') + (k === 'wash' ? (t.tsent ? tr('sent') + ' ' + hhmm(t.tsent) + ' · ' : tr('in the shop') + ' · ') : '') + tr('due') + ' ' + (due ? short(due) : '—');
+    const selm = STK.selOn != null && STK.selOn === t.s, on = selm && STK.sel[t.id];
+    return '<button type="button" class="tile ' + k + (late ? ' late' : '') + (on ? ' sel' : '') + '" data-a="' + (selm ? 'stkpick' : 'stk') + '" data-id="' + esc(t.id) + '"' + (selm ? ' aria-pressed="' + !!on + '"' : '') + '>' + (selm ? '<i class="tick">' + (on ? '✓' : '') + '</i>' : '') + '<b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small><small' + (late ? ' class="down"' : '') + '>' + esc(line) + '</small>' + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
   }
   function vStock() {
     const adm = myStore() == null, shops = shopIdx().filter(i => SFILT === 'all' || i === +SFILT);
@@ -554,14 +598,25 @@
     const cnt = k => A.filter(t => stt(t) === STK.sec && (k === 'star' ? t.star : t.sv === k)).length;
     h += '<div class="chips" role="group" aria-label="' + esc(tr('Speed')) + '">' + [['same', '⚡ ' + tr('Same day')], ['next', '🌅 ' + tr('Next morning')], ['star', '⭐ ' + tr('Special attention')]].map(x => '<button type="button" data-a="stkxf" data-v="' + x[0] + '" aria-pressed="' + (STK.xf === x[0]) + '">' + esc(x[1]) + ' · ' + cnt(x[0]) + '</button>').join('') + '</div>';
     h += '<p class="sub" style="margin:4px 0">' + esc(tr('Tap a ticket to open it. Red = waiting 7 days or more, or late.')) + ' ' + esc(tr('Owed on delivered tickets')) + ': <b class="down">' + esc(money(sum(live().filter(t => t.tout && shops.indexOf(t.s) >= 0), t => Math.max(0, bal(t))))) + '</b></p>';
+    if (CHK && isAdmin()) return vCheck();
+    // how many tickets and pieces each shop has, in the shop and still at wash
+    const inShop = t => stt(t) === 'ready' ? pcs(t) : stt(t) === 'part' ? t.part.back : 0, atHub = t => stt(t) === 'wash' ? pcs(t) : stt(t) === 'part' ? t.part.of - t.part.back : stt(t) === 'rewash' ? (t.rw.q || pcs(t)) : 0;
+    const ov = shops.map(i => { const a = A.filter(t => t.s === i), sh = a.filter(t => inShop(t) > 0), hb = a.filter(t => atHub(t) > 0), lc = lastCheck(i); return { i, st: sh.length, sp: sum(sh, inShop), ht: hb.length, hp: sum(hb, atHub), lc }; });
+    h += '<div class="sc"><table class="ov"><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('In the shop')) + '</th><th>' + esc(tr('At wash')) + '</th><th>' + esc(tr('All')) + '</th><th>' + esc(tr('Last check')) + '</th></tr>' +
+      ov.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td><b>' + r.st + '</b> ' + esc(tr('tickets')) + '<br><span class="sub">' + r.sp + ' ' + esc(tr('pcs')) + '</span></td><td><b>' + r.ht + '</b> ' + esc(tr('tickets')) + '<br><span class="sub">' + r.hp + ' ' + esc(tr('pcs')) + '</span></td><td><b>' + (r.sp + r.hp) + '</b> ' + esc(tr('pcs')) + '</td><td>' + (r.lc ? esc(short(ymdOf(r.lc.end))) + '<br><span class="' + (r.lc.sum.bad ? 'down' : 'up') + '">' + (r.lc.sum.bad ? r.lc.sum.bad + ' ' + esc(tr('problems')) : '✓ ' + esc(tr('all found'))) + '</span>' : '<span class="sub">' + esc(tr('never')) + '</span>') + '</td></tr>').join('') +
+      (ov.length > 1 ? '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + sum(ov, r => r.st) + ' · ' + sum(ov, r => r.sp) + ' ' + esc(tr('pcs')) + '</td><td>' + sum(ov, r => r.ht) + ' · ' + sum(ov, r => r.hp) + ' ' + esc(tr('pcs')) + '</td><td>' + sum(ov, r => r.sp + r.hp) + ' ' + esc(tr('pcs')) + '</td><td></td></tr>' : '') + '</table></div>';
     const sec = SECS.find(x => x[0] === STK.sec) || SECS[0];
     shops.forEach(i => {
       const a = A.filter(t => t.s === i), L0 = a.filter(t => stt(t) === sec[0] && xf(t)).sort(sec[0] === 'ready' ? (x, y) => priOf(y) - priOf(x) || readyAt(x) - readyAt(y) : (x, y) => priOf(y) - priOf(x) || String((x.part && x.part.due) || dueOf(x) || '').localeCompare(String((y.part && y.part.due) || dueOf(y) || '')));
       const pill = k => { const n = a.filter(t => stt(t) === k).length; return (k === 'part' || k === 'rewash') && !n ? '' : '<button type="button" class="pillb s-' + k + '" data-a="stksec" data-v="' + k + '" aria-pressed="' + (STK.sec === k) + '">' + esc(tr(LB[k])) + ' ' + n + '</button>'; };
       const cap = STK.more[i] ? 1000 : 60;
       h += '<details class="shopbox" data-shop="' + i + '"' + (STK.shut[i] ? '' : ' open') + '><summary><span class="grow"><b>' + esc(shopName(i)) + '</b></span>' + ['ready', 'wash', 'part', 'rewash'].map(pill).join('') + '</summary>' +
-        '<h3 class="s-' + sec[0] + '">' + esc(tr(sec[2])) + ' · ' + L0.length + ' / ' + sum(L0, pcs) + ' ' + esc(tr('pcs')) + '</h3>' +
+        '<div class="row" style="justify-content:space-between;margin:4px 0"><h3 class="s-' + sec[0] + '" style="margin:6px 0">' + esc(tr(sec[2])) + ' · ' + L0.length + ' / ' + sum(L0, pcs) + ' ' + esc(tr('pcs')) + '</h3>' +
+          (sec[0] !== 'ready' && L0.length ? '<button type="button" class="btn ghost sm" data-a="stkselmode" data-v="' + i + '">' + esc(tr(STK.selOn === i ? 'Stop choosing' : 'Choose several')) + '</button>' : '') +
+          (isAdmin() ? '<button type="button" class="btn ghost sm" data-a="chkstart" data-v="' + i + '">📋 ' + esc(tr('Check shop items')) + '</button>' : '') + '</div>' +
+        (STK.selOn === i ? batchBar(i, sec[0], L0) : '') +
         (L0.length ? '<div class="tiles">' + L0.slice(0, cap).map(t => tile(t, sec[0])).join('') + '</div>' + (L0.length > cap ? '<button type="button" class="btn ghost wide" data-a="stkmore" data-v="' + i + '">' + esc(tr('Show all')) + ' (' + L0.length + ')</button>' : '') : '<p class="sub">' + esc(tr('Nothing here.')) + '</p>') +
+        (lastCheck(i) ? '<button type="button" class="note ' + (lastCheck(i).sum.bad ? 'warn' : 'ok') + '" data-a="chkopen" data-id="' + esc(lastCheck(i).id) + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:10px 0 0">📋 ' + esc(tr('Last check')) + ': ' + esc(short(ymdOf(lastCheck(i).end))) + ' ' + hhmm(lastCheck(i).end) + ' · ' + lastCheck(i).sum.ok + '/' + lastCheck(i).sum.n + ' ' + esc(tr('all found')) + (lastCheck(i).sum.bad ? ' · ⚠ ' + lastCheck(i).sum.bad + ' ' + esc(tr('problems')) : '') + '</button>' : '') +
         (a.some(t => bal(t) > 0) ? '<p class="sub" style="margin:10px 0 0">' + esc(tr('Balance to collect')) + ': <b class="down">' + esc(money(sum(a, t => Math.max(0, bal(t))))) + '</b></p>' : '') + '</details>';
     });
     const gaps = allGaps().filter(x => shops.indexOf(x.store) >= 0 && x.st !== 'ok'), need = gaps.filter(g => isAdmin() ? g.st === 'waiting' : g.st !== 'waiting').length;
@@ -570,6 +625,61 @@
     const old = A.filter(t => isOld(t)).sort((a, b) => readyAt(a) - readyAt(b));
     h += '<details class="shopbox" data-box="old"' + (STK.old ? ' open' : '') + '><summary><span class="grow"><b>' + esc(tr('Uncollected for more than 4 months')) + '</b></span>' + (old.length ? '<span class="pillb s-late">' + old.length + '</span>' : '<span class="pillb s-ready">✓</span>') + '</summary>' + (old.length ? '<p class="sub">' + esc(tr(isAdmin() ? 'Add a penalty where you see fit. Call the customer first.' : 'The admin decides the penalty. Call the customer.')) + '</p><div class="tiles">' + old.slice(0, 120).map(t => tile(t, stt(t))).join('') + '</div>' : '<div class="note ok">✓ ' + esc(tr('Nothing waiting that long.')) + '</div>') + '</details>';
     return h;
+  }
+  function batchBar(i, sec, L0) {
+    const ids = Object.keys(STK.sel).filter(id => STK.sel[id] && L0.some(t => t.id === id)), key = 'b' + i;
+    const btns = sec === 'wash' ? [['sent', 'Sent to the wash hub'], ['back', 'All back from wash']] : sec === 'part' ? [['back', 'The rest is back']] : [['back', 'Back from rewash']];
+    return '<div class="batch"><div class="row"><b class="grow">' + ids.length + ' ' + esc(tr('chosen')) + '</b><button type="button" class="btn ghost sm" data-a="stkall" data-v="' + i + '">' + esc(tr('Choose all')) + '</button><button type="button" class="btn ghost sm" data-a="stknone">' + esc(tr('Clear')) + '</button></div>' + whenHtml(key) +
+      '<div class="row" style="margin-top:8px">' + btns.map(x => '<button type="button" class="btn ' + (x[0] === 'back' ? 'ok' : '') + ' sm" data-a="stkbatch" data-v="' + x[0] + '" data-s="' + i + '"' + (ids.length ? '' : ' disabled') + '>' + esc(tr(x[1])) + ' (' + ids.length + ')</button>').join('') + '</div></div>';
+  }
+  /* ---------- Stock check: the owner counts what is really in a shop ---------- */
+  const CHKS = () => Object.values(DB.rows).filter(r => r.kind === 'check' && !r.deleted).map(r => r.data);
+  const lastCheck = i => CHKS().filter(c => c.s === i).sort((a, b) => b.end - a.end)[0] || null;
+  const chkList = i => live().filter(t => t.s === i && !t.tout && (stt(t) === 'ready' || stt(t) === 'part')).map(t => ({ t, exp: stt(t) === 'part' ? t.part.back : pcs(t) })).sort((a, b) => nv(a.t.no) - nv(b.t.no));
+  const chkSave = () => LS.set('lx_chk', CHK);
+  function chkSum(L0) {
+    let ok = 0, bad = 0, open = 0, got = 0, exp = 0;
+    L0.forEach(x => { const m = CHK.m[x.t.id]; exp += x.exp; if (!m) { open++; return; } got += m.got; if (m.got >= x.exp) ok++; else bad++; });
+    return { ok, bad: bad + CHK.extra.length, open, got, exp, n: L0.length, checked: ok + bad };
+  }
+  function vCheck() {
+    const L0 = chkList(CHK.s), S0 = chkSum(L0), f = CHK.f || 'all';
+    const show = L0.filter(x => { const m = CHK.m[x.t.id]; return f === 'all' || (f === 'open' ? !m : m && m.got < x.exp); });
+    let h = '<h1>📋 ' + esc(tr('Check shop items')) + ' · ' + esc(shopName(CHK.s)) + '</h1><p class="sub">' + esc(tr('Started')) + ' ' + esc(short(ymdOf(CHK.st))) + ' ' + hhmm(CHK.st) + ' · ' + esc(tr('Count the clothes that are really in the shop. Tap a ticket when its clothes are all there, or type the number on the bag.')) + '</p>' +
+      '<div class="stats"><div class="stat"><span>' + esc(tr('Tickets checked')) + '</span><b>' + S0.checked + ' / ' + S0.n + '</b></div><div class="stat"><span>' + esc(tr('Pieces counted')) + '</span><b>' + S0.got + ' / ' + S0.exp + '</b></div><div class="stat"><span>' + esc(tr('Problems')) + '</span><b class="' + (S0.bad ? 'down' : 'up') + '">' + S0.bad + '</b></div></div>' +
+      '<div style="height:10px;background:var(--line);border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:' + (S0.n ? Math.round(S0.checked / S0.n * 100) : 100) + '%;background:var(--ok)"></i></div>' +
+      '<div class="row" style="margin-top:12px"><input id="chkno" class="grow" inputmode="numeric" autocomplete="off" placeholder="' + esc(tr('Ticket number on the bag')) + '" aria-label="' + esc(tr('Ticket number on the bag')) + '"><button type="button" class="btn sm" data-a="chkfind">' + esc(tr('Found')) + '</button></div><div class="hint" id="chkhint"></div>' +
+      '<div class="chips" role="group">' + [['all', 'All'], ['open', 'Not checked'], ['bad', 'Problems']].map(x => '<button type="button" data-a="chkf" data-v="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>' +
+      '<div class="tiles">' + show.map(x => { const m = CHK.m[x.t.id], st = !m ? '' : m.got >= x.exp ? ' ok' : m.got ? ' short' : ' miss';
+        return '<button type="button" class="tile chk' + st + '" data-a="chktap" data-id="' + esc(x.t.id) + '"><b>' + esc(x.t.no) + '</b><small>' + (x.t.c ? U(x.t.c) : esc(tr('No name'))) + '</small><small>' + (m ? (m.got >= x.exp ? '✓ ' + x.exp + ' ' + esc(tr('pcs')) : '⚠ ' + m.got + ' / ' + x.exp + ' ' + esc(tr('pcs'))) : x.exp + ' ' + esc(tr('pcs')) + (stt(x.t) === 'part' ? ' (' + esc(tr('partly back')) + ')' : '')) + '</small></button>'; }).join('') + '</div>' +
+      (show.length ? '' : '<p class="sub">' + esc(tr('Nothing here.')) + '</p>') +
+      (CHK.extra.length ? '<h3>' + esc(tr('Found in the shop but not on the list')) + '</h3><div class="card">' + CHK.extra.map((e, k) => '<div class="list-item"><div class="grow"><b>#' + esc(e.no) + '</b> · ' + e.q + ' ' + esc(tr('pcs')) + (e.note ? ' · ' + U(e.note) : '') + '</div><button type="button" class="btn ghost sm" data-a="chkxdel" data-v="' + k + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>').join('') + '</div>' : '') +
+      '<button type="button" class="btn ok wide" data-a="chkdone">' + esc(tr('Finish the check')) + '</button><button type="button" class="btn ghost wide" data-a="chkcancel">' + esc(tr('Stop without saving')) + '</button>';
+    return h;
+  }
+  function chkSheet() {
+    const x = chkList(CHK.s).find(y => y.t.id === sheet.id); if (!x) return '';
+    const m = CHK.m[x.t.id];
+    return '<div class="hd"><h2>#' + esc(x.t.no) + ' · ' + esc(shopName(CHK.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><p>' + (x.t.c ? U(x.t.c) + ' · ' : '') + esc(tr('should be')) + ' <b>' + x.exp + ' ' + esc(tr('pcs')) + '</b></p>' +
+      '<label class="f"><span class="l">' + esc(tr('Pieces found')) + '</span><input id="chkq" inputmode="numeric" value="' + (m ? m.got : x.exp) + '"></label><label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="chkn" maxlength="100" value="' + esc(m && m.note || '') + '"></label>' +
+      '<div class="g2" style="margin-top:12px"><button type="button" class="btn ok" data-a="chkset" data-v="all" data-id="' + esc(x.t.id) + '">✓ ' + esc(tr('All here')) + '</button><button type="button" class="btn" data-a="chkset" data-v="count" data-id="' + esc(x.t.id) + '">' + esc(tr('Save this count')) + '</button><button type="button" class="btn bad" data-a="chkset" data-v="none" data-id="' + esc(x.t.id) + '">✗ ' + esc(tr('Not in the shop')) + '</button><button type="button" class="btn ghost" data-a="chkset" data-v="clear" data-id="' + esc(x.t.id) + '">' + esc(tr('Not checked yet')) + '</button></div>';
+  }
+  function chkFinish() {
+    const L0 = chkList(CHK.s), S0 = chkSum(L0), now = Date.now(), id = 'k' + now.toString(36);
+    const items = L0.map(x => { const m = CHK.m[x.t.id]; return { id: x.t.id, no: x.t.no, exp: x.exp, got: m ? m.got : null, note: m && m.note || '' }; });
+    const rec = { id, s: CHK.s, st: CHK.st, end: now, by: AUTH.name, items: items.filter(x => x.got == null || x.got < x.exp).slice(0, 250).map(x => ({ no: x.no, exp: x.exp, got: x.got, note: x.note })), extra: CHK.extra.slice(0, 60).map(e => ({ no: e.no, q: e.q, note: e.note.slice(0, 80) })), sum: { n: S0.n, ok: S0.ok, bad: S0.bad, open: S0.open, got: S0.got, exp: S0.exp } };
+    put('check', id, rec, CHK.s);
+    items.forEach(it => { if (it.got == null || it.got >= it.exp) return; const t = T.find(y => y.id === it.id); if (!t) return; const c = JSON.parse(JSON.stringify(t)); lg(c, it.got === 0 ? 'stock check: not in the shop' : 'stock check: pieces missing', it.got + '/' + it.exp + (it.note ? ' · ' + it.note : '')); saveTicket(c); });
+    CHK = null; LS.del('lx_chk'); sheet = { k: 'chkview', id }; render();
+  }
+  function chkView(rec) {
+    const bad = rec.items.filter(x => x.got != null && x.got < x.exp), open = rec.items.filter(x => x.got == null);
+    return '<div class="hd"><h2>📋 ' + esc(shopName(rec.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><p class="sub">' + esc(both(ymdOf(rec.end), true)) + ' · ' + hhmm(rec.st) + '–' + hhmm(rec.end) + ' · ' + esc(rec.by || '') + '</p>' +
+      '<div class="stats"><div class="stat"><span>' + esc(tr('All found')) + '</span><b class="up">' + rec.sum.ok + '</b></div><div class="stat"><span>' + esc(tr('Problems')) + '</span><b class="' + (rec.sum.bad ? 'down' : 'up') + '">' + rec.sum.bad + '</b></div><div class="stat"><span>' + esc(tr('Pieces counted')) + '</span><b>' + rec.sum.got + ' / ' + rec.sum.exp + '</b></div>' + (rec.sum.open ? '<div class="stat"><span>' + esc(tr('Not checked')) + '</span><b>' + rec.sum.open + '</b></div>' : '') + '</div>' +
+      (bad.length ? '<h3 class="down">' + esc(tr('Missing pieces or tickets')) + '</h3><div class="card">' + bad.map(x => '<div class="list-item"><div class="grow"><b>#' + esc(x.no) + '</b> · ' + x.got + ' / ' + x.exp + ' ' + esc(tr('pcs')) + (x.note ? ' · ' + U(x.note) : '') + '</div></div>').join('') + '</div>' : '') +
+      (rec.extra && rec.extra.length ? '<h3>' + esc(tr('Found in the shop but not on the list')) + '</h3><div class="card">' + rec.extra.map(e => '<div class="list-item"><div class="grow"><b>#' + esc(e.no) + '</b> · ' + e.q + ' ' + esc(tr('pcs')) + (e.note ? ' · ' + U(e.note) : '') + '</div></div>').join('') + '</div>' : '') +
+      (open.length ? '<h3>' + esc(tr('Not checked')) + '</h3><p class="sub">' + open.map(x => '#' + esc(x.no)).join(', ') + '</p>' : '') +
+      (!bad.length && !open.length && !(rec.extra || []).length ? '<div class="note ok">✓ ' + esc(tr('Every ticket and every piece was found.')) + '</div>' : '');
   }
   function gapCard(g) {
     const x = g.x || {}, st = g.st, lab = g.jump ? tr('Numbers') + ' ' + g.no : '#' + g.no;
@@ -822,6 +932,8 @@
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
     if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
+    if (sheet.k === 'chk') { if (!CHK) { sheet = null; return renderSheet(); } h = chkSheet(); }
+    if (sheet.k === 'chkview') { const r = (CHKS() || []).find(x => x.id === sheet.id); if (!r) { sheet = null; return renderSheet(); } h = chkView(r); }
     if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '"><div id="gres"></div>';
     el.innerHTML = '<div class="in" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; document.body.style.overflow = 'hidden';
     if (sheet.k === 'search') { const i = $('#gq'); i.focus(); gsearch(); }
@@ -870,6 +982,7 @@
     else if (t.id === 'gq') { if (sheet) sheet.q = t.value; gsearch(); }
     else if (d.l) { L[d.l] = t.value; renderListBody(); }
     else if (t.id === 'mtxt') { const v = t.value, ph = intlPhone((T.find(x => x.id === sheet.id) || {}).ph); $('#mSms').href = 'sms:+' + ph + '?body=' + encodeURIComponent(v); $('#mWa').href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(v); $('#mTg').href = 'https://t.me/share/url?url=%20&text=' + encodeURIComponent(v); }
+    if (d.w) { const w = WH[d.k] = WH[d.k] || { edit: 1 }; w[d.w] = t.value; if (d.w === 'mode') { if (sheet && sheet.k === 'tk') renderSheet(); else render(); return; } }
     if (t.type === 'date') { const s = t.parentNode.querySelector('[data-et-for]'); if (s) s.textContent = t.value ? D8.etText(t.value, true) + ' · ' + D8.euText(t.value, true) : ''; }
     if (d.pm !== undefined) { const b = $('#' + t.id.slice(0, -1) + 'b'); if (b) b.hidden = t.value !== 'bank'; }
   });
@@ -882,6 +995,7 @@
     else if (t.id === 'lmore') L.more = t.open;
   });
   document.addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('shopbox')) return; if (d.dataset.shop != null) STK.shut[+d.dataset.shop] = !d.open; else if (d.dataset.box === 'gaps') { STK.gaps = d.open; STK.gapsShut = !d.open; } else if (d.dataset.box === 'old') STK.old = d.open; }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'chkno') { const bb = $('[data-a=chkfind]'); if (bb) bb.click(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'lpin') login(); if (e.key === 'Escape' && sheet) { sheet = null; renderSheet(); } });
   document.addEventListener('click', async e => {
     if (e.target.id === 'langBtn' || e.target.closest('#langBtn') || e.target.id === 'langBtn2') { I18N.toggle(); return render(); }
@@ -907,12 +1021,41 @@
       case 'stksec': e.preventDefault(); STK.sec = v; PREF.stkSec = v; LS.set('lx_pref', PREF); return render();
       case 'stkxf': STK.xf = STK.xf === v ? '' : v; return render();
       case 'stkmore': STK.more[+v] = 1; return render();
+      case 'wedit': { const n = Date.now(); WH[b.dataset.k] = { edit: 1, d: today(), t: hhmm(n), mode: 'exact', a: hhmm(Math.max(n - 3 * 36e5, atTime(today(), '00:00'))), b: hhmm(n) }; return sheet && sheet.k === 'tk' ? renderSheet() : render(); }
+      case 'wnow': delete WH[b.dataset.k]; return sheet && sheet.k === 'tk' ? renderSheet() : render();
+      case 'stkselmode': STK.selOn = STK.selOn === +v ? null : +v; STK.sel = {}; return render();
+      case 'stkpick': STK.sel[b.dataset.id] = !STK.sel[b.dataset.id]; return render();
+      case 'stkall': { const sec0 = STK.sec; live().filter(t => t.s === +v && !t.tout && stt(t) === sec0).forEach(t => { STK.sel[t.id] = true; }); return render(); }
+      case 'stknone': STK.sel = {}; return render();
+      case 'stkbatch': { const i = +b.dataset.s, W = whenRead('b' + i); if (W.err) return toast(W.err);
+        const L1 = T.filter(t => STK.sel[t.id] && t.s === i), bad = []; let n = 0;
+        L1.forEach(t => { const r = moveTicket(v, t, W); if (typeof r === 'string') bad.push('#' + t.no); else { saveTicket(r); n++; } });
+        delete WH['b' + i]; STK.sel = {}; STK.selOn = null; toast(n + ' ' + tr(v === 'sent' ? 'sent to the wash hub' : 'back from wash') + ' · ' + whenLabel(W) + (bad.length ? ' · ' + tr('not changed') + ': ' + bad.join(', ') : ''), 4500); return render(); }
+      case 'chkstart': if (CHK && CHK.s !== +v && !confirm(tr('Another shop check is not finished. Stop it and start this one?'))) return; if (!CHK || CHK.s !== +v) { CHK = { s: +v, st: Date.now(), m: {}, extra: [] }; chkSave(); } window.scrollTo(0, 0); return render();
+      case 'chkf': CHK.f = v; chkSave(); return render();
+      case 'chktap': { const x = chkList(CHK.s).find(y => y.t.id === b.dataset.id); if (!x) return; if (!CHK.m[x.t.id]) { CHK.m[x.t.id] = { got: x.exp }; chkSave(); return render(); } sheet = { k: 'chk', id: x.t.id }; return renderSheet(); }
+      case 'chkset': { const x = chkList(CHK.s).find(y => y.t.id === b.dataset.id); if (!x) return; const note = (($('#chkn') || {}).value || '').trim().slice(0, 100);
+        if (v === 'all') CHK.m[x.t.id] = { got: x.exp, note }; else if (v === 'none') CHK.m[x.t.id] = { got: 0, note }; else if (v === 'clear') delete CHK.m[x.t.id];
+        else { const q = Math.round(num($('#chkq').value)); if (!(q >= 0 && q <= x.exp)) return toast(tr('Enter a count from 0 to') + ' ' + x.exp + '.'); CHK.m[x.t.id] = { got: q, note }; }
+        chkSave(); sheet = null; return render(); }
+      case 'chkfind': { const raw = ($('#chkno').value || '').trim(), n = nv(raw); if (!Number.isFinite(n)) return;
+        const x = chkList(CHK.s).find(y => nv(y.t.no) === n);
+        if (x) { CHK.m[x.t.id] = { got: x.exp }; chkSave(); render(); const h2 = $('#chkhint'); if (h2) { h2.className = 'hint ok'; h2.textContent = '✓ #' + x.t.no + ' · ' + x.exp + ' ' + tr('pcs'); } const i2 = $('#chkno'); if (i2) i2.focus(); return; }
+        const other = T.find(t => t.s === CHK.s && nv(t.no) === n && !t.vd);
+        const why = !other ? tr('This number is not a ticket in this shop.') : other.tout ? tr('This ticket was already handed over on') + ' ' + short(ymdOf(other.tout)) + '.' : tr('This ticket is still at wash in the app.');
+        const q = prompt('#' + raw + ': ' + why + '\n' + tr('How many pieces did you find? They will be listed as found but not on the list.'), '1'); if (q == null) return;
+        CHK.extra.push({ no: raw.slice(0, 8), q: Math.min(200, Math.max(1, Math.round(num(q)) || 1)), note: why, id: other ? other.id : '' }); chkSave(); return render(); }
+      case 'chkxdel': CHK.extra.splice(+v, 1); chkSave(); return render();
+      case 'chkdone': { const S0 = chkSum(chkList(CHK.s)); if (S0.open && !confirm(S0.open + ' ' + tr('tickets are not checked yet. Finish anyway? They will be saved as not checked.'))) return; return chkFinish(); }
+      case 'chkcancel': if (!confirm(tr('Stop this check without saving it?'))) return; CHK = null; LS.del('lx_chk'); return render();
+      case 'chkopen': sheet = { k: 'chkview', id: b.dataset.id }; return renderSheet();
+
       case 'stk': { const x = T.find(y => y.id === b.dataset.id); if (!x) return; sheet = { k: 'tk', id: x.id }; const k = stt(x); L.open = k === 'ready' ? x.id : null; L.panel = k === 'ready' ? 'out' : ''; renderSheet(); const i = $('#sheet #pamt'); if (i) i.focus(); return; }
       case 'lst': L.st = v; return render();
       case 'seeold': tab = 'list'; L.st = 'old'; L.q = ''; return render();
       case 'lclear': Object.assign(L, { q: '', st: 'active', s: 'all', d1: '', d2: '', pay: '', sp: '' }); return render();
       case 'csv': return csv(LAST);
-      case 'washed': case 'unwash': case 'undoout': case 'unvoid': return act(a, t);
+      case 'washed': case 'sentgo': case 'unwash': case 'undoout': case 'unvoid': return act(a, t);
       case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-part': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (tab === 'list') renderListBody(); else render(); { const c = $('#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
       case 'pcancel': L.open = null; L.panel = ''; return tab === 'list' ? renderListBody() : render();
       case 'outgo': case 'colgo': case 'dategoo': case 'rwgo': case 'partgo': case 'voidgo': case 'pengo': case 'penrm': case 'paygo': if (t) act(a, t); return;
