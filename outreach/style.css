@@ -52,3 +52,4 @@ legend{font-weight:600;margin-bottom:8px;padding:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* stress: long words */ body{overflow-wrap:break-word}
+.grid2{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:700px){.grid2{grid-template-columns:1fr 1fr}}

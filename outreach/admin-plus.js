@@ -4,7 +4,8 @@
   const q = s => document.querySelector(s);
   const X = { asks: null, visits: null, days: 30 };
   const when = s => { const d = new Date(new Date(s).getTime() + 3 * 3600000); return dayText(d) + ', ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
-  const KIND = { room: 'Room', occasion: 'Celebration', food: 'Food', ride: 'Ride' };
+  const KIND = { room: 'Room', occasion: 'Celebration', food: 'Food', ride: 'Ride', booking: 'Website booking', service: 'Service outside the hotel' };
+  const PAY = { bank: 'Bank transfer to the first account', telebirr: 'Telebirr, first account', arrival: 'Pays on arrival' };
   async function loadAsks() { try { const r = await A('list_requests'); if (r.ok) { X.asks = r.requests || []; render(); } else toast(failText(r)); } catch (e) { toast('No connection. Try again.'); } }
   async function loadVisits() { try { const r = await A('list_visits', { p_days: X.days }); if (r.ok) { X.visits = r.rows || []; render(); } else toast(failText(r)); } catch (e) { toast('No connection. Try again.'); } }
   const lobbyUrl = (src, hash) => (window.HOTEL_PUBLIC_BASE || location.origin + location.pathname.replace(/outreach\/.*$/, '').replace(/\/$/, '')) + '/outreach/index.html' + (src ? '?src=' + src : '') + (hash || '');
@@ -14,7 +15,7 @@
     const open = X.asks.filter(r => r.status === 'new'), done = X.asks.filter(r => r.status !== 'new').slice(0, 30);
     const row = r => { const i = r.info || {};
       return '<div class="card"><div class="meta"><b>' + (KIND[r.kind] || r.kind) + '</b><span>' + when(r.created_at) + '</span></div><p style="margin-top:6px"><b data-notr>' + esc(r.name) + '</b> · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a></p>' +
-        '<p class="sub" data-notr>' + esc([i.occasion, i.type, i.from && 'from ' + i.from, i.to && 'to ' + i.to, i.people && i.people + ' people', i.room && 'room ' + i.room, i.where, i.when].filter(Boolean).join(' · ')) + '</p>' + (i.note ? '<p data-notr>“' + esc(i.note) + '”</p>' : '') +
+        '<p class="sub" data-notr>' + esc([i.ref, i.service, i.occasion, i.typeName || i.type, i.from && 'from ' + i.from, i.to && 'to ' + i.to, i.nights && i.nights + ' nights', (i.people || i.guests) && (i.people || i.guests) + ' people', i.arrive && 'arriving ' + i.arrive, i.room && 'room ' + i.room, i.where, i.when, i.pay && PAY[i.pay], i.payref && 'transaction ' + i.payref, i.total && 'stay ' + i.total + ' birr', i.paynow && 'to pay now ' + i.paynow + ' birr'].filter(Boolean).join(' · ')) + '</p>' + (i.note ? '<p data-notr>“' + esc(i.note) + '”</p>' : '') +
         (r.status === 'new' ? '<div class="row" style="margin-top:10px"><a class="btn" href="tel:' + esc(r.phone) + '">Call</a><button class="btn ghost" data-a="ask-done" data-id="' + r.id + '">Done</button><button class="btn ghost" data-a="ask-no" data-id="' + r.id + '">Could not help</button></div>' : '<p class="sub">' + (r.status === 'done' ? 'Done' : 'Could not help') + ' · ' + esc(r.handled_by || '') + '</p>') + '</div>'; };
     return '<h2>Requests</h2><p class="lead">What guests asked for on the lobby page. Each one also goes to Telegram. Call them back, then mark it.</p>' +
       (open.length ? open.map(row).join('') : '<p class="note plain">No new requests.</p>') + (done.length ? '<h3 style="margin:18px 0 8px">Handled</h3>' + done.map(row).join('') : '') +

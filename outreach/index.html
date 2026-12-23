@@ -159,6 +159,7 @@ load();
 setInterval(load, 5 * 60000);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HOTEL_INSTALLED) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<script src="../shared/sitecfg.js"></script>
 <script src="lobby-plus.js"></script>
 </body>
 </html>

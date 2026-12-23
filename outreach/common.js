@@ -22,7 +22,7 @@ const TYPES = {
   suite_b: 'Suite with balcony', suite: 'Suite', twin_b: 'Twin with balcony', twin: 'Twin',
   queen_b: 'Queen with balcony', standard: 'Standard queen', small: 'Small room'
 };
-const PHOTO_KINDS = Object.assign({ hotel: 'The hotel', amenity: 'Amenities', food: 'Food and drink', romantic: 'Romantic stay', birthday: 'Birthday decor', celebration: 'Celebrations', getaway: 'Weekend getaway', inroom: 'Food to your room', ride: 'Rides' }, TYPES);
+const PHOTO_KINDS = Object.assign({ hotel: 'The hotel', exterior: 'Outside the building', lobby: 'Lobby and reception', view: 'The view', restaurant: 'Restaurant and bar', events: 'Meeting and event space', amenity: 'Amenities', food: 'Food and drink', romantic: 'Romantic stay', birthday: 'Birthday decor', celebration: 'Celebrations', getaway: 'Weekend getaway', inroom: 'Food to your room', ride: 'Rides' }, TYPES);
 /* Celebrations and getaways the lobby page offers. Stock photos show until the hotel adds its own (Photos tab, same kind). */
 const OCCASIONS = {
   romantic: ['Romantic stay', 'Rose petals, candles and a quiet room for two. Tell us the date and we prepare the room before you arrive.'],

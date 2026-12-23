@@ -58,6 +58,13 @@
       '<div class="row" style="margin-top:10px">' + (map ? '<a class="btn" href="' + esc(map) + '" target="_blank" rel="noopener">Directions</a>' : '') + (k.whatsapp ? '<a class="btn ghost" href="https://wa.me/' + wa(k.whatsapp) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
       (k.telegram ? '<a class="btn ghost" href="https://t.me/' + esc(String(k.telegram).replace(/^@/, '')) + '" target="_blank" rel="noopener">Telegram</a>' : '') + '</div></div></section>';
   }
+  /* Services the hotel gives outside the room: airport pickup, tours, events, laundry and more (set in Website and TV) */
+  function outside(c) {
+    if (!window.HSiteCfg || !on(c, 'outside')) return '';
+    const o = c.outside || {}, list = Object.keys(HSiteCfg.OUTSIDE).filter(k => !(o[k] && o[k].on === false)); if (!list.length) return '';
+    return '<section><h2>Beyond your room</h2><div class="grid2">' + list.map(k => '<div class="card"><h3>' + HSiteCfg.OUTSIDE[k][0] + '</h3><p' + (o[k] && o[k].text ? ' data-notr>' + esc(o[k].text) : '>' + HSiteCfg.OUTSIDE[k][1]) + '</p>' +
+      (on(c, 'request') ? '<button class="btn ghost" data-rq="service" data-occ="' + esc(HSiteCfg.OUTSIDE[k][0]) + '" style="margin-top:10px">Ask about it</button>' : '') + '</div>').join('') + '</div></section>';
+  }
   /* Room types without prices, when the hotel keeps prices private */
   function roomsNoPrice(c) {
     if (pg(c).prices === true || !D.types) return '';
@@ -77,7 +84,7 @@
     const first = secs[0], hasShow = !!q('#show');
     const top = (hasShow ? '' : heroStock(c)) + ctaRow(c) + offers(c);
     if (hasShow && first) { first.insertAdjacentHTML('afterend', ctaRow(c) + offers(c)); } else m.insertAdjacentHTML('afterbegin', top);
-    const after = occasions(c) + foodRide(c);
+    const after = occasions(c) + foodRide(c) + outside(c);
     const tilesSec = [...m.querySelectorAll(':scope > section')].find(s => s.querySelector('.tiles'));
     if (tilesSec) tilesSec.insertAdjacentHTML('afterend', after); else { const anchor = m.querySelector('.offers-sec') || m.querySelector('.cta') || m.firstElementChild; anchor.insertAdjacentHTML('afterend', after); }
     const revSec = [...m.querySelectorAll(':scope > section')].find(s => s.querySelector('.rev'));
@@ -90,14 +97,14 @@
   };
 
   /* ---------- The request form ---------- */
-  const KIND = { room: 'Ask for a room', occasion: 'Plan a celebration', food: 'Order food', ride: 'Ask for a ride' };
+  const KIND = { room: 'Ask for a room', occasion: 'Plan a celebration', food: 'Order food', ride: 'Ask for a ride', service: 'Ask about a service' };
   function form(kind, occ, type) {
     const d = q('#rqd') || document.body.appendChild(Object.assign(document.createElement('dialog'), { id: 'rqd' }));
     const roomish = kind === 'room' || kind === 'occasion';
     d.innerHTML = '<form id="rqf" method="dialog" novalidate><div class="rqh"><h2>' + KIND[kind] + '</h2><button type="button" class="x" data-rqx aria-label="Close">×</button></div><div class="err" role="alert" hidden></div>' +
       '<label class="f">Your name<input name="name" autocomplete="name" maxlength="60" required></label><label class="f">Phone<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09…"></label>' +
       (roomish ? '<div class="row"><label class="f" style="flex:1 1 140px">Arriving<input name="from" type="date" min="' + today() + '"></label><label class="f" style="flex:1 1 140px">Leaving<input name="to" type="date" min="' + today() + '"></label></div><label class="f">How many people<input name="people" inputmode="numeric" maxlength="2"></label>' : '') +
-      (kind === 'occasion' || occ ? '<label class="f">What for<input name="occasion" maxlength="80" value="' + esc(occ || '') + '"></label>' : '') + (type ? '<input type="hidden" name="type" value="' + esc(type) + '">' : '') +
+      (kind === 'occasion' || kind === 'service' || occ ? '<label class="f">What for<input name="occasion" maxlength="80" value="' + esc(occ || '') + '"></label>' : '') + (type ? '<input type="hidden" name="type" value="' + esc(type) + '">' : '') +
       (kind === 'food' ? '<label class="f">What would you like, and from where?<input name="where" maxlength="120" placeholder="' + (D && D.restoOpen ? 'Our restaurant, or a place you like' : 'A restaurant you like, or ask us') + '"></label><label class="f">Room number (if you are staying)<input name="room" maxlength="6"></label>' : '') +
       (kind === 'ride' ? '<label class="f">Where to?<input name="where" maxlength="120"></label><label class="f">When?<input name="when" maxlength="60" placeholder="Now, or a time"></label><label class="f">Room number (if you are staying)<input name="room" maxlength="6"></label>' : '') +
       '<label class="f">Anything else<textarea name="note" maxlength="400" rows="3"></textarea></label><button class="btn wide" type="submit">Send</button><p class="sub" style="margin-top:8px">Reception gets this at once and calls you back. Prices are given on the phone.</p></form>';
@@ -118,7 +125,7 @@
     if (v('from') && v('to') && v('to') <= v('from')) es.push(I18N.t('The leaving day must be after the arriving day.'));
     if (es.length) { err.textContent = es.join(' '); err.hidden = false; return; }
     btn.disabled = true; btn.textContent = I18N.t('Sending…');
-    const info = {}; ['from', 'to', 'people', 'occasion', 'type', 'where', 'when', 'room', 'note'].forEach(k => { if (v(k)) info[k] = v(k); }); info.lang = I18N.lang;
+    const info = {}; ['from', 'to', 'people', 'occasion', 'type', 'where', 'when', 'room', 'note'].forEach(k => { if (v(k)) info[k] = v(k); }); info.lang = I18N.lang; if (d.dataset.kind === 'service' && info.occasion) { info.service = info.occasion; delete info.occasion; }
     try {
       const r = await rpc('submit_request', { p_kind: d.dataset.kind, p_name: v('name'), p_phone: phone, p_info: info });
       if (r && r.ok) { f.innerHTML = '<div class="rqh"><h2>' + I18N.t('Thank you') + '</h2><button type="button" class="x" data-rqx aria-label="Close">×</button></div><p>' + I18N.t('Reception has your request and will call you soon.') + '</p><button type="button" class="btn wide" data-rqx style="margin-top:14px">' + I18N.t('Close') + '</button>'; return; }

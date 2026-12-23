@@ -213,6 +213,7 @@ async function load() {
   catch (e) { r = D ? null : await cached(); } /* no internet: keep showing the last content */
   try {
     if (r && r.ok) {
+      if (r.content && r.content.tv) { const tv = r.content.tv; r.content.pages = Object.assign({}, r.content.pages); Object.keys(tv).forEach(k => { if (tv[k] === false) r.content.pages[k] = false; }); } /* parts hidden on the TV only */
       const first = !D; D = r; header();
       const keep = slides[i % (slides.length || 1)];
       slides = build();

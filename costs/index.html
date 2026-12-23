@@ -1922,7 +1922,7 @@ function renderHeader() {
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div></div>';
 }
-function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['upkeep', 'Upkeep'], ['fin', 'Finance'], ['staff', 'Staff']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['upkeep', 'Upkeep'], ['mine', 'Requests'], ['new', 'New request']]; }
+function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['upkeep', 'Upkeep'], ['fin', 'Finance'], ['staff', 'Staff'], ['site', 'Website']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['upkeep', 'Upkeep'], ['mine', 'Requests'], ['new', 'New request']].concat(S.user && S.user.id === 'mg' ? [['site', 'Website']] : []); }
 function renderTabs() {
   const el = $('#tabs');
   if (!S.user) { el.hidden = true; return; }
@@ -2401,8 +2401,8 @@ function renderMain() {
   const el = $('#main');
   if (!S.user) { el.innerHTML = viewLogin(); return; }
   const v = S.view;
-  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : viewHome())
-    : (v === 'new' ? viewNew() : v === 'mine' ? viewMine() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : viewDuties());
+  el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : v === 'site' && window.viewSite ? viewSite() : viewHome())
+    : (v === 'site' && window.viewSite && S.user.id === 'mg' ? viewSite() : v === 'new' ? viewNew() : v === 'mine' ? viewMine() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : viewDuties());
   if (!isOwner() && !window.PRACTICE && keptCopies().length) el.innerHTML += backupCard(S.user.id === 'mg');
   if ($('#newReqForm')) updateNew();
 }
@@ -3040,6 +3040,8 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="../shared/xlsx.js"></script>
 <script src="books.js"></script>
 <script src="analysis.js"></script>
+<script src="../shared/sitecfg.js"></script>
+<script src="site-admin.js"></script>
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
 <script src="../shared/help.js"></script>
