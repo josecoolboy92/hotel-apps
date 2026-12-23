@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.5.0';
+  const VERSION = '2.6.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -971,6 +971,151 @@
     return h;
   }
 
+  /* Tickets taken compared: what was registered each month (and each day) against the 3 months before and the same month last year,
+     and, apart from that, the money not yet collected for clothes still at the shops */
+  let AN = { shop: 'all', m: 'value', cum: 1, full: 0 };
+  function dayChart(n, series, money_) {
+    const all = series.flatMap(s => s.v.filter(v => v != null)), mx = Math.max(1, ...all), W = 640, H = 230, L0 = 58, B = 34, T0 = 12, R0 = 10, x = i => L0 + i * (W - L0 - R0) / Math.max(1, n - 1), y = v => T0 + (H - T0 - B) * (1 - v / mx);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(series.map(z => z.n).join(', ')) + '">';
+    [0, .5, 1].forEach(f => { const v = mx * f; s += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="17" fill="currentColor" opacity=".6">' + (money_ ? fmtK(v) : Math.round(v)) + '</text>'; });
+    for (let i = 0; i < n; i++) if (i === 0 || (i + 1) % 5 === 0) s += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="17" fill="currentColor" opacity=".7">' + (i + 1) + '</text>';
+    series.slice().reverse().forEach(z => { const pts = z.v.map((v, i) => v == null ? null : x(i) + ',' + y(v)).filter(Boolean); if (!pts.length) return;
+      s += '<polyline fill="none" stroke="' + z.c + '" stroke-width="' + (z.main ? 3.5 : 2) + '"' + (z.dash ? ' stroke-dasharray="6 5"' : '') + ' stroke-linejoin="round" points="' + pts.join(' ') + '"/>'; });
+    return '<div class="chart">' + s + '</svg><div class="legend">' + series.map(z => '<span><i style="background:' + z.c + '"></i>' + esc(z.n) + '</span>').join('') + '</div></div>';
+  }
+  function vOrders() {
+    const k = CASH.k, td = today(), [a, z] = rRange(k), partial = td >= a && td <= z, N = partial ? daysBetween(a, td) + 1 : daysBetween(a, z) + 1;
+    const ly = rShift(k, -12), cols = [k, rShift(k, -1), rShift(k, -2), rShift(k, -3)], shops = shopIdx();
+    const inShop = t => AN.shop === 'all' || t.s === +AN.shop, L0 = T.filter(t => !t.vd && !t.op && inShop(t));
+    const hasLy = L0.some(t => { const d = ymdOf(t.tin), r = rRange(ly); return d >= r[0] && d <= r[1]; });
+    if (hasLy) cols.push(ly);
+    const endTs = d => Date.parse(d + 'T23:59:59') || 0;
+    // the days of each month that are compared: the same first N days while this month is running (unless "whole months" is chosen)
+    const span = m => { const r = rRange(m); if (m === k || !partial || AN.full) return m === k && partial ? [r[0], td] : r; const e = D8.addDays(r[0], N - 1); return [r[0], e < r[1] ? e : r[1]]; };
+    const C = cols.map(m => { const [x, y] = span(m), A = L0.filter(t => { const d = ymdOf(t.tin); return d >= x && d <= y; }), cut = m === k && partial ? Date.now() : endTs(rRange(m)[1]);
+      const paidBy = t => sum((t.pay || []).filter(p => p.t <= cut), p => num(p.a) || 0), atShop = A.filter(t => !(t.tout && t.tout <= cut));
+      return { m, x, y, n: A.length, pc: sum(A, pcs), v: sum(A, tot), paid: sum(A, paidBy), owe: sum(A, t => Math.max(0, tot(t) - paidBy(t))), shopN: atShop.length, shopOwe: sum(atShop, t => Math.max(0, tot(t) - paidBy(t))) }; });
+    const c0 = C[0], g = (v, b) => b ? growth(pct(v, b)) : '', f0 = v => money(Math.round(v));
+    const name = m => (m === ly && m !== k ? '📅 ' : '') + D8.monthLabel(m);
+    let h = '<h2>🧾 ' + esc(tr('Tickets taken, compared')) + '</h2><p class="sub">' + esc(tr('The value of the tickets written in each month, whether paid or not, compared with the 3 months before and the same month last year.')) + (partial && !AN.full ? ' ' + esc(tr('This month is still running, so every month shows only its first')) + ' ' + N + ' ' + esc(tr('days')) + '.' : '') + '</p>' +
+      '<div class="chips" role="group" aria-label="' + esc(tr('Shop')) + '"><button type="button" data-a="anshop" data-v="all" aria-pressed="' + (AN.shop === 'all') + '">' + esc(tr('All shops')) + '</button>' + shops.map(i => '<button type="button" data-a="anshop" data-v="' + i + '" aria-pressed="' + (String(AN.shop) === String(i)) + '">' + esc(shopName(i)) + '</button>').join('') + '</div>' +
+      (partial ? '<div class="chips" role="group" style="margin-top:6px"><button type="button" data-a="anfull" data-v="0" aria-pressed="' + !AN.full + '">' + esc(tr('Same days')) + ' (1–' + N + ')</button><button type="button" data-a="anfull" data-v="1" aria-pressed="' + !!AN.full + '">' + esc(tr('Whole months')) + '</button></div>' : '');
+    const row = (l, f, money_, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(tr(l)) + '</td>' + C.map((c, i) => '<td>' + (money_ ? esc(f0(f(c))) : Math.round(f(c)).toLocaleString('en-US')) + (i ? '' : '') + '</td>').join('') + '</tr>';
+    const chg = (f) => '<tr class="sub"><td>' + esc(tr('This month compared')) + '</td><td></td>' + C.slice(1).map(c => '<td>' + (f(c) ? g(f(c0), f(c)) : '—') + '</td>').join('') + '</tr>';
+    h += '<div class="sc"><table class="cmp"><tr><th></th>' + C.map(c => '<th>' + esc(name(c.m)) + '<br><small class="sub">' + esc(short(c.x)) + '–' + esc(short(c.y)) + '</small></th>').join('') + '</tr>' +
+      row('Tickets taken', c => c.n) + row('Pieces', c => c.pc) + row('Value of tickets taken', c => c.v, 1, 'tt') + chg(c => c.v) +
+      row('Average ticket', c => c.n ? c.v / c.n : 0, 1) + row('Paid on these tickets', c => c.paid, 1) + row('Not paid yet on these tickets', c => c.owe, 1) +
+      row('Of these, still at the shops', c => c.shopN) + row('Money to collect at the shops', c => c.shopOwe, 1, 'down') + '</table></div>' +
+      '<p class="sub">' + esc(tr('Paid and not paid are counted up to the end of each month (up to now for this month).')) + '</p>';
+    // day by day
+    const nD = Math.max(...C.map(c => daysBetween(rRange(c.m)[0], rRange(c.m)[1]) + 1)), COLS = ['#0E5EA8', '#C2410C', '#127A4E', '#A16207', '#7C3AED'];
+    const daily = c => { const r = rRange(c.m), out = new Array(daysBetween(r[0], r[1]) + 1).fill(0); L0.forEach(t => { const d = ymdOf(t.tin); if (d < r[0] || d > r[1]) return; out[daysBetween(r[0], d)] += AN.m === 'value' ? tot(t) : 1; }); if (c.m === k && partial) for (let i = N; i < out.length; i++) out[i] = null; return out; };
+    const S = C.map((c, i) => { let v = daily(c); if (AN.cum) { let acc = 0; v = v.map(x => x == null ? null : (acc += x)); } return { n: name(c.m), c: COLS[i], v, main: i === 0, dash: c.m === ly && i > 0 }; });
+    h += '<h3>' + esc(tr('Day by day')) + '</h3><div class="chips" role="group"><button type="button" data-a="anm" data-v="value" aria-pressed="' + (AN.m === 'value') + '">' + esc(tr('Value')) + '</button><button type="button" data-a="anm" data-v="count" aria-pressed="' + (AN.m === 'count') + '">' + esc(tr('Tickets')) + '</button>' +
+      '<button type="button" data-a="ancum" data-v="1" aria-pressed="' + !!AN.cum + '">' + esc(tr('Running total')) + '</button><button type="button" data-a="ancum" data-v="0" aria-pressed="' + !AN.cum + '">' + esc(tr('Each day')) + '</button></div>' +
+      dayChart(nD, S, AN.m === 'value') + '<p class="sub">' + esc(tr('Across: day of the month. A higher line means more tickets were taken by that day.')) + '</p>';
+    // this month, day by day, with the same day of the months before
+    const D0 = daily(C[0]), D1 = C[1] ? daily(C[1]) : [], D3 = C.slice(1, 4).map(daily), Dy = hasLy ? daily(C[C.length - 1]) : null, ra = rRange(k)[0];
+    const days = []; for (let i = 0; i < (partial ? N : D0.length); i++) days.push(i);
+    const cnt = c => { const r = rRange(c.m), out = new Array(daysBetween(r[0], r[1]) + 1).fill(0); L0.forEach(t => { const d = ymdOf(t.tin); if (d >= r[0] && d <= r[1]) out[daysBetween(r[0], d)]++; }); return out; };
+    const K0 = AN.m === 'value' ? cnt(C[0]) : null;
+    h += '<details' + (partial ? ' open' : '') + '><summary><b>' + esc(tr('Each day of')) + ' ' + esc(D8.monthLabel(k)) + '</b></summary><div class="sc"><table class="cmp"><tr><th>' + esc(tr('Day')) + '</th><th>' + esc(tr(AN.m === 'value' ? 'Value of tickets taken' : 'Tickets taken')) + '</th><th>' + esc(tr('Same day last month')) + '</th><th>' + esc(tr('Average of the 3 months before')) + '</th>' + (Dy ? '<th>' + esc(tr('Same day last year')) + '</th>' : '') + '</tr>' +
+      days.slice().reverse().map(i => { const d = D8.addDays(ra, i), v = D0[i] || 0, p1 = D1[i], av = D3.length ? sum(D3, x => x[i] || 0) / D3.length : null, fmt = x => x == null ? '—' : AN.m === 'value' ? esc(f0(x)) : Math.round(x * 10) / 10;
+        return '<tr' + (d === td ? ' class="tt"' : '') + '><td>' + (i + 1) + ' <small class="sub">' + esc(tr(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00').getDay()])) + '</small></td><td><b>' + fmt(v) + '</b>' + (K0 ? ' <small class="sub">' + K0[i] + ' ' + esc(tr(K0[i] === 1 ? 'ticket' : 'tickets')) + '</small>' : '') + '</td><td>' + fmt(p1) + ' ' + (p1 ? g(v, p1) : '') + '</td><td>' + fmt(av) + ' ' + (av ? g(v, av) : '') + '</td>' + (Dy ? '<td>' + fmt(Dy[i]) + '</td>' : '') + '</tr>'; }).join('') + '</table></div></details>';
+    // money not collected, still at the shops, right now
+    const W = T.filter(t => !t.vd && !t.tout && inShop(t)), byS = shops.filter(i => AN.shop === 'all' || i === +AN.shop).map(i => { const A = W.filter(t => t.s === i), O = A.filter(t => bal(t) > 0.005); return { i, n: A.length, pc: sum(A, pcs), v: sum(A, tot), paid: sum(A, paid), owe: sum(O, bal), ready: sum(O.filter(t => stt(t) === 'ready' || stt(t) === 'part'), bal), old: sum(O.filter(t => daysBetween(ymdOf(t.tin), td) > 120), bal) }; });
+    h += '<h3>💰 ' + esc(tr('Money not yet collected, clothes still at the shops (now)')) + '</h3><div class="sc"><table class="cmp"><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('Tickets')) + '</th><th>' + esc(tr('Value')) + '</th><th>' + esc(tr('Paid ahead')) + '</th><th>' + esc(tr('To collect')) + '</th><th>' + esc(tr('of it ready to hand over')) + '</th><th>' + esc(tr('over 4 months')) + '</th></tr>' +
+      byS.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td>' + r.n + ' <small class="sub">' + r.pc + ' ' + esc(tr('pcs')) + '</small></td><td>' + esc(f0(r.v)) + '</td><td>' + esc(f0(r.paid)) + '</td><td><b>' + esc(f0(r.owe)) + '</b></td><td>' + esc(f0(r.ready)) + '</td><td class="' + (r.old ? 'down' : '') + '">' + esc(f0(r.old)) + '</td></tr>').join('') +
+      (byS.length > 1 ? '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + sum(byS, r => r.n) + '</td><td>' + esc(f0(sum(byS, r => r.v))) + '</td><td>' + esc(f0(sum(byS, r => r.paid))) + '</td><td><b>' + esc(f0(sum(byS, r => r.owe))) + '</b></td><td>' + esc(f0(sum(byS, r => r.ready))) + '</td><td>' + esc(f0(sum(byS, r => r.old))) + '</td></tr>' : '') + '</table></div>';
+    const ins = [];
+    if (C[1] && C[1].v) ins.push((c0.v >= C[1].v ? '🧾 ' : '🔻 ') + tr('Tickets taken') + ': ' + f0(c0.v) + ', ' + (c0.v >= C[1].v ? tr('up') : tr('down')) + ' ' + Math.abs(pct(c0.v, C[1].v)) + '% ' + tr(partial && !AN.full ? 'vs the same days last month' : 'vs last month') + '.');
+    if (hasLy) { const y0 = C[C.length - 1]; if (y0.v) ins.push('📅 ' + tr('Compared with the same month last year') + ': ' + (c0.v >= y0.v ? '+' : '−') + Math.abs(pct(c0.v, y0.v)) + '% (' + f0(y0.v) + ' → ' + f0(c0.v) + ').'); }
+    const so = sum(byS, r => r.owe); if (so) ins.push('💰 ' + f0(so) + ' ' + tr('is still to be collected for clothes at the shops') + (sum(byS, r => r.ready) ? ', ' + f0(sum(byS, r => r.ready)) + ' ' + tr('of it on clothes that are ready') : '') + '.');
+    return { h, ins };
+  }
+
+  /* Planning: busy days of the month, busy times of the year, holidays, a 30-day forecast and when to raise prices */
+  function fasika(gy) { // Orthodox Easter (Julian computus, then +13 days to the Gregorian calendar; right for 1900–2099)
+    const a = gy % 4, b = gy % 7, c = gy % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, m = Math.floor((d + e + 114) / 31), dd = ((d + e + 114) % 31) + 1;
+    return D8.addDays(gy + '-' + D8.pad(m) + '-' + D8.pad(dd), 13);
+  }
+  function holidaysBetween(x, y) {
+    const out = [], gy0 = +x.slice(0, 4), gy1 = +y.slice(0, 4);
+    for (let gy = gy0 - 1; gy <= gy1 + 1; gy++) {
+      const ey = gy - 8; // Ethiopian year that starts in September of this Gregorian year
+      [['Enkutatash (New Year)', ey + 1, 1, 1], ['Meskel', ey + 1, 1, 17], ['Genna (Christmas)', ey + 1, 4, 29], ['Timket (Epiphany)', ey + 1, 5, 11], ['Adwa Victory Day', ey + 1, 6, 23]].forEach(h => { const d = D8.fromEt(h[1], h[2], h[3]); if (d >= x && d <= y) out.push({ n: h[0], d }); });
+      const f = fasika(gy); if (f >= x && f <= y) out.push({ n: 'Fasika (Easter)', d: f });
+    }
+    return out.sort((p, q) => p.d < q.d ? -1 : 1).filter((h, i, A) => !i || h.d !== A[i - 1].d || h.n !== A[i - 1].n);
+  }
+  function vPlan() {
+    const td = today(), L0 = T.filter(t => !t.vd && !t.op && (AN.shop === 'all' || t.s === +AN.shop)), P = {};
+    L0.forEach(t => { const d = ymdOf(t.tin); if (d < td) P[d] = (P[d] || 0) + pcs(t); });
+    const ds = Object.keys(P).sort(), ins = [];
+    let h = '<h2>🗓 ' + esc(tr('Planning: busy times and prices')) + '</h2>';
+    if (!ds.length || daysBetween(ds[0], td) < 28) return { h: h + '<p class="sub">' + esc(tr('About a month of tickets is needed before busy times can be predicted.')) + '</p>', ins };
+    const d0 = ds[0], nDays = daysBetween(d0, td), days = []; for (let i = 0; i < nDays; i++) days.push(D8.addDays(d0, i));
+    const v = d => P[d] || 0, avg = sum(days, v) / days.length || 1, et = RCAL() === 'et';
+    const dom = d => et ? D8.et(d).d : +d.slice(8, 10), mo = d => et ? D8.et(d).m : +d.slice(5, 7);
+    // day of the month
+    const nM = et ? 30 : 31, sDom = new Array(nM + 1).fill(0), cDom = new Array(nM + 1).fill(0);
+    days.forEach(d => { const k = Math.min(dom(d), nM); sDom[k] += v(d); cDom[k]++; });
+    const fDom = sDom.map((s, k) => cDom[k] ? s / cDom[k] / avg : 1), domOk = nDays >= 60;
+    const topDom = Array.from({ length: nM }, (_, i) => i + 1).filter(k => cDom[k]).sort((p, q) => fDom[q] - fDom[p]);
+    h += '<p class="sub">' + esc(tr('Worked out from every day since')) + ' ' + esc(both(d0)) + ' (' + nDays + ' ' + esc(tr('days')) + '). ' + esc(tr('A normal day brings about')) + ' <b>' + Math.round(avg) + '</b> ' + esc(tr('pieces')) + (AN.shop === 'all' ? ' ' + esc(tr('across all shops')) : ' ' + esc(tr('at')) + ' ' + esc(shopName(+AN.shop))) + '.</p>';
+    h += '<h3>' + esc(tr(et ? 'Busiest days of the Ethiopian month' : 'Busiest days of the month')) + '</h3>' +
+      barChart(Array.from({ length: nM }, (_, i) => (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : ''), [{ n: tr('Compared with a normal day (100 = normal)'), c: '#0E5EA8', v: Array.from({ length: nM }, (_, i) => Math.round(fDom[i + 1] * 100)) }]) +
+      '<p class="sub">' + esc(tr('Busiest')) + ': ' + topDom.slice(0, 4).map(k => '<b>' + k + '</b> (' + (fDom[k] >= 1 ? '+' : '') + Math.round((fDom[k] - 1) * 100) + '%)').join(', ') + ' · ' + esc(tr('quietest')) + ': ' + topDom.slice(-3).reverse().map(k => k + ' (' + Math.round((fDom[k] - 1) * 100) + '%)').join(', ') + (domOk ? '' : ' · ' + esc(tr('Still rough: needs 2 months or more.'))) + '</p>';
+    if (domOk && fDom[topDom[0]] >= 1.25) ins.push('🗓 ' + tr('Days') + ' ' + topDom.slice(0, 3).join(', ') + ' ' + tr('of each month are the busiest (up to') + ' +' + Math.round((fDom[topDom[0]] - 1) * 100) + '%). ' + tr('Plan extra workers for them.'));
+    // weekday
+    const sW = [0, 0, 0, 0, 0, 0, 0], cW = [0, 0, 0, 0, 0, 0, 0]; days.forEach(d => { const w = new Date(d + 'T12:00').getDay(); sW[w] += v(d); cW[w]++; });
+    const fW = sW.map((s, w) => cW[w] ? s / cW[w] / avg : 1);
+    // time of the year
+    const MN = et ? Array.from({ length: 12 }, (_, i) => D8.etMonthName(i + 1)) : D8.MO.slice(), sMo = new Array(13).fill(0), cMo = new Array(13).fill(0);
+    days.forEach(d => { const m = Math.min(mo(d), 12); sMo[m] += v(d); cMo[m]++; });
+    const fMo = sMo.map((s, m) => cMo[m] ? s / cMo[m] / avg : null), seen = fMo.filter(x => x != null).length - (fMo[0] == null ? 0 : 1);
+    h += '<h3>' + esc(tr('Busy times of the year')) + '</h3>' + barChart(MN.map(x => x.slice(0, 3)), [{ n: tr('Pieces a day compared with normal (100 = normal)'), c: '#C2410C', v: MN.map((_, i) => fMo[i + 1] == null ? 0 : Math.round(fMo[i + 1] * 100)) }]) +
+      '<p class="sub">' + (seen < 12 ? esc(tr('So far')) + ' ' + seen + ' ' + esc(tr('of the 12 months have tickets. Months with no bar have no data yet; the picture gets clearer after a full year.')) : esc(tr('Based on a full year or more.'))) + '</p>';
+    const moR = Array.from({ length: 12 }, (_, i) => i + 1).filter(m => fMo[m] != null && cMo[m] >= 20).sort((p, q) => fMo[q] - fMo[p]);
+    if (moR.length >= 4 && fMo[moR[0]] >= 1.2) ins.push('📈 ' + MN[moR[0] - 1] + ' ' + tr('is the busiest month of the year so far') + ' (+' + Math.round((fMo[moR[0]] - 1) * 100) + '% ' + tr('a day') + ').');
+    // holidays: how much busier the 7 days before them were
+    const pastH = holidaysBetween(D8.addDays(d0, 7), D8.addDays(td, -1)), lift = {};
+    pastH.forEach(x => { const w = []; for (let i = 1; i <= 7; i++) w.push(v(D8.addDays(x.d, -i))); const l = sum(w, y => y) / 7 / avg; (lift[x.n] = lift[x.n] || []).push(l); });
+    const liftOf = n => lift[n] ? sum(lift[n], y => y) / lift[n].length : null;
+    const nextH = holidaysBetween(td, D8.addDays(td, 120));
+    h += '<h3>' + esc(tr('Coming holidays')) + '</h3><div class="sc"><table class="cmp"><tr><th>' + esc(tr('Holiday')) + '</th><th>' + esc(tr('Date')) + '</th><th>' + esc(tr('In')) + '</th><th>' + esc(tr('The week before, last time')) + '</th></tr>' +
+      (nextH.length ? nextH.map(x => { const l = liftOf(x.n); return '<tr><td>' + esc(tr(x.n)) + '</td><td>' + esc(both(x.d)) + '</td><td>' + daysBetween(td, x.d) + ' ' + esc(tr('days')) + '</td><td class="' + (l != null && l >= 1.2 ? 'down' : '') + '">' + (l == null ? '<span class="sub">' + esc(tr('no data yet')) + '</span>' : (l >= 1 ? '+' : '') + Math.round((l - 1) * 100) + '%') + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="sub">' + esc(tr('No holidays in the next 4 months.')) + '</td></tr>') + '</table></div><p class="sub">' + esc(tr('Eid holidays follow the moon and are not counted.')) + '</p>';
+    // forecast for the next 30 days: last 8 weeks by weekday × day of the month × holiday week
+    const rec = days.filter(d => daysBetween(d, td) <= 56), bW = [0, 0, 0, 0, 0, 0, 0], nW = [0, 0, 0, 0, 0, 0, 0]; rec.forEach(d => { const w = new Date(d + 'T12:00').getDay(); bW[w] += v(d); nW[w]++; });
+    const recAvg = rec.length ? sum(rec, v) / rec.length : avg, base = w => nW[w] ? bW[w] / nW[w] : recAvg * fW[w];
+    const F = []; for (let i = 0; i < 30; i++) { const d = D8.addDays(td, i), w = new Date(d + 'T12:00').getDay(), hd = nextH.find(x => { const g = daysBetween(d, x.d); return g >= 1 && g <= 7; });
+      const fd = domOk ? Math.max(.6, Math.min(1.8, fDom[Math.min(dom(d), nM)] || 1)) : 1, fh = hd ? Math.max(1, Math.min(2, liftOf(hd.n) || 1.15)) : 1;
+      F.push({ d, w, e: base(w) * fd * fh, hd }); }
+    const busy = F.filter(x => x.e >= recAvg * 1.3).sort((p, q) => q.e - p.e);
+    h += '<h3>🔮 ' + esc(tr('Next 30 days: expected pieces a day')) + '</h3>' + barChart(F.map((x, i) => i % 5 === 0 ? String(dom(x.d)) : ''), [{ n: tr('Expected pieces'), c: '#127A4E', v: F.map(x => Math.round(x.e)) }]) +
+      '<p class="sub">' + esc(tr('From the last 8 weeks, the day of the week, the day of the month and the week before holidays. A guide, not a promise.')) + '</p>' +
+      (busy.length ? '<div class="card"><h3 style="margin-top:0">👷 ' + esc(tr('Days to plan extra workers')) + '</h3>' + busy.slice(0, 8).sort((p, q) => p.d < q.d ? -1 : 1).map(x => '<div class="list-item"><div class="grow"><b>' + esc(both(x.d)) + '</b>' + (x.hd ? '<div class="sub">' + esc(tr('before')) + ' ' + esc(tr(x.hd.n)) + '</div>' : '') + '</div><span>~' + Math.round(x.e) + ' ' + esc(tr('pcs')) + ' <b class="down">+' + Math.round((x.e / recAvg - 1) * 100) + '%</b></span></div>').join('') + '</div>' : '<p class="sub">' + esc(tr('No day in the next 30 days is expected to be much busier than normal.')) + '</p>');
+    if (busy.length) { const b0 = busy[0]; ins.push('👷 ' + tr('Busiest day coming') + ': ' + both(b0.d) + ' (~' + Math.round(b0.e) + ' ' + tr('pcs') + ', +' + Math.round((b0.e / recAvg - 1) * 100) + '% ' + tr('above a normal day') + (b0.hd ? ', ' + tr('before') + ' ' + tr(b0.hd.n) : '') + ').'); }
+    // is it time to raise prices?
+    const win = (x, y) => { const A = L0.filter(t => { const d = ymdOf(t.tin); return d >= x && d <= y; }), out = L0.filter(t => t.tout && ymdOf(t.tout) >= x && ymdOf(t.tout) <= y), sh = AN.shop === 'all' ? null : +AN.shop;
+      const p = sum(A, pcs), cost = expOf(sh, x, y) + fixedOf(sh, x, y), po = sum(out, pcs); return { p, ppp: p ? sum(A, tot) / p : 0, cpp: po ? cost / po : null }; };
+    const n0 = win(D8.addDays(td, -90), D8.addDays(td, -1)), n1 = win(D8.addDays(td, -180), D8.addDays(td, -91)), enough = n1.p >= 50;
+    const dem = enough ? pct(n0.p, n1.p) : null, pr = enough ? pct(n0.ppp, n1.ppp) : null, co = enough && n0.cpp && n1.cpp ? pct(n0.cpp, n1.cpp) : null;
+    const stale = PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length, peak = busy.length ? Math.round((busy[0].e / recAvg - 1) * 100) : 0;
+    const sig = []; let score = 0;
+    if (dem != null) { sig.push([dem >= 10 ? '🟢' : dem <= -10 ? '🔴' : '⚪', tr('Demand (pieces), last 3 months vs the 3 before'), (dem >= 0 ? '+' : '') + dem + '%']); if (dem >= 10) score++; if (dem <= -10) score -= 2; }
+    if (co != null) { sig.push([co > (pr || 0) + 3 ? '🟢' : '⚪', tr('Cost per piece'), (co >= 0 ? '+' : '') + co + '%']); if (co > (pr || 0) + 3) score++; }
+    if (pr != null) sig.push(['⚪', tr('Price per piece'), (pr >= 0 ? '+' : '') + pr + '%']);
+    sig.push([stale ? '🟢' : '⚪', tr('Prices not changed for 6 months or more'), String(stale)]); if (stale) score++;
+    if (peak >= 30) { sig.push(['🟢', tr('Busiest day coming, above normal'), '+' + peak + '%']); score++; }
+    const up = Math.max(5, Math.min(15, co != null && pr != null ? co - pr : 5));
+    const verdict = !enough ? tr('About 6 months of tickets are needed to judge this well. Watch these signs for now.') : score >= 2 ? tr('A good time to raise prices, by about') + ' ' + Math.round(up) + '%. ' + tr('Raise them a week or two before the busiest days or holidays, when customers need you most.') : score <= -1 ? tr('Hold prices: demand is falling. Bring customers back first (messages, regular-customer offers).') : tr('No strong reason to raise prices now. Check again next month.');
+    h += '<h3>💲 ' + esc(tr('Is it time to raise prices?')) + '</h3><div class="card">' + sig.map(x => '<div class="list-item"><span>' + x[0] + '</span><span class="grow">' + esc(x[1]) + '</span><b>' + esc(x[2]) + '</b></div>').join('') + '<p style="margin:10px 0 0"><b>' + esc(verdict) + '</b></p>' +
+      (peak >= 30 || busy.length ? '<p class="sub" style="margin:6px 0 0">' + esc(tr('On the busiest days you can also use the Express charge (Prices) for customers who want their clothes fast.')) + '</p>' : '') + '</div>';
+    if (enough && score >= 2) ins.push('💲 ' + tr('Signs say prices could go up by about') + ' ' + Math.round(up) + '% (' + tr('see Planning').toLowerCase() + ').');
+    return { h, ins };
+  }
+
   /* Analysis: prices month by month and a business check-up, all worked out from the tickets, expenses and monthly costs */
   function vAnalysis() {
     const k = CASH.k, [a, z] = rRange(k), [pa, pz0] = rRange(rShift(k, -1)), td = today(), partial = td >= a && td <= z, shops = shopIdx(), ks = monthsBack(k, 6);
@@ -981,8 +1126,8 @@
     const perPc = A => { const p = pieces(A); return p ? bill(A) / p : 0; }, perTk = A => A.length ? bill(A) / A.length : 0;
     const f0 = v => money(Math.round(v)), f1 = v => money(Math.round(v * 10) / 10), pc = (x, y) => y ? Math.round(x / y * 100) : 0;
     const stat = (l, v, g, sub) => '<div class="stat"><span>' + esc(tr(l)) + '</span><b>' + v + '</b>' + (g != null ? growth(g) : '') + (sub ? '<small class="sub">' + sub + '</small>' : '') + '</div>';
-    const ins = [];
-    let h = '<p class="sub">' + esc(tr('Worked out from the tickets received in this month, the money that came in, the expenses and the monthly costs.')) + (partial ? ' ' + esc(tr('This month is still running, so it is compared with the same days of last month.')) : '') + '</p>';
+    const OR = vOrders(), PL = vPlan(), ins = OR.ins.concat(PL.ins);
+    let h = OR.h + PL.h + '<p class="sub">' + esc(tr('Worked out from the tickets received in this month, the money that came in, the expenses and the monthly costs.')) + (partial ? ' ' + esc(tr('This month is still running, so it is compared with the same days of last month.')) : '') + '</p>';
 
     /* --- 1. prices --- */
     const xpM = sum(cur, t => num(t.xp) || 0), penM = sum(cur, t => t.pen ? num(t.pen.a) || 0 : 0);
@@ -1476,6 +1621,10 @@
       case 'rcrm': F.rc = null; return render();
       case 'rcadd': if (!t) return; RCFOR = t.id; rcInput.click(); return;
       case 'rcview': if (!t) return; L.open = null; sheet = { k: 'rc', id: t.id }; return renderSheet();
+      case 'anshop': AN.shop = v; return render();
+      case 'anfull': AN.full = +v; return render();
+      case 'anm': AN.m = v; return render();
+      case 'ancum': AN.cum = +v; return render();
       case 'saveprint': return saveTicketForm(true);
       case 'print': if (!t) return; L.open = null; sheet = { k: 'print', id: t.id }; return renderSheet();
       case 'popt': { const ti = $('#ptags'); sheet.o = Object.assign({}, sheet.o || {}, { [b.dataset.k]: v }); if (ti) sheet.o.tags = Math.max(1, Math.min(20, Math.round(num(ti.value)) || 1)); PREF.print = Object.assign(printOpts(), sheet.o); LS.set('lx_pref', PREF); return renderSheet(); }
