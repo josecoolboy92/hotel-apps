@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.google.com https://*.gstatic.com; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co; frame-src https://www.google.com https://maps.google.com">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hotel in Addis Ababa · Rooms and online booking</title>
+<meta name="description" content="Comfortable rooms and suites in Addis Ababa. See the rooms, the services and book online.">
+<meta name="theme-color" content="#12262B">
+<link rel="icon" href="../outreach/icon-192.png">
+<link rel="apple-touch-icon" href="../outreach/icon-192.png">
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#main" id="brand"><span class="mark" aria-hidden="true">H</span><span><b id="hname">Our Hotel</b><small id="htag">Addis Ababa</small></span></a>
+    <nav class="links" aria-label="Sections" id="nav"></nav>
+    <button class="langb" type="button" id="lang" lang="am">አማርኛ</button>
+    <a class="btn gold book-top" href="#book" data-book="">Book now</a>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" id="hero" aria-label="Welcome">
+    <div class="hero-img" id="heroImg" role="img" aria-label="The hotel"></div>
+    <div class="hero-in wrap">
+      <p class="kicker" id="heroKick">Addis Ababa</p>
+      <h1 id="heroTitle">A calm room in the heart of the city</h1>
+      <p class="lead" id="heroLead">Comfortable rooms and suites, hot water all day and a team that looks after you.</p>
+      <form class="quick" id="quick" novalidate>
+        <label>Arrive<input type="date" id="q_from" required></label>
+        <label>Leave<input type="date" id="q_to" required></label>
+        <label>Guests<select id="q_guests"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <button class="btn gold" type="submit">See rooms</button>
+      </form>
+    </div>
+  </section>
+  <div id="content"><p class="wrap loading">Loading…</p></div>
+</main>
+<footer class="foot" id="foot"></footer>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-in" id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<a class="btn gold fab" href="#book" data-book="" id="fab">Book now</a>
+<script src="config.js"></script>
+<script src="../shared/sitecfg.js"></script>
+<script src="../site/site.js"></script>
+</body>
+</html>

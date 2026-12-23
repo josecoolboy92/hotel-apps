@@ -56,7 +56,10 @@ section.s{padding:64px 0 8px}
 @media(min-width:700px){.grid.g2{grid-template-columns:1fr 1fr}.grid.g3{grid-template-columns:1fr 1fr}}
 @media(min-width:1000px){.grid.g3{grid-template-columns:1fr 1fr 1fr}}
 .room{background:var(--surface);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(29,36,38,.08);display:flex;flex-direction:column}
-.room .ph{position:relative;aspect-ratio:4/3;background:var(--night2) center/cover no-repeat}
+.room .phw{position:relative}.room .ph{position:relative;aspect-ratio:4/3;background:var(--night2) center/cover no-repeat}
+.room .roll{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}.room .roll::-webkit-scrollbar{display:none}
+.room .roll .slide{flex:0 0 100%;scroll-snap-align:start;background:var(--night2) center/cover no-repeat}
+.room .count{position:absolute;right:14px;bottom:14px;background:rgba(18,38,43,.82);color:#fff;font-size:13px;padding:5px 10px;border-radius:999px}
 .room .tag{position:absolute;left:14px;top:14px;background:rgba(18,38,43,.82);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px}
 .room .body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:10px;flex:1}
 .room h3{font-size:30px}
@@ -105,3 +108,12 @@ section.s{padding:64px 0 8px}
 .ok{background:var(--ok-bg);color:var(--ok);border-radius:14px;padding:14px;margin-top:12px}
 .note{color:var(--ink2);font-size:14px;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:70;pointer-events:none}.toast div{background:var(--night);color:#fff;padding:12px 18px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.langb{background:transparent;color:#fff;border:1.5px solid rgba(217,179,108,.7);border-radius:999px;min-height:42px;padding:6px 14px;font:600 15px var(--sans);cursor:pointer;margin-left:auto}
+@media(min-width:960px){.langb{margin-left:8px}}
+.book-top{margin-left:8px}
+.about{max-width:70ch;font-size:19px;color:var(--ink)}.about p{margin-bottom:12px}
+details.pol{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}details.pol summary{cursor:pointer;font-weight:600;min-height:32px}details.pol li{color:var(--ink2);margin:6px 0;font-size:15px}
+body.am h1,body.am h2,body.am h3,body.am .brand b,body.am .price b,body.am .quote p{font-family:'Noto Sans Ethiopic',var(--sans);font-weight:600;letter-spacing:0}
+body.am .hero h1{font-size:clamp(32px,6vw,60px);line-height:1.25}body.am .s h2{font-size:clamp(26px,4vw,42px);line-height:1.3}body.am .room h3{font-size:24px}
+@media(max-width:420px){.brand small{display:none}.book-top{padding:8px 12px;font-size:14px}.langb{padding:6px 10px;font-size:14px}}
+body.am .eyebrow,body.am .kicker,body.am .quick label,body.am .brand small{letter-spacing:.5px;text-transform:none}

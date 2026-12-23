@@ -5,14 +5,16 @@
   const BASE = 'https://josecoolboy92.github.io/hotel-apps/';
   async function load() {
     if (X.loading) return; X.loading = true;
-    try { const r = window.PRACTICE ? { ok: true, content: {} } : await rpc('get_outreach_content', { p_user: NET.user, p_pin: NET.pin }); X.c = r && r.ok ? r.content || {} : null; X.err = r && r.ok ? '' : 'That did not load. Check the internet and open this tab again.'; }
+    try { const r = window.PRACTICE ? { ok: true, content: {} } : await rpc('get_outreach_content', { p_user: NET.user, p_pin: NET.pin }); X.c = r && r.ok ? r.content || {} : null; X.photos = r && r.ok ? r.photos || [] : []; X.err = r && r.ok ? '' : 'That did not load. Check the internet and open this tab again.'; }
     catch (e) { X.err = 'No connection. Open this tab again when you are online.'; }
     X.loading = false; render();
   }
   window.viewSite = function () {
     const h = '<h2 class="pg">Website and TV</h2><p class="pgsub">Choose what guests see on the website, the lobby page and the counter TV. Photos, the menu and the lobby words are added in the Outreach app.</p>';
     if (!X.c) { if (!X.err) load(); return h + '<p class="note ' + (X.err ? 'bad' : 'plain') + '">' + (X.err || 'Loading…') + '</p>' + (X.err ? '<button class="btn ghost" data-a="site-reload">Try again</button>' : ''); }
-    return h + HSiteCfg.view(X.c, { base: BASE });
+    return h + HSiteCfg.view(X.c, { base: BASE, photos: X.photos,
+      photoData: id => rpc('public_photo', { p_id: id }),
+      upload: async (file, k) => { if (window.PRACTICE) return { ok: false }; const d = await HScan.shrink(file, { grey: false }); return rpc('add_photo', { p_user: NET.user, p_pin: NET.pin, p_data: d, p_caption: '', p_category: k }); } });
   };
   document.addEventListener('click', e => { if (e.target.closest('[data-a="site-reload"]')) { X.err = ''; load(); render(); } });
   document.addEventListener('submit', async e => {
