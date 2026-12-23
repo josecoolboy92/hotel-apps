@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.4.1';
+  const VERSION = '2.5.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -146,7 +146,7 @@
       try {
         await this.push(); await this.pull();
         if (isAdmin()) await Migrate.check();
-        this.state = 'ok'; this.err = '';
+        this.state = 'ok'; this.err = ''; rcSync();
       } catch (e) { this.state = e && e.auth ? 'auth' : 'offline'; this.err = String(e && e.message || e); }
       this.busy = false; pill();
       if (this.again) { this.again = false; this.soon(); }
@@ -294,7 +294,12 @@
     if (tab === 'list') renderListBody(); else render();
   }
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
-  const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><input type="date" ' + attr + ' value="' + esc(val || '') + '"><span class="datee" data-et-for>' + (val ? esc(D8.etText(val, true) + ' · ' + D8.euText(val, true)) : '') + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
+  /* how far a date is from today, in words: today, tomorrow, in 3 days, yesterday, 2 days ago */
+  const relDay = v => { if (!/^\d{4}-\d\d-\d\d$/.test(v || '')) return ''; const n = Math.round((Date.parse(v + 'T12:00') - Date.parse(today() + 'T12:00')) / 864e5);
+    return n === 0 ? tr('today') : n === 1 ? tr('tomorrow') : n === -1 ? tr('yesterday') : n > 1 ? tr('in') + ' ' + n + ' ' + tr('days') : -n + ' ' + tr('days ago'); };
+  const dateText = v => v ? D8.etText(v, true) + ' · ' + D8.euText(v, true) + ' · ' + relDay(v) : '';
+  /* a date box with ‹ › to move one day back or forward, so the default date can be changed without opening the calendar */
+  const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><span class="dstep"><button type="button" data-a="dstep" data-v="-1" aria-label="' + esc(tr('One day earlier')) + '">‹</button><input type="date" ' + attr + ' value="' + esc(val || '') + '"><button type="button" data-a="dstep" data-v="1" aria-label="' + esc(tr('One day later')) + '">›</button></span><span class="datee" data-et-for>' + esc(dateText(val)) + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
   const BANKS = ['CBE', 'BOA', 'Awash', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
   const PML = { cash: 'Cash in hand', tele: 'Telebirr', bank: 'Bank' };
   const pmSel = (id, y, b) => '<div class="g2" style="margin-top:8px"><select id="' + id + 'y" data-pm aria-label="' + esc(tr('Payment method')) + '">' + Object.keys(PML).map(k => '<option value="' + k + '"' + ((y || 'cash') === k ? ' selected' : '') + '>' + esc(tr(PML[k])) + '</option>').join('') + '</select>' +
@@ -337,7 +342,8 @@
         '<button class="btn ghost sm" type="button" data-a="addrow" style="margin-top:8px">+ ' + esc(tr('Add item')) + '</button>' + (PR.length ? '' : '<p class="sub">' + esc(tr('Tip: add your prices in the Prices tab, then the price fills in by itself.')) + '</p>');
     }
     h += '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
-      '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><textarea data-k="nt" maxlength="200" rows="2" placeholder="' + esc(tr('e.g. delicate silk, stain on collar')) + '">' + esc(F.nt) + '</textarea></label>';
+      '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><textarea data-k="nt" maxlength="200" rows="2" placeholder="' + esc(tr('e.g. delicate silk, stain on collar')) + '">' + esc(F.nt) + '</textarea></label>' +
+      '<div class="rcbox">' + (F.rc ? '<img class="rcthumb" alt="' + esc(tr('Paper receipt')) + '" src="data:image/jpeg;base64,' + F.rc.th + '"><span class="grow sub">🧾 ' + esc(tr('Receipt scanned')) + ' · ' + F.rc.kb + ' KB</span><button type="button" class="btn ghost sm" data-a="rcrm">' + esc(tr('Remove')) + '</button>' : '<button type="button" class="btn ghost wide" data-a="rcscan">📷 ' + esc(tr(ed ? 'Scan the paper receipt' : 'Scan the paper receipt (optional)')) + '</button>') + '</div>';
     if (!ed) h += '<label class="f"><span class="l">' + esc(tr(F.kind === 'open' ? 'Already paid (optional)' : 'Paid now (optional)')) + '</span><input data-k="pre" inputmode="decimal" autocomplete="off" value="' + esc(F.pre) + '"></label>' + pmSel('fp', F.py, F.pb);
     h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + (xpPct(o[0]) ? ' <small>+' + xpPct(o[0]) + '%</small>' : '') + '</button>').join('') + '</div>' +
       dateField('Delivery date', 'data-k="due"', F.due);
@@ -377,12 +383,14 @@
       const tt = JSON.parse(JSON.stringify(t));
       Object.assign(tt, { no, c: F.c.trim(), ph: F.ph.trim(), sv: F.sv, star: F.star ? 1 : 0, nt: F.nt.trim().slice(0, 200), it, bulk });
       if (!bulk) delete tt.bulk; if (xp) tt.xp = xp; else delete tt.xp;
+      if (F.rc && (!tt.rc || tt.rc.id !== F.rc.id)) { tt.rc = F.rc; lg(tt, 'receipt scanned', F.rc.kb + ' KB'); rcLink(F.rc.id, tt); } else if (!F.rc && tt.rc) delete tt.rc;
       if (tt.rw) tt.rw.due = F.due; else tt.due = F.due; lg(tt, 'edited'); saveTicket(tt);
       F = blank(); tab = 'list'; L.q = no; toast(tr('Ticket updated')); return render();
     }
     const t = { id: now.toString(36) + Math.random().toString(36).slice(2, 7), s: +F.s, no, c: F.c.trim(), ph: F.ph.trim(), it, tin: now, due: F.due, due0: F.due, pay: [], by: AUTH.name };
     if (bulk) t.bulk = bulk; if (F.sv) t.sv = F.sv; if (xp) t.xp = xp; if (F.star) t.star = 1; if (F.nt.trim()) t.nt = F.nt.trim().slice(0, 200);
     if (F.kind === 'open') { t.op = true; if (F.st === 'ready') t.twash = now; }
+    if (F.rc) { t.rc = F.rc; rcLink(F.rc.id, t); }
     if (pre) t.pay.push(Object.assign({ t: now, a: r2(pre), k: F.kind === 'open' ? 'open' : 'pre', by: AUTH.name }, pmRead('fp')));
     lg(t, 'received'); saveTicket(t);
     const keep = { s: F.s, kind: F.kind, mode: F.mode }; F = Object.assign(blank(), keep); PREF.mode = F.mode; LS.set('lx_pref', PREF);
@@ -528,6 +536,7 @@
     if (s !== 'void') {
       if (b > 0 && s !== 'out') acts += btn('ghost', 'p-col', 'Take payment', t);
       if (t.ph) acts += '<button type="button" class="btn sm ghost" data-a="msg" data-id="' + esc(t.id) + '">' + IC.msg + esc(tr('Message')) + '</button>';
+      acts += t.rc ? '<button type="button" class="btn sm ghost" data-a="rcview" data-id="' + esc(t.id) + '">🧾 ' + esc(tr('Receipt')) + '</button>' : '<button type="button" class="btn sm ghost" data-a="rcadd" data-id="' + esc(t.id) + '">📷 ' + esc(tr('Scan receipt')) + '</button>';
       if (!PREF.noPrint) acts += '<button type="button" class="btn sm ghost" data-a="print" data-id="' + esc(t.id) + '">🖨 ' + esc(tr('Print')) + '</button>';
       acts += btn('ghost', 'edit', 'Edit', t);
       if (isAdmin() && (t.pay || []).length) acts += btn('ghost', 'p-pay', 'Payments', t);
@@ -585,6 +594,87 @@
       N.forEach(n => { const ch = []; if (n.p.a !== n.a) ch.push(n.p.a + '→' + n.a); if ((n.p.y || '') !== (n.m.y || '') || (n.p.b || '') !== (n.m.b || '')) ch.push((n.p.y || '-') + '→' + (n.m.y || '-')); if (ch.length) { n.p.a = r2(n.a); delete n.p.y; delete n.p.b; Object.assign(n.p, n.m); lg(c, 'payment changed', ch.join(', ')); } });
       return done(tr('Payments saved'));
     }
+  }
+
+  /* ---------- Scanned paper receipts: a small grey photo kept on the phone and on the server ---------- */
+  const IDB = {
+    db: null,
+    open() { if (this.db) return Promise.resolve(this.db); return new Promise((ok, no) => { if (!window.indexedDB) return no(new Error('no idb')); const r = indexedDB.open('lx_img', 1); r.onupgradeneeded = () => r.result.createObjectStore('img', { keyPath: 'id' }); r.onsuccess = () => { this.db = r.result; ok(this.db); }; r.onerror = () => no(r.error); }); },
+    async tx(mode, fn) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('img', mode), st = t.objectStore('img'), q = fn(st); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); },
+    get(id) { return this.tx('readonly', s => s.get(id)).catch(() => null); },
+    put(rec) { return this.tx('readwrite', s => s.put(rec)); },
+    all() { return this.tx('readonly', s => s.getAll()).catch(() => []); }
+  };
+  /* photo → grey, cleaned-up JPEG of at most about 250 KB, long side up to 1400 px (enough to read handwriting) */
+  async function shrinkReceipt(file) {
+    if (!file || !/^image\//.test(file.type || 'image/')) throw new Error('not an image');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('bad image')); i.src = url; });
+      let max = 1400, out = null;
+      for (let round = 0; round < 4 && !out; round++, max = Math.round(max * 0.8)) {
+        const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+        const id = cx.getImageData(0, 0, w, h), p = id.data, hist = new Uint32Array(256);
+        for (let i = 0; i < p.length; i += 4) { const g = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; p[i] = g; hist[g]++; }
+        // stretch from the darkest 1% to the lightest 1% so faded ink and grey paper become clear
+        let lo = 0, hi = 255, acc = 0; const n = w * h; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.01) { lo = v; break; } } acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.01) { hi = v; break; } }
+        const rg = Math.max(30, hi - lo);
+        for (let i = 0; i < p.length; i += 4) { const v = Math.max(0, Math.min(255, Math.round((p[i] - lo) * 255 / rg))); p[i] = p[i + 1] = p[i + 2] = v; }
+        cx.putImageData(id, 0, 0);
+        for (let q = 0.62; q >= 0.32; q -= 0.1) { const d = cv.toDataURL('image/jpeg', q); if (d.length <= 340000) { out = { b64: d.slice(d.indexOf(',') + 1), w, h }; break; } }
+        if (out) { const tc = document.createElement('canvas'), ts = 160 / Math.max(w, h); tc.width = Math.round(w * ts); tc.height = Math.round(h * ts); tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height); const td = tc.toDataURL('image/jpeg', 0.6); out.th = td.slice(td.indexOf(',') + 1); }
+      }
+      if (!out) throw new Error('too big');
+      out.kb = Math.round(out.b64.length * 3 / 4 / 1024);
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  /* ties a photo scanned on the form to its saved ticket, then sends it */
+  async function rcLink(id, t) { const r = await IDB.get(id); if (r) { r.tid = t.id; r.s = t.s; await IDB.put(r); } rcSync(); }
+  let rcBusy = false;
+  async function rcSync() {
+    if (rcBusy || !AUTH || !navigator.onLine) return; rcBusy = true;
+    try {
+      const L = (await IDB.all()).filter(r => !r.sent && r.tid);
+      for (const r of L) {
+        let res; try { res = await rpc('lx_img_put', { p_user: AUTH.user, p_pin: AUTH.pin, p_id: r.id, p_store: r.s, p_tid: r.tid, p_data: r.b64 }, 60000); } catch (e) { break; } // not reachable yet (or the server is not updated): try again later
+        if (res && res.ok) { r.sent = Date.now(); await IDB.put(r); }
+        else if (res && /wrong|locked|unknown/.test(res.error || '')) break;
+      }
+    } finally { rcBusy = false; }
+  }
+  async function rcLoad(id, s) {
+    const r = await IDB.get(id); if (r && r.b64) return r.b64;
+    if (!navigator.onLine) return null;
+    try { const res = await rpc('lx_img_get', { p_user: AUTH.user, p_pin: AUTH.pin, p_id: id }, 40000); if (res && res.ok && res.data) { await IDB.put({ id, b64: res.data, s, sent: Date.now(), tid: res.tid || '' }); return res.data; } } catch (e) {}
+    return null;
+  }
+  let RCFOR = null; // 'form' or a ticket id
+  const rcInput = document.createElement('input'); rcInput.type = 'file'; rcInput.accept = 'image/*'; rcInput.setAttribute('capture', 'environment'); rcInput.hidden = true; rcInput.id = 'rcfile'; document.body.appendChild(rcInput);
+  rcInput.addEventListener('change', async () => {
+    const f = rcInput.files && rcInput.files[0], target = RCFOR; rcInput.value = ''; if (!f) return;
+    toast(tr('Making the receipt photo smaller…'), 6000);
+    let o; try { o = await shrinkReceipt(f); } catch (e) { return toast(tr('This photo could not be read. Try again.')); }
+    const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), meta = { id, w: o.w, h: o.h, kb: o.kb, t: Date.now(), th: o.th };
+    if (target === 'form') {
+      await IDB.put({ id, b64: o.b64, s: F.s, tid: '', sent: 0 }); F.rc = meta; toast(tr('Receipt scanned') + ' · ' + o.kb + ' KB'); render(); return;
+    }
+    const t = T.find(x => x.id === target); if (!t) return;
+    await IDB.put({ id, b64: o.b64, s: t.s, tid: t.id, sent: 0 });
+    const c = JSON.parse(JSON.stringify(t)); c.rc = meta; lg(c, 'receipt scanned', o.kb + ' KB'); saveTicket(c); toast(tr('Receipt scanned') + ' · ' + o.kb + ' KB'); render(); rcSync();
+  });
+  function vRcSheet(t) {
+    return '<div class="hd"><h2>🧾 ' + esc(tr('Paper receipt')) + ' #' + esc(t.no) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' +
+      '<p class="sub">' + esc(short(ymdOf(t.rc.t))) + ' ' + D8.time(t.rc.t) + ' · ' + (t.rc.kb || '?') + ' KB</p>' +
+      '<div class="rcview" id="rcview"><p class="sub">' + esc(tr('Loading…')) + '</p></div>' +
+      '<div class="row" style="margin-top:10px"><button type="button" class="btn ghost sm" data-a="rcadd" data-id="' + esc(t.id) + '">📷 ' + esc(tr('Scan again')) + '</button><a class="btn ghost sm" id="rcdl" hidden download="receipt-' + esc(t.no) + '.jpg">' + IC.dl + esc(tr('Save the photo')) + '</a></div>';
+  }
+  async function fillRcSheet(t) {
+    const b = await rcLoad(t.rc.id, t.s), box = $('#rcview'); if (!box || !sheet || sheet.k !== 'rc' || sheet.id !== t.id) return;
+    if (!b) { box.innerHTML = '<p class="sub">' + esc(tr(navigator.onLine ? 'The photo is not on the server yet. It is still on the phone that scanned it and will upload from there.' : 'You are offline. The photo will show when the internet is back.')) + '</p>'; return; }
+    const src = 'data:image/jpeg;base64,' + b; box.innerHTML = '<img alt="' + esc(tr('Paper receipt')) + ' #' + esc(t.no) + '" src="' + src + '">';
+    const dl = $('#rcdl'); if (dl) { dl.href = src; dl.hidden = false; }
   }
 
   /* ---------- Printing: receipt and bag tags ---------- */
@@ -832,13 +922,14 @@
     const adm = isAdmin();
     let h = '<h1>' + esc(tr(adm ? 'Cash and reports' : 'Cash')) + '</h1>';
     if (adm) {
-      h += '<div class="seg" role="group" aria-label="' + esc(tr('Report')) + '">' + [['money', 'Money'], ['work', 'Work'], ['costs', 'Monthly costs']].map(x => '<button type="button" data-a="cv" data-v="' + x[0] + '" aria-pressed="' + (CV === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>';
+      h += '<div class="seg" role="group" aria-label="' + esc(tr('Report')) + '">' + [['money', 'Money'], ['analysis', 'Analysis'], ['work', 'Work'], ['costs', 'Monthly costs']].map(x => '<button type="button" data-a="cv" data-v="' + x[0] + '" aria-pressed="' + (CV === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>';
       if (CV !== 'costs') {
         if (!CASH.k || (CASH.k[0] === 'E') !== (RCAL() === 'et')) CASH.k = rKey(D8.monthKey(today(), RCAL()));
         h += '<div class="row" style="margin-top:10px"><button type="button" class="ib" data-a="cashm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(CASH.k)) + (CASH.k[0] === 'E' && +CASH.k.slice(-2) === 12 ? ' + ' + esc(D8.etMonthName(13)) : '') + '</b><button type="button" class="ib" data-a="cashm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
           '<div class="chips" role="group" aria-label="' + esc(tr('Calendar')) + '" style="justify-content:center;margin-top:6px"><button type="button" data-a="rcal" data-v="et" aria-pressed="' + (RCAL() === 'et') + '">' + esc(tr('Ethiopian months')) + '</button><button type="button" data-a="rcal" data-v="eu" aria-pressed="' + (RCAL() === 'eu') + '">' + esc(tr('European months')) + '</button></div>';
       }
       if (CV === 'work') return h + vWork();
+      if (CV === 'analysis') return h + vAnalysis();
       if (CV === 'costs') return h + vCosts();
       h += vMoney();
     } else {
@@ -878,6 +969,99 @@
     ['rent', 'staff', 'bill'].forEach(t => { const v = fixedOf(null, a, z, t); if (v) cats[{ rent: 'Rent', staff: 'Salaries', bill: 'Monthly bills' }[t]] = v; });
     if (Object.keys(cats).length) { const cm = Math.max(...Object.values(cats)); h += '<h3>' + esc(tr('Where the money went')) + '</h3><div class="chart">' + Object.entries(cats).sort((x, y) => y[1] - x[1]).map(([c, v]) => '<div class="hbar"><span>' + esc(tr(c)) + '</span><span class="tr"><i style="width:' + Math.round(v / cm * 100) + '%;background:var(--warn)"></i></span><b>' + esc(money(v)) + '</b></div>').join('') + '</div>'; }
     return h;
+  }
+
+  /* Analysis: prices month by month and a business check-up, all worked out from the tickets, expenses and monthly costs */
+  function vAnalysis() {
+    const k = CASH.k, [a, z] = rRange(k), [pa, pz0] = rRange(rShift(k, -1)), td = today(), partial = td >= a && td <= z, shops = shopIdx(), ks = monthsBack(k, 6);
+    const pz = partial && D8.addDays(pa, daysBetween(a, td)) < pz0 ? D8.addDays(pa, daysBetween(a, td)) : pz0;
+    const L0 = T.filter(t => !t.vd && !t.op), inR = (t, x, y) => { const d = ymdOf(t.tin); return d >= x && d <= y; };
+    const M = (x, y) => L0.filter(t => inR(t, x, y)), cur = M(a, z), prev = M(pa, pz);
+    const bill = A => sum(A, tot), pieces = A => sum(A, pcs);
+    const perPc = A => { const p = pieces(A); return p ? bill(A) / p : 0; }, perTk = A => A.length ? bill(A) / A.length : 0;
+    const f0 = v => money(Math.round(v)), f1 = v => money(Math.round(v * 10) / 10), pc = (x, y) => y ? Math.round(x / y * 100) : 0;
+    const stat = (l, v, g, sub) => '<div class="stat"><span>' + esc(tr(l)) + '</span><b>' + v + '</b>' + (g != null ? growth(g) : '') + (sub ? '<small class="sub">' + sub + '</small>' : '') + '</div>';
+    const ins = [];
+    let h = '<p class="sub">' + esc(tr('Worked out from the tickets received in this month, the money that came in, the expenses and the monthly costs.')) + (partial ? ' ' + esc(tr('This month is still running, so it is compared with the same days of last month.')) : '') + '</p>';
+
+    /* --- 1. prices --- */
+    const xpM = sum(cur, t => num(t.xp) || 0), penM = sum(cur, t => t.pen ? num(t.pen.a) || 0 : 0);
+    const pp = perPc(cur), ppP = perPc(prev), pt = perTk(cur), ptP = perTk(prev);
+    // each item and service actually charged, compared with the price list and with last month
+    const norm = s => String(s || '').trim().toLowerCase(), listP = (n, s) => { const p = PR.find(x => x.name.toLowerCase() === n); if (!p) return null; const v = s === 'i' ? p.pi : s === 'd' ? p.pd : p.price; return v == null || v === '' ? null : num(v); };
+    const itemStats = A => { const o = {}; A.forEach(t => { if (t.bulk) return; (t.it || []).forEach(i => { const n = norm(i.d); if (!n) return; const s = i.k || 'w', key = n + '|' + s, q = num(i.q) || 0; const r = o[key] || (o[key] = { n: i.d.trim(), s, q: 0, m: 0, below: 0 }); r.q += q; r.m += q * (num(i.p) || 0); const lp = listP(n, s); if (lp != null && num(i.p) < lp - 0.005) r.below += q; }); }); return o; };
+    const IS = itemStats(cur), ISP = itemStats(prev), items = Object.entries(IS).map(([key, r]) => Object.assign(r, { key, avg: r.q ? r.m / r.q : 0, pavg: ISP[key] && ISP[key].q ? ISP[key].m / ISP[key].q : null, lp: listP(norm(r.n), r.s) })).sort((x, y) => y.m - x.m);
+    const belowQ = sum(items, r => r.below), belowLoss = sum(items, r => r.below && r.lp != null ? r.below * r.lp - (r.m / r.q) * r.below : 0);
+    h += '<h2>💲 ' + esc(tr('Prices this month')) + '</h2><div class="stats">' + stat('Average ticket', esc(f0(pt)), pct(pt, ptP)) + stat('Average price per piece', esc(f1(pp)), pct(pp, ppP)) +
+      stat('Express charges', esc(f0(xpM))) + stat('Penalties', esc(f0(penM))) + (belowQ ? stat('Charged below the price list', belowQ + ' ' + esc(tr('pcs')), null, esc(tr('about')) + ' ' + esc(f0(belowLoss)) + ' ' + esc(tr('less'))) : '') + '</div>';
+    h += '<h3>' + esc(tr('Average price per piece, month by month')) + '</h3>' + lineChart(ks, shops.map(i => ({ n: shopName(i), c: COL[i % COL.length], v: ks.map(m => { const [x, y] = rRange(m); return Math.round(perPc(M(x, y).filter(t => t.s === i))); }) })));
+    if (items.length) h += '<h3>' + esc(tr('What each item really sold for')) + '</h3><p class="sub">' + esc(tr('Only tickets entered item by item. Red means it was sold below the price list.')) + '</p><div class="sc"><table><tr><th>' + esc(tr('Item')) + '</th><th>' + esc(tr('Pieces')) + '</th><th>' + esc(tr('Price list')) + '</th><th>' + esc(tr('Average charged')) + '</th><th>' + esc(tr('Last month')) + '</th><th>' + esc(tr('Money')) + '</th></tr>' +
+      items.slice(0, 20).map(r => '<tr><td>' + U(r.n) + (r.s !== 'w' ? ' <small class="sub">' + esc(svcName(r.s)) + '</small>' : '') + '</td><td>' + r.q + '</td><td>' + (r.lp == null ? '—' : esc(money(r.lp))) + '</td><td class="' + (r.lp != null && r.avg < r.lp - 0.005 ? 'down' : '') + '">' + esc(f1(r.avg)) + '</td><td>' + (r.pavg == null ? '—' : esc(f1(r.pavg)) + ' ' + growth(pct(r.avg, r.pavg))) + '</td><td>' + esc(f0(r.m)) + '</td></tr>').join('') + '</table></div>';
+    // money by service
+    const svM = { w: 0, i: 0, d: 0, b: 0 }; cur.forEach(t => { if (t.bulk) { svM.b += num(t.bulk.a) || 0; return; } (t.it || []).forEach(i => { svM[i.k && svM[i.k] != null ? i.k : 'w'] += (num(i.q) || 0) * (num(i.p) || 0); }); });
+    const svL = [['w', svcName('w')], ['i', svcName('i')], ['d', svcName('d')], ['b', tr('Total-only tickets')]].filter(x => svM[x[0]] > 0), svT = sum(svL, x => svM[x[0]]);
+    if (svT) h += '<h3>' + esc(tr('Money by service')) + '</h3><div class="chart">' + svL.map((x, j) => '<div class="hbar"><span>' + esc(x[1]) + '</span><span class="tr"><i style="width:' + pc(svM[x[0]], svT) + '%;background:' + COL[j] + '"></i></span><span><b>' + pc(svM[x[0]], svT) + '%</b> <small class="sub">' + esc(f0(svM[x[0]])) + '</small></span></div>').join('') + '</div>';
+    // price list changes made in this month
+    const ch = []; PR.forEach(p => { const hs = (p.h || []).concat([{ t: p.t, p: p.price, pi: p.pi, pd: p.pd, now: 1 }]); for (let j = 1; j < hs.length; j++) { const d = ymdOf(hs[j].t); if (d < a || d > z) continue; ['p', 'pi', 'pd'].forEach((f, n) => { const o = hs[j - 1][f], v = hs[j][f]; if (v != null && v !== '' && (o == null || o === '' || num(o) !== num(v))) ch.push({ d, n: p.name, s: ['w', 'i', 'd'][n], o: o == null || o === '' ? null : num(o), v: num(v) }); }); } });
+    if (ch.length) h += '<h3>' + esc(tr('Price changes this month')) + '</h3><div class="card">' + ch.sort((x, y) => x.d < y.d ? -1 : 1).map(c => '<div class="list-item"><div class="grow"><b>' + U(c.n) + '</b> · ' + esc(svcName(c.s)) + '<div class="sub">' + esc(short(c.d)) + '</div></div><span>' + (c.o == null ? esc(tr('new')) + ' → <b>' + esc(money(c.v)) + '</b>' : esc(money(c.o)) + ' → <b>' + esc(money(c.v)) + '</b> ' + growth(pct(c.v, c.o))) + '</span></div>').join('') + '</div>';
+    if (pct(pp, ppP) != null && Math.abs(pct(pp, ppP)) >= 5) ins.push((pp > ppP ? '📈 ' : '📉 ') + tr('Average price per piece') + ' ' + (pp > ppP ? tr('went up') : tr('went down')) + ' ' + Math.abs(pct(pp, ppP)) + '% (' + f1(ppP) + ' → ' + f1(pp) + ').');
+    if (belowQ) ins.push('⚠️ ' + belowQ + ' ' + tr('pieces were charged below the price list, about') + ' ' + f0(belowLoss) + ' ' + tr('less') + '.');
+
+    /* --- 2. money health --- */
+    const ci = cashIn(null, a, z), cip = cashIn(null, pa, pz), ex = expOf(null, a, z), fx = fixedOf(null, a, z), pr = ci - ex - fx, outP = sum(L0.filter(t => t.tout && ymdOf(t.tout) >= a && ymdOf(t.tout) <= z), pcs);
+    const billed = bill(cur), paidOn = sum(cur, paid), dim = daysBetween(a, z) + 1, el = partial ? daysBetween(a, td) + 1 : dim, fc = partial && el > 2 ? ci / el * dim : null;
+    const margin = ci > 0 ? Math.round(pr / ci * 100) : null, cpp = outP ? (ex + fx) / outP : null, varPc = outP ? ex / outP : 0, be = pp > varPc ? Math.ceil(fx / (pp - varPc)) : null;
+    h += '<h2>🩺 ' + esc(tr('Money health')) + '</h2><div class="stats">' + stat('Profit margin', margin == null ? '—' : '<span class="' + (margin >= 0 ? 'up' : 'down') + '">' + margin + '%</span>', null, esc(tr('of the cash that came in'))) +
+      stat('Collected from this month’s tickets', pc(paidOn, billed) + '%', null, esc(f0(paidOn)) + ' / ' + esc(f0(billed))) +
+      (fc != null ? stat('Expected by month end', esc(f0(fc)), pct(fc, cashIn(null, pa, pz0)), esc(tr('if the pace stays the same'))) : '') +
+      stat('Cost per piece handed over', cpp == null ? '—' : esc(f1(cpp)), null, esc(tr('expenses and monthly costs'))) +
+      (be ? stat('Break-even', be.toLocaleString('en-US') + ' ' + esc(tr('pcs')), null, esc(tr('pieces a month to cover the monthly costs')) + (outP ? ' · ' + esc(tr('now')) + ' ' + outP : '')) : '') + '</div>';
+    // unpaid money by age
+    const ow = L0.filter(t => bal(t) > 0.005), age = t => daysBetween(ymdOf(t.tout || t.tin), td), B4 = [['Up to 30 days', 0, 30], ['31 to 90 days', 31, 90], ['Over 90 days', 91, 1e9]];
+    const owB = B4.map(b => { const A = ow.filter(t => t.tout && age(t) >= b[1] && age(t) <= b[2]); return { l: b[0], n: A.length, v: sum(A, bal) }; }), owIn = ow.filter(t => !t.tout), owT = sum(ow, bal);
+    h += '<h3>' + esc(tr('Money still owed')) + ' · ' + esc(f0(owT)) + '</h3><div class="sc"><table><tr><th>' + esc(tr('Handed over, not fully paid')) + '</th><th>' + esc(tr('Tickets')) + '</th><th>' + esc(tr('Owed')) + '</th></tr>' + owB.map(b => '<tr><td>' + esc(tr(b.l)) + '</td><td>' + b.n + '</td><td class="' + (b.l === 'Over 90 days' && b.v ? 'down' : '') + '">' + esc(f0(b.v)) + '</td></tr>').join('') +
+      '<tr><td>' + esc(tr('Still in the shop (balance to collect at handover)')) + '</td><td>' + owIn.length + '</td><td>' + esc(f0(sum(owIn, bal))) + '</td></tr></table></div>';
+    if (owB[2].v > 0) ins.push('⚠️ ' + f0(owB[2].v) + ' ' + tr('is owed on clothes handed over more than 90 days ago') + ' (' + owB[2].n + ' ' + tr('tickets') + ').');
+    // how the money comes in, month by month
+    const pm = ks.map(m => { const [x, y] = rRange(m), o = { c: 0, t: 0, b: 0 }; T.forEach(t => (t.pay || []).forEach(p => { if (p.k === 'open') return; const d = ymdOf(p.t); if (d < x || d > y) return; o[p.y === 'tele' ? 't' : p.y === 'bank' ? 'b' : 'c'] += num(p.a) || 0; })); return o; });
+    h += '<h3>' + esc(tr('Cash in hand, Telebirr and banks, month by month')) + '</h3>' + lineChart(ks, [{ n: tr('Cash in hand'), c: '#127A4E', v: pm.map(o => o.c) }, { n: 'Telebirr', c: '#0E5EA8', v: pm.map(o => o.t) }, { n: tr('Bank'), c: '#7C3AED', v: pm.map(o => o.b) }]);
+    if (fc != null) ins.push('🔮 ' + tr('At this pace the month will end at about') + ' ' + f0(fc) + (cashIn(null, pa, pz0) ? ' (' + tr('last month') + ' ' + f0(cashIn(null, pa, pz0)) + ')' : '') + '.');
+    if (pct(ci, cip) != null) ins.push((ci >= cip ? '✅ ' : '🔻 ') + tr('Cash in is') + ' ' + (ci >= cip ? tr('up') : tr('down')) + ' ' + Math.abs(pct(ci, cip)) + '% ' + tr(partial ? 'vs the same days last month' : 'vs last month') + '.');
+    if (margin != null && margin < 15) ins.push('💡 ' + tr('Profit margin is') + ' ' + margin + '%. ' + tr('Check the biggest costs under “Where the money went” in Money.'));
+
+    /* --- 3. customers --- */
+    const B = book(), first = c => ymdOf(c.first), seenIn = c => c.T.some(t => inR(t, a, z));
+    const act = B.filter(seenIn), nw = act.filter(c => first(c) >= a), ret = act.length - nw.length, lost = B.filter(c => c.n >= 2 && daysBetween(ymdOf(c.last), td) > 90);
+    const topC = act.map(c => ({ c, v: sum(c.T.filter(t => inR(t, a, z)), tot) })).sort((x, y) => y.v - x.v).slice(0, 8);
+    h += '<h2>👥 ' + esc(tr('Customers')) + '</h2><div class="stats">' + stat('Customers this month', String(act.length)) + stat('New customers', String(nw.length)) + stat('Came back', act.length ? pc(ret, act.length) + '%' : '—', null, ret + ' ' + esc(tr('returning'))) + stat('May have stopped coming', String(lost.length), null, esc(tr('came 2+ times, not seen for 3 months'))) + '</div>';
+    if (topC.length) h += '<h3>' + esc(tr('Best customers this month')) + '</h3><div class="card">' + topC.map((x, n) => '<div class="list-item"><div class="grow"><b>' + (n + 1) + '. ' + U(x.c.name || tr('No name')) + '</b><div class="sub">' + (x.c.ph ? esc(x.c.ph) + ' · ' : '') + x.c.n + ' ' + esc(tr('visits')) + '</div></div><b>' + esc(f0(x.v)) + '</b></div>').join('') + '</div>';
+    if (act.length >= 10) ins.push('👥 ' + pc(ret, act.length) + '% ' + tr('of this month’s customers had come before') + '; ' + nw.length + ' ' + tr('are new') + '.');
+    if (lost.length) ins.push('📞 ' + lost.length + ' ' + tr('regular customers have not come for 3 months. A message could bring them back (Tickets → Customers).'));
+
+    /* --- 4. busy days and hours --- */
+    const wd = [0, 0, 0, 0, 0, 0, 0], hr = {}; cur.forEach(t => { const d = new Date(t.tin); wd[d.getDay()] += pcs(t); const hh = d.getHours(); hr[hh] = (hr[hh] || 0) + 1; });
+    const WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], order = [1, 2, 3, 4, 5, 6, 0];
+    if (cur.length) {
+      h += '<h2>📅 ' + esc(tr('Busy days and hours')) + '</h2><p class="sub">' + esc(tr('Pieces taken in on each day of the week, and tickets taken in each hour. Useful for planning workers.')) + '</p>' +
+        barChart(order.map(i => tr(WDN[i]).slice(0, 3)), [{ n: tr('Pieces taken in'), c: '#0E5EA8', v: order.map(i => wd[i]) }]);
+      const hrs = Object.keys(hr).map(Number).sort((x, y) => x - y), h0 = Math.max(6, hrs[0] || 7), h1 = Math.min(22, hrs[hrs.length - 1] || 20), HL = []; for (let i = h0; i <= h1; i++) HL.push(i);
+      if (HL.length > 1) h += barChart(HL.map(i => (i % 12 || 12) + (i < 12 ? 'a' : 'p')), [{ n: tr('Tickets taken in'), c: '#C2410C', v: HL.map(i => hr[i] || 0) }]);
+      const bd = order.slice().sort((x, y) => wd[y] - wd[x])[0], qd = order.slice().sort((x, y) => wd[x] - wd[y])[0];
+      ins.push('📅 ' + tr(WDN[bd]) + ' ' + tr('is the busiest day') + '; ' + tr(WDN[qd]) + ' ' + tr('is the quietest') + '.');
+    }
+
+    /* --- 5. speed and quality --- */
+    const sq = shops.map(i => { const A = cur.filter(t => t.s === i), back = A.filter(t => t.twash), due = back.filter(t => t.due0 || t.due), onT = due.filter(t => ymdOf(t.twash) <= (t.due0 || t.due)), rw = A.filter(t => (t.lg || []).some(e => e.a === 'returned for rewash') || t.rw), col = L0.filter(t => t.s === i && t.tout && t.twash && ymdOf(t.tout) >= a && ymdOf(t.tout) <= z);
+      return { i, n: A.length, wash: back.length ? sum(back, t => (t.twash - t.tin) / 864e5) / back.length : null, on: due.length ? pc(onT.length, due.length) : null, rw: A.length ? pc(rw.length, A.length) : null, coll: col.length ? sum(col, t => Math.max(0, t.tout - t.twash) / 864e5) / col.length : null }; });
+    const d1 = v => v == null ? '—' : (Math.round(v * 10) / 10) + ' ' + tr('days');
+    h += '<h2>⏱ ' + esc(tr('Speed and quality')) + '</h2><div class="sc"><table><tr><th>' + esc(tr('Shop')) + '</th><th>' + esc(tr('Tickets')) + '</th><th>' + esc(tr('Days at wash')) + '</th><th>' + esc(tr('Ready on time')) + '</th><th>' + esc(tr('Sent back for rewash')) + '</th><th>' + esc(tr('Days until collected')) + '</th></tr>' +
+      sq.map(x => '<tr><td>' + esc(shopName(x.i)) + '</td><td>' + x.n + '</td><td>' + esc(d1(x.wash)) + '</td><td class="' + (x.on != null && x.on < 80 ? 'down' : '') + '">' + (x.on == null ? '—' : x.on + '%') + '</td><td class="' + (x.rw != null && x.rw >= 5 ? 'down' : '') + '">' + (x.rw == null ? '—' : x.rw + '%') + '</td><td>' + esc(d1(x.coll)) + '</td></tr>').join('') + '</table></div>';
+    const late = sq.filter(x => x.on != null && x.on < 80), rwHi = sq.filter(x => x.rw != null && x.rw >= 5);
+    if (late.length) ins.push('⏱ ' + tr('Ready on time less than 80% of the time') + ': ' + late.map(x => shopName(x.i) + ' ' + x.on + '%').join(', ') + '.');
+    if (rwHi.length) ins.push('🔁 ' + tr('Many clothes sent back for rewash') + ': ' + rwHi.map(x => shopName(x.i) + ' ' + x.rw + '%').join(', ') + '.');
+    if (isAdmin() && CPT.length) { const cpIn = sum(CPT.filter(o => !o.vd), o => sum((o.pay || []).filter(p => { const d = ymdOf(p.t); return d >= a && d <= z; }), p => num(p.a) || 0)); if (cpIn) ins.push('🧶 ' + tr('Carpets brought in') + ' ' + f0(cpIn) + ' ' + tr('this month') + (ci ? ' (' + pc(cpIn, ci + cpIn) + '% ' + tr('of all money in') + ')' : '') + '.'); }
+
+    return '<div class="card insights"><h2 style="margin-top:0">💡 ' + esc(tr('What stands out')) + '</h2>' + (ins.length ? '<ul>' + ins.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="sub">' + esc(tr('Not enough tickets in this month yet.')) + '</p>') + '</div>' + h;
   }
 
   /* Work: clothes handed over, clothes in the shops, the hardest-working shop, and how far ahead each shop books */
@@ -1192,6 +1376,7 @@
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
     if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
+    if (sheet.k === 'rc') { const t = T.find(x => x.id === sheet.id); if (!t || !t.rc) { sheet = null; return renderSheet(); } h = vRcSheet(t); setTimeout(() => fillRcSheet(t), 0); }
     if (sheet.k === 'cpmsg') { const o = CPT.find(x => x.id === sheet.id); if (!o) { sheet = null; return renderSheet(); } h = vCpMsgSheet(o); }
     if (sheet.k === 'cust') { const c = book().find(x => x.key === sheet.v); if (!c) { sheet = null; return renderSheet(); } h = vCustSheet(c); }
     if (sheet.k === 'print') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vPrintSheet(t); }
@@ -1253,7 +1438,7 @@
     else if (d.l) { L[d.l] = t.value; renderListBody(); }
     else if (t.id === 'mtxt') { const v = t.value, ph = intlPhone((T.find(x => x.id === sheet.id) || CPT.find(x => x.id === sheet.id) || {}).ph); $('#mSms').href = 'sms:+' + ph + '?body=' + encodeURIComponent(v); $('#mWa').href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(v); $('#mTg').href = 'https://t.me/share/url?url=%20&text=' + encodeURIComponent(v); }
     if (d.w) { const w = WH[d.k] = WH[d.k] || { edit: 1 }; w[d.w] = t.value; if (d.w === 'mode') { if (sheet && sheet.k === 'tk') renderSheet(); else render(); return; } }
-    if (t.type === 'date') { const s = t.parentNode.querySelector('[data-et-for]'); if (s) s.textContent = t.value ? D8.etText(t.value, true) + ' · ' + D8.euText(t.value, true) : ''; }
+    if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.textContent = dateText(t.value); }
     if (d.pm !== undefined) { const b = $('#' + t.id.slice(0, -1) + 'b'); if (b) b.hidden = t.value !== 'bank'; }
   });
   document.addEventListener('change', e => {
@@ -1284,8 +1469,13 @@
       case 'star': F.star = !F.star; return render();
       case 'addrow': F.it.push({ d: '', q: 1, p: '', k: (F.it[F.it.length - 1] || {}).k || 'w' }); render(); { const r = $$('[data-f=d]'); if (r.length) r[r.length - 1].focus(); } return;
       case 'rmrow': F.it.splice(+b.dataset.i, 1); if (!F.it.length) F.it.push({ d: '', q: 1, p: '' }); return render();
+      case 'dstep': { const inp = b.parentNode.querySelector('input[type=date]'); if (!inp) return; const base = /^\d{4}-\d\d-\d\d$/.test(inp.value) ? inp.value : today(); inp.value = addDays(base, +v); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); return; }
       case 'save': return saveTicketForm();
       case 'prset': PREF.noPrint = v === 'off'; LS.set('lx_pref', PREF); toast(tr('Saved')); return render();
+      case 'rcscan': RCFOR = 'form'; rcInput.click(); return;
+      case 'rcrm': F.rc = null; return render();
+      case 'rcadd': if (!t) return; RCFOR = t.id; rcInput.click(); return;
+      case 'rcview': if (!t) return; L.open = null; sheet = { k: 'rc', id: t.id }; return renderSheet();
       case 'saveprint': return saveTicketForm(true);
       case 'print': if (!t) return; L.open = null; sheet = { k: 'print', id: t.id }; return renderSheet();
       case 'popt': { const ti = $('#ptags'); sheet.o = Object.assign({}, sheet.o || {}, { [b.dataset.k]: v }); if (ti) sheet.o.tags = Math.max(1, Math.min(20, Math.round(num(ti.value)) || 1)); PREF.print = Object.assign(printOpts(), sheet.o); LS.set('lx_pref', PREF); return renderSheet(); }
@@ -1355,7 +1545,7 @@
       case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-part': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (tab === 'list') renderListBody(); else render(); { const c = $('#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
       case 'pcancel': L.open = null; L.panel = ''; return tab === 'list' ? renderListBody() : render();
       case 'outgo': case 'colgo': case 'dategoo': case 'rwgo': case 'partgo': case 'voidgo': case 'pengo': case 'penrm': case 'paygo': if (t) act(a, t); return;
-      case 'edit': sheet = null; renderSheet(); F = { eid: t.id, s: t.s, no: t.no, noAuto: false, c: t.c || '', ph: t.ph || '', mode: t.bulk ? 'count' : 'items', bq: t.bulk ? String(t.bulk.q) : '', ba: t.bulk ? String(t.bulk.a) : '', it: t.bulk ? [{ d: '', q: 1, p: '', k: 'w' }] : (t.it || []).map(x => ({ d: x.d, q: x.q, p: x.p, k: x.k || 'w' })), sv: t.sv || '', star: !!t.star, nt: t.nt || '', pre: '', due: dueOf(t) || today(), kind: t.op ? 'open' : 'new', st: 'wash' }; tab = 'new'; L.open = null; render(); window.scrollTo(0, 0); return;
+      case 'edit': sheet = null; renderSheet(); F = { rc: t.rc || null, eid: t.id, s: t.s, no: t.no, noAuto: false, c: t.c || '', ph: t.ph || '', mode: t.bulk ? 'count' : 'items', bq: t.bulk ? String(t.bulk.q) : '', ba: t.bulk ? String(t.bulk.a) : '', it: t.bulk ? [{ d: '', q: 1, p: '', k: 'w' }] : (t.it || []).map(x => ({ d: x.d, q: x.q, p: x.p, k: x.k || 'w' })), sv: t.sv || '', star: !!t.star, nt: t.nt || '', pre: '', due: dueOf(t) || today(), kind: t.op ? 'open' : 'new', st: 'wash' }; tab = 'new'; L.open = null; render(); window.scrollTo(0, 0); return;
       case 'msg': sheet = { k: 'msg', id: t.id }; return renderSheet();
       case 'mkind': sheet.kind = v; return renderSheet();
       case 'mlang': sheet.lang = v; PREF.msgLang = v; LS.set('lx_pref', PREF); return renderSheet();
@@ -1440,5 +1630,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   render(); loadAccounts();
   if (AUTH) Sync.run();
-  window.LX = { get T() { return T; }, get CST() { return CST; }, fixedOf, costsDue, addMonths, HUB, get SET() { return SET; }, get DB() { return DB; }, put, nextNo, gapsFor, allGaps, dupOf, Sync, rebuild, render, tot, bal, cashIn, D8, importOld, Migrate };
+  window.LX = { get T() { return T; }, get F() { return F; }, get CST() { return CST; }, fixedOf, costsDue, addMonths, HUB, get SET() { return SET; }, get DB() { return DB; }, put, nextNo, gapsFor, allGaps, dupOf, Sync, rebuild, render, tot, bal, cashIn, D8, importOld, Migrate };
 })();

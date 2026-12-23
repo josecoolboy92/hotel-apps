@@ -34,6 +34,10 @@ done
 # Version, screen direction, keep the TV screen on
 sed -i "s/versionCode 1/versionCode $CODE/; s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
 sed -i "s#<activity#<activity android:screenOrientation=\"$ORIENT\"#" android/app/src/main/AndroidManifest.xml
+# Camera for scanning paper receipts, only for apps that ask for it in apps.json ("camera": true)
+if [ "$(get camera)" = "true" ]; then
+  sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+fi
 cd android
 chmod +x gradlew
 ./gradlew --no-daemon -q assembleRelease
