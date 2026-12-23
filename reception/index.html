@@ -433,6 +433,7 @@ body{padding-top:var(--ringh,0px)}
 <script src="../shared/am.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="../shared/scan.js"></script>
+<script src="../shared/delegate.js"></script>
 <script src="../shared/datestep.js"></script>
 <script src="../shared/drills.js"></script>
 <script src="../shared/motion.js" defer></script>
@@ -963,6 +964,8 @@ function userName(id) { const u = USERS.find(x => x.id === id); return u ? u.nam
 function logIt(who, text, when) { S.log.push({ at: new Date(when || now()), who: who, text: text }); }
 function isAdmin() { return !!(S.user && S.user.role === 'admin'); }
 function isOwner() { return !!(S.user && S.user.id === 'ow'); }
+/* owner jobs the owner has passed on (see shared/delegate.js); the owner may always */
+function mayDo(k) { return isOwner() || !!(window.HDeleg && HDeleg.can(k)); }
 function paused(id) { return !!(S.acct[id] && S.acct[id].paused); }
 function adminCanChange() { return isAdmin() && !paused(S.user.id); }
 function onShift() { return !!(S.user && S.user.role === 'reception' && S.shift && S.shift.by === S.user.id && !paused(S.user.id)); }
@@ -1172,7 +1175,7 @@ function renderHeader() {
   el.hidden = false;
   el.innerHTML = practiceBar() + '<div class="top-in">' +
     '<div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="link hat' + (S.priv ? ' on' : '') + '" data-a="priv" aria-label="' + (S.priv ? 'Private mode is on' : 'Options') + '">' + HAT + '</button><button class="hbtn" data-a="lang" lang="' + (I18N.lang === 'am' ? 'en' : 'am') + '">' + I18N.otherName() + '</button>' +
-      headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isAdmin() ? 'manager' : 'reception')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
+      headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isAdmin() ? 'manager' : 'reception')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + (window.HDeleg ? HDeleg.menuItem() : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div>' +
     '<div class="dayline" role="img" aria-label="Day line. Before ' + TT(DAY_START) + ' a booking belongs to last night. Short stays run from ' + TT(DAY_START) + ' to ' + TT(SHORT_END) + '. Exit is at ' + TT(EXIT_MIN) + ', with free extra time to ' + TT(NOON_MIN) + '.">' +
@@ -1423,7 +1426,7 @@ function viewAdmin() {
   let h = '<h2 class="pg">Admin</h2><p class="pgsub">For the owner and the manager only. Every change here is logged under your name.</p>';
   if (!can) h += '<p class="note bad top0">The owner has paused your account, so you cannot make changes.</p>';
   const P = { shifts: '', prices: '', past: '', guests: '', staff: '', hotel: '' };
-  if (isOwner()) P.hotel += '<div class="card"><h3>Cash flow</h3><p>Money in by day, by how it was paid, and rooms sold, in charts. Only the owner sees this sheet.</p><div class="stack" style="margin:10px 0 0"><button class="btn" data-a="tab" data-v="cash">Open the cash flow sheet</button></div></div>';
+  if (mayDo('cashflow')) P.hotel += '<div class="card"><h3>Cash flow</h3><p>Money in by day, by how it was paid, and rooms sold, in charts. Only the owner sees this sheet.</p><div class="stack" style="margin:10px 0 0"><button class="btn" data-a="tab" data-v="cash">Open the cash flow sheet</button></div></div>';
   P.shifts += '<div class="card"><h3>Who is on shift</h3><div class="seg" role="group" aria-label="Who is on shift">' +
     ['ra', 'rb'].map(id => '<label><input type="radio" name="sched" value="' + id + '"' + (S.scheduled === id ? ' checked' : '') + dis + '><span>' + userName(id) + '</span></label>').join('') +
     '</div><p class="sub">This worker starts work by signing in. When they tap “Done for the day”, the other receptionist is put on shift.</p></div>';
@@ -1450,11 +1453,12 @@ function viewAdmin() {
       '<label class="f">New password for that person<input id="u_pw" type="password" inputmode="numeric" autocomplete="off"><small>At least 4 characters. Only the owner holds the master key.</small></label>' +
       '<button class="btn wide" type="submit">Unlock and set the password</button></fieldset></form></div>';
   }
-  if (isOwner()) P.hotel += '<div class="card"><h3>Telegram bot</h3><p class="sub">The hotel’s Telegram bot sends receipt photos, shift and daily reports, and alerts such as a room booked twice. Set it up, or link more phones, in the Costs app: Staff, then Accounts and settings, then Telegram.</p></div>';
-  if (isOwner() && !window.PRACTICE) { P.staff += practiceCard(); P.hotel += identityCard() + startOverCard() + copiesCard(); if (COPIES === null && !S.copiesAsked) { S.copiesAsked = true; loadCopies(); } }
-  if (isOwner()) P.prices += fold('numbers', 'Room numbers', numberingCard()) + fold('types', 'Room types', roomTypesCard());
+  if (mayDo('telegram')) P.hotel += '<div class="card"><h3>Telegram bot</h3><p class="sub">The hotel’s Telegram bot sends receipt photos, shift and daily reports, and alerts such as a room booked twice. Set it up, or link more phones, in the Costs app: Staff, then Accounts and settings, then Telegram.</p></div>';
+  if (!isOwner() && !window.PRACTICE) { if (mayDo('practice')) P.staff += practiceCard(); if (mayDo('identity')) P.hotel += identityCard(); if (window.HDeleg && (mayDo('unlock') || mayDo('pause'))) P.staff += '<div class="card"><h3>Staff accounts</h3><p class="sub" style="margin-bottom:10px">The owner passed this job to you.</p><button class="btn wide" data-dgopen="staff">Open staff accounts</button></div>'; }
+  if (isOwner() && !window.PRACTICE) { P.staff += (window.HDeleg ? HDeleg.ownerCard() : '') + practiceCard(); P.hotel += identityCard() + startOverCard() + copiesCard(); if (COPIES === null && !S.copiesAsked) { S.copiesAsked = true; loadCopies(); } }
+  if (mayDo('rooms')) P.prices += fold('numbers', 'Room numbers', numberingCard()) + fold('types', 'Room types', roomTypesCard());
   P.prices += fold('hol', 'Holiday prices', holidayCard());
-  if (isOwner()) P.prices += fold('vat', 'VAT', vatCard());
+  if (mayDo('vat')) P.prices += fold('vat', 'VAT', vatCard());
   P.prices += '<form id="priceForm" novalidate><div class="card"><h3>Price sheet</h3><div class="err" role="alert" hidden></div><div class="scroll" tabindex="0"><table class="t"><tr><th>Room type</th><th class="n">Night</th><th class="n">Short stay</th></tr>' +
     types.map(k => '<tr><td>' + TYPES[k].name + '</td><td class="n"><input id="p_' + k + '_n" inputmode="numeric" aria-label="' + TYPES[k].name + ', price per night" value="' + TYPES[k].night + '"' + dis + '></td><td class="n">' +
       (TYPES[k].shortStay ? '<input id="p_' + k + '_s" inputmode="numeric" aria-label="' + TYPES[k].name + ', short-stay price" value="' + TYPES[k].shortStay + '"' + dis + '>' : 'None') + '</td></tr>').join('') +
@@ -1465,7 +1469,7 @@ function viewAdmin() {
   P.guests += outreachCard();
   P.past += historyCard();
   if (isOwner() && !window.PRACTICE) P.staff += securityCard();
-  const tabs = ADMIN_TABS.filter(x => !x[3] || isOwner());
+  const tabs = ADMIN_TABS.filter(x => !x[3] || isOwner() || (x[0] === 'staff' ? mayDo('practice') || mayDo('unlock') || mayDo('pause') : mayDo('identity') || mayDo('cashflow') || mayDo('telegram')));
   if (!tabs.some(x => x[0] === S.atab)) S.atab = tabs[0][0];
   const cur = tabs.find(x => x[0] === S.atab);
   h += '<div class="atabs" role="tablist" aria-label="Admin sections">' + tabs.map(x => '<button role="tab" data-a="atab" data-v="' + x[0] + '" aria-selected="' + (S.atab === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
@@ -2419,7 +2423,7 @@ document.addEventListener('click', async e => {
   if (a === 'prend') { endPractice(); return; }
   if (a === 'prreset') { rebuildPractice(); return; }
   if (a === 'pallow') {
-    if (!isOwner() || !adminCanChange() || window.PRACTICE) return;
+    if (!mayDo('practice') || !adminCanChange() || window.PRACTICE) return;
     const id = el.dataset.id, to = !(S.practice && S.practice[id]);
     S.practice = Object.assign({}, S.practice, { [id]: to });
     logIt(S.user.name, (to ? 'Allowed practice mode for ' : 'Stopped practice mode for ') + userName(id));
@@ -3336,7 +3340,7 @@ document.addEventListener('submit', async e => {
     addService(b, { kind: kind, at: w, phone: phone, note: note }, S.user.name, now());
     S.sheet.mode = ''; renderSheet(); render(); toast(svcName(kind) + ' saved for ' + bothClocks(w) + '.');
   } else if (id === 'numForm') {
-    if (!isOwner() || !adminCanChange()) return;
+    if (!mayDo('rooms') || !adminCanChange()) return;
     if (window.PRACTICE) { showErrors(['Room numbers are not changed in practice.'], e.target); return; }
     const pickEl = $('input[name="numscheme"]:checked'), scheme = pickEl ? pickEl.value : 'plain', errs = [], custom = {};
     if (scheme === 'custom') {
@@ -3374,7 +3378,7 @@ document.addEventListener('submit', async e => {
     logIt(S.user.name, go === 'raise' ? 'Raised prices ' + pct + '% for ' + x.name : go === 'none' ? 'Decided no price raise for ' + x.name : 'Removed ' + x.name + ' from the holiday list');
     render(); toast(go === 'raise' ? 'Prices go up ' + pct + '% for ' + x.name + '.' : go === 'none' ? 'No raise for ' + x.name + '.' : x.name + ' removed.');
   } else if (id === 'vatForm') {
-    if (!isOwner() || !adminCanChange()) return;
+    if (!mayDo('vat') || !adminCanChange()) return;
     if ($('input[name="vatmode"]:checked') == null) return;
     const mode = $('input[name="vatmode"]:checked').value === 'add' ? 'add' : 'incl';
     if (mode === (S.vat || 'incl')) { toast('No change.'); return; }
@@ -3389,7 +3393,7 @@ document.addEventListener('submit', async e => {
     if (JSON.stringify(X) !== was) logIt(S.user.name, 'Changed the security settings');
     render(); toast('Security settings saved.');
   } else if (id === 'idForm') {
-    if (!isOwner()) return;
+    if (!mayDo('identity')) return;
     const btn = $('#i_save'), file = $('#i_logo').files && $('#i_logo').files[0], remove = $('#i_nologo') && $('#i_nologo').checked;
     let logo = null;
     btn.disabled = true; btn.textContent = 'Saving…';
@@ -3494,7 +3498,7 @@ document.addEventListener('change', e => {
   if (t.name === 'who') { S.loginPick = t.value; const b = $('#loginBtn'); if (b) b.textContent = 'Sign in as ' + pickedName(t); return; }
   if (t.name === 'numscheme') { S.numDraft = t.value; refreshMain(); const n = $('input[name="numscheme"]:checked'); if (n) n.focus({ preventScroll: true }); return; }
   if (t.name === 'rtype') {
-    if (!isOwner() || !adminCanChange()) return;
+    if (!mayDo('rooms') || !adminCanChange()) return;
     const r = room(Number(t.dataset.no));
     if (!r || r.base === 'small' || activeBooking(r.no) || waitingBooking(r.no) || r.status === 'out' || !TYPES[t.value] || t.value === 'small') { render(); return; }
     const was = TYPES[r.type].name; r.type = t.value; r.base = t.value;

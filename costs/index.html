@@ -1648,8 +1648,8 @@ function finWaiting() { return ((FIN && FIN.changes) || []).filter(c => c.status
 function line(label, v, cls) { return '<div class="fl' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + birr(v) + '</b></div>'; }
 function viewFinance() {
   if (!FIN) return '<h2 class="pg">Finance</h2><p class="note plain top0">Loading the finance data…</p>';
-  const segs = (isOwner() ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['books', 'Accounts'], ['rcpt', 'Receipts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
-  const v = segs.some(x => x[0] === S.fview) ? S.fview : (isOwner() ? 'spend' : 'stmt');
+  const segs = (mayDo('fin_reports') ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['books', 'Accounts'], ['rcpt', 'Receipts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
+  const v = segs.some(x => x[0] === S.fview) ? S.fview : (mayDo('fin_reports') ? 'spend' : 'stmt');
   let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Finance</h2><div class="seg seg4 dseg" role="tablist" aria-label="Finance">' + segs.map(x => '<label><input type="radio" name="fview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
   if (v === 'spend' || v === 'reports' || v === 'analysis') return h + (v === 'reports' ? viewReports() : v === 'analysis' ? viewAnalysis() : viewSpend());
   const t = now(), pk = S.fper || 'm', pt = S.fat || t, P = period(pk, pt);
@@ -1689,9 +1689,9 @@ function viewFinance() {
       '<span class="' + (p.reviewed_by ? 'okt' : 'warnt') + '">' + (p.reviewed_by ? 'Checked by ' + esc(p.reviewed_by) : 'Not checked yet') + '</span></button>').join('') : '<p class="note plain">No photos yet.</p>';
   } else {
     const W = finWaiting(), done = (FIN.changes || []).filter(c => c.status !== 'waiting').slice(-15).reverse();
-    h += '<p class="sub" style="margin-bottom:10px">' + (isOwner() ? 'Changes to recorded payments, starting amounts and corrections wait here for you.' : 'Changes you ask for wait here until the owner approves them.') + '</p>' +
+    h += '<p class="sub" style="margin-bottom:10px">' + (mayDo('fin_approve') ? 'Changes to recorded payments, starting amounts and corrections wait here for you.' : 'Changes you ask for wait here until the owner approves them.') + '</p>' +
       (W.length ? W.map(c => '<div class="card"><b>' + esc(c.title) + '</b><p class="sub">' + esc(c.by) + ', ' + ethShort(new Date(c.at)) + (c.reason ? '. ' + esc(c.reason) : '') + '</p>' +
-        (isOwner() ? '<div class="row" style="margin-top:10px"><button class="btn" data-a="fapprove" data-id="' + c.id + '">Approve</button><button class="btn ghost" data-a="freject" data-id="' + c.id + '">Say no</button></div>' : '<p class="warnt">Waiting for the owner</p>') + '</div>').join('') : '<p class="note plain top0">Nothing is waiting.</p>') +
+        (mayDo('fin_approve') ? '<div class="row" style="margin-top:10px"><button class="btn" data-a="fapprove" data-id="' + c.id + '">Approve</button><button class="btn ghost" data-a="freject" data-id="' + c.id + '">Say no</button></div>' : '<p class="warnt">Waiting for the owner</p>') + '</div>').join('') : '<p class="note plain top0">Nothing is waiting.</p>') +
       (done.length ? '<h3 style="margin:14px 0 8px">Decided</h3>' + done.map(c => '<div class="logline">' + esc(c.title) + ': ' + (c.status === 'approved' ? 'approved' : 'not approved') + (c.decidedBy ? ' by ' + esc(c.decidedBy) : '') + '<small>' + ethShort(new Date(c.decidedAt || c.at)) + '</small></div>').join('') : '') +
       '<div class="stack"><button class="btn ghost" data-a="fedit">Change a recorded payment</button></div>';
   }
@@ -1726,7 +1726,7 @@ function finSheet(k) {
     '<label class="f">Reference<input id="fv_ref" maxlength="40"><small>Optional. The tax office receipt number.</small></label><button class="btn wide" type="submit">Record the payment</button></form>';
   if (k === 'fopen') { const o = FIN.opening || { cash: 0, bank: 0, telebirr: 0, assets: [], loans: [], payables: [] };
     const listF = (id, l, lab) => '<label class="f">' + lab + '<textarea id="' + id + '" style="min-height:80px" placeholder="One per line: name, amount">' + esc((l || []).map(x => x.name + ', ' + x.amount).join('\n')) + '</textarea><small>One per line, for example: Generator, 120000</small></label>';
-    return '<form id="fopenForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (isOwner() ? 'Saved straight away.' : 'Goes to the owner for approval.') + '</p>' +
+    return '<form id="fopenForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (mayDo('fin_approve') ? 'Saved straight away.' : 'Goes to the owner for approval.') + '</p>' +
       dateField('fo_date', 'Starting date', o.at ? dayStart(new Date(o.at)) : dayStart(t), '', t) +
       '<label class="f">Cash in hand<input id="fo_cash" inputmode="decimal" value="' + (o.cash || '') + '"></label><label class="f">In the bank accounts<input id="fo_bank" inputmode="decimal" value="' + (o.bank || '') + '"></label><label class="f">On Telebirr<input id="fo_tele" inputmode="decimal" value="' + (o.telebirr || '') + '"></label>' +
       listF('fo_assets', o.assets, 'Other things the hotel owns') + listF('fo_loans', o.loans, 'Loans') + listF('fo_pay', o.payables, 'Other money owed, for example to suppliers') + '<button class="btn wide" type="submit">Save</button></form>'; }
@@ -1736,12 +1736,12 @@ function finSheet(k) {
     '<div class="seg" role="group" aria-label="Which book"><label><input type="radio" name="fa_book" value="1" checked><span>Book 1 (receipts, first accounts)</span></label><label><input type="radio" name="fa_book" value="2"><span>Book 2 (second accounts)</span></label></div>' +
     '<label class="f">By how much, in birr<input id="fa_amt" inputmode="decimal"></label><label class="f">Reason<input id="fa_why" maxlength="160"></label><button class="btn wide" type="submit">Save the correction</button></form>';
   if (k === 'fedit') { const list = allExpenses().sort((a, b) => b.at - a.at).slice(0, 80);
-    return '<form id="feditForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (isOwner() ? 'Changed straight away and logged.' : 'Goes to the owner for approval. Nothing changes until then.') + '</p>' +
+    return '<form id="feditForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (mayDo('fin_approve') ? 'Changed straight away and logged.' : 'Goes to the owner for approval. Nothing changes until then.') + '</p>' +
       '<label class="f">Payment<select id="fe_id">' + list.map(e => '<option value="' + e.src + ':' + e.id + '">' + ethShort(e.at) + ', ' + esc(e.item) + ', ' + birr(e.amount) + '</option>').join('') + '</select></label>' +
       '<label class="f">New amount in birr<input id="fe_amt" inputmode="decimal"><small>Leave empty to keep it.</small></label>' +
       '<label class="f">Paid with<select id="fe_how"><option value="">Keep it</option><option value="cash">Cash</option><option value="bank">Bank transfer</option><option value="telebirr">Telebirr</option></select></label>' +
       '<label class="f">Receipt<select id="fe_rc"><option value="">Keep it</option><option value="yes">With a receipt (VAT included)</option><option value="no">Without a receipt</option></select></label>' +
-      '<label class="f">Reason<input id="fe_why" maxlength="160"></label><button class="btn wide" type="submit">' + (isOwner() ? 'Change it' : 'Send to the owner') + '</button></form>'; }
+      '<label class="f">Reason<input id="fe_why" maxlength="160"></label><button class="btn wide" type="submit">' + (mayDo('fin_approve') ? 'Change it' : 'Send to the owner') + '</button></form>'; }
   if (k === 'fphoto') return '<form id="fphotoForm" novalidate><div class="err" role="alert" hidden></div><div class="seg" role="group" aria-label="What is it"><label><input type="radio" name="fp_kind" value="expense" checked><span>Purchase receipt</span></label><label><input type="radio" name="fp_kind" value="screenshot"><span>Screenshot</span></label></div>' +
     '<label class="f">Photo<input id="fp_file" type="file" accept="image/*"></label><label class="f">Amount in birr<input id="fp_amt" inputmode="decimal"><small>Optional.</small></label><label class="f">Note<input id="fp_note" maxlength="200"></label><button class="btn wide" type="submit" id="fpBtn">Save the photo</button></form>';
   if (k === 'frc') { const p = (S.rcpts || []).find(x => x.id === S.sheet.id); return '<div id="rcImg" class="rcimg"><p class="sub">Loading the photo…</p></div>' + (p && p.note ? '<p>' + esc(p.note) + '</p>' : '') +
@@ -1762,7 +1762,7 @@ async function applyChange(c) {
   return { ok: false };
 }
 async function addChange(kind, title, data, extra) {
-  const own = isOwner(), c = Object.assign({ kind: kind, title: title, data: data, at: now(), by: S.user.name, status: own ? 'approved' : 'waiting', decidedBy: own ? S.user.name : '', decidedAt: own ? now() : null }, extra || {});
+  const own = mayDo('fin_approve'), c = Object.assign({ kind: kind, title: title, data: data, at: now(), by: S.user.name, status: own ? 'approved' : 'waiting', decidedBy: own ? S.user.name : '', decidedAt: own ? now() : null }, extra || {});
   if (own && kind !== 'adjust') { const r = await applyChange(c); if (!r.ok) return r; }
   return editSide('finance', d => { c.id = 'X-' + (++d.seq.X); d.changes.push(c); sideLog(d, (own ? '' : 'Asked the owner: ') + title); });
 }
@@ -1875,7 +1875,7 @@ function tgLoad() {
   tgCall('status').then(r => { S.tg = r.ok ? r : { error: r.error || 'x' }; }).catch(() => { S.tg = { error: 'offline' }; }).then(() => { S.tgLoading = false; render(); });
 }
 function telegramCard() {
-  if (!isOwner() || window.PRACTICE) return '';
+  if (!mayDo('telegram') || window.PRACTICE) return '';
   if (!S.tg) { tgLoad(); return '<div class="card"><h3>Telegram</h3><p class="sub">Checking…</p></div>'; }
   const t = S.tg;
   if (t.error) return '<div class="card"><h3>Telegram</h3><p class="note bad">' + (t.error === 'offline' ? 'No connection. Try again later.' : 'Telegram could not be checked.') + '</p><button class="btn ghost" data-a="tgreload">Try again</button></div>';
@@ -1912,17 +1912,19 @@ async function tgAction(a, el) {
 
 /* ---------- Header and tabs ---------- */
 function isOwner() { return !!(S.user && S.user.id === 'ow'); }
+/* owner jobs the owner has passed on (see shared/delegate.js); the owner may always */
+function mayDo(k) { return isOwner() || !!(window.HDeleg && HDeleg.can(k)); }
 function renderHeader() {
   const el = $('#hdr');
   if (!S.user) { el.hidden = true; return; }
   const t = now();
   el.hidden = false;
   el.innerHTML = practiceBar() + '<div class="top-in"><div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="hbtn" data-a="lang">' + I18N.otherName() + '</button>' +
-      headerMenu((practiceAllowed() ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isFin() ? 'finance' : isStoreK() ? 'store' : 'manager')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
+      headerMenu((practiceAllowed() ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isFin() ? 'finance' : isStoreK() ? 'store' : 'manager')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + (window.HDeleg ? HDeleg.menuItem() : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div></div>';
 }
-function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['upkeep', 'Upkeep'], ['fin', 'Finance'], ['staff', 'Staff'], ['site', 'Website']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['upkeep', 'Upkeep'], ['mine', 'Requests'], ['new', 'New request']].concat(S.user && S.user.id === 'mg' ? [['site', 'Website']] : []); }
+function tabsFor() { return isOwner() ? [['home', 'Home'], ['req', 'Requests'], ['duties', 'Duties'], ['upkeep', 'Upkeep'], ['fin', 'Finance'], ['staff', 'Staff'], ['site', 'Website']] : isFin() ? [['fin', 'Finance']] : isStoreK() ? [['store', 'Store']] : [['duties', 'Duties'], ['upkeep', 'Upkeep'], ['mine', 'Requests'], ['new', 'New request']].concat(S.user && S.user.id === 'mg' && (mayDo('fin_approve') || mayDo('fin_reports')) ? [['fin', 'Finance']] : []).concat(S.user && S.user.id === 'mg' ? [['site', 'Website']] : []); }
 function renderTabs() {
   const el = $('#tabs');
   if (!S.user) { el.hidden = true; return; }
@@ -1931,7 +1933,7 @@ function renderTabs() {
   el.hidden = list.length < 2; document.body.classList.toggle('notabs', list.length < 2);
   if (list.length < 2) return;
   el.innerHTML = '<div class="tabs-in">' + list.map(x => {
-    const n = x[0] === 'req' || x[0] === 'mine' ? rq : x[0] === 'duties' ? du : x[0] === 'fin' ? (isOwner() ? finWaiting().length : 0) : x[0] === 'store' ? storeLow().length : x[0] === 'upkeep' && window.COSTS_PLUS ? COSTS_PLUS.upkeepAlerts(t).length : 0;
+    const n = x[0] === 'req' || x[0] === 'mine' ? rq : x[0] === 'duties' ? du : x[0] === 'fin' ? (mayDo('fin_approve') ? finWaiting().length : 0) : x[0] === 'store' ? storeLow().length : x[0] === 'upkeep' && window.COSTS_PLUS ? COSTS_PLUS.upkeepAlerts(t).length : 0;
     return '<button data-a="tab" data-v="' + x[0] + '"' + (S.view === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (n ? '<span class="badge" aria-label="' + n + ' to see">' + n + '</span>' : '') + '</button>';
   }).join('') + '</div>';
 }
@@ -2131,7 +2133,7 @@ function viewBills(t) {
     h += '<div class="card"><h3>' + mName(prev) + '</h3>' + S.bills.filter(b => b.active).map(b => { const s = billStatus(b, prev, t);
       return '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (s.done ? birr(s.total) + ' in ' + plural(s.entries.length, 'payment', 'payments') : s.skip ? 'Not needed: before the hotel started over' : 'Not entered') + '</small></span>' + (s.done ? '' : '<button class="btn ghost" data-a="bill" data-id="' + b.id + '" data-key="' + prev + '">Enter</button>') + '</div>'; }).join('') + '</div>';
   }
-  if (isOwner()) h += '<div class="card"><h3>Bill list</h3>' + S.bills.map(b => '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (b.prepaid ? 'Prepaid. ' : '') + 'Due day ' + b.dueDay + ' of each Ethiopian month' + (b.active ? '' : '. Reminders off') + '</small></span><button class="btn ghost" data-a="billedit" data-id="' + b.id + '">Change</button></div>').join('') +
+  if (mayDo('bills')) h += '<div class="card"><h3>Bill list</h3>' + S.bills.map(b => '<div class="swap"><span>' + esc(b.name) + '<small class="sub" style="display:block">' + (b.prepaid ? 'Prepaid. ' : '') + 'Due day ' + b.dueDay + ' of each Ethiopian month' + (b.active ? '' : '. Reminders off') + '</small></span><button class="btn ghost" data-a="billedit" data-id="' + b.id + '">Change</button></div>').join('') +
     '<div class="stack" style="margin:12px 0 0"><button class="btn ghost" data-a="billedit" data-id="">Add a monthly bill</button></div></div>';
   return h;
 }
@@ -2275,6 +2277,7 @@ function viewStaff() {
     '<div class="err" role="alert" hidden></div><label class="f">Master key<input id="u_key" type="password" inputmode="numeric" autocomplete="off"></label>' +
     '<label class="f">New password for the manager<input id="u_pw" type="password" inputmode="numeric" autocomplete="off"><small>At least 4 characters.</small></label>' +
     '<button class="btn ghost wide" type="submit">Unlock and set the password</button></form>';
+  if (isOwner() && window.HDeleg) h += HDeleg.ownerCard();
   if (isOwner()) h += '<form id="masterForm" class="card" novalidate><h3>Master key</h3><p class="sub" style="margin-bottom:10px">Only the owner holds it. It unlocks any account, in both apps.</p><div class="err" role="alert" hidden></div>' +
     '<label class="f">Your password<input id="mk_pw" type="password" inputmode="numeric" autocomplete="current-password"></label><label class="f">New master key<input id="mk_new" type="password" inputmode="numeric" autocomplete="new-password"><small>At least 6 characters.</small></label>' +
     '<label class="f">New master key again<input id="mk_again" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn ghost wide" type="submit">Change the master key</button></form>';
@@ -2402,7 +2405,7 @@ function renderMain() {
   if (!S.user) { el.innerHTML = viewLogin(); return; }
   const v = S.view;
   el.innerHTML = isFin() ? viewFinance() : isStoreK() ? viewStore() : isOwner() ? (v === 'req' ? viewReq() : v === 'duties' ? viewDuties() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : v === 'fin' || v === 'money' ? viewFinance() : v === 'staff' ? staffSections() : v === 'site' && window.viewSite ? viewSite() : viewHome())
-    : (v === 'site' && window.viewSite && S.user.id === 'mg' ? viewSite() : v === 'new' ? viewNew() : v === 'mine' ? viewMine() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : viewDuties());
+    : (v === 'fin' && S.user.id === 'mg' && (mayDo('fin_approve') || mayDo('fin_reports')) ? viewFinance() : v === 'site' && window.viewSite && S.user.id === 'mg' ? viewSite() : v === 'new' ? viewNew() : v === 'mine' ? viewMine() : v === 'upkeep' && window.viewUpkeep ? viewUpkeep() : viewDuties());
   if (!isOwner() && !window.PRACTICE && keptCopies().length) el.innerHTML += backupCard(S.user.id === 'mg');
   if ($('#newReqForm')) updateNew();
 }
@@ -2584,7 +2587,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (a === 'fapprove' || a === 'freject') {
-    if (!isOwner()) return;
+    if (!mayDo('fin_approve')) return;
     const c = (FIN.changes || []).find(x => x.id === id); if (!c || c.status !== 'waiting') return;
     el.disabled = true;
     (async () => {
@@ -2884,7 +2887,7 @@ document.addEventListener('submit', async e => {
     if (fail()) return;
     const r = await addChange('opening', 'Starting amounts from ' + ethLong(d), o);
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
-    closeSheet(); toast(isOwner() ? 'Starting amounts saved.' : 'Sent to the owner for approval.');
+    closeSheet(); toast(mayDo('fin_approve') ? 'Starting amounts saved.' : 'Sent to the owner for approval.');
   } else if (id === 'fadjForm') {
     const acct = $('#fa_acct').value, dir = Number(radioVal('fa_dir') || 1), amt = money($('#fa_amt').value, 'amount', errs), why = $('#fa_why').value.trim();
     if (!why) errs.push('Give the reason.');
@@ -2892,7 +2895,7 @@ document.addEventListener('submit', async e => {
     const lab = ACCTS.find(x => x[0] === acct)[1];
     const r = await addChange('adjust', lab + (dir > 0 ? ' goes up by ' : ' goes down by ') + birr(amt) + ': ' + why, null, { account: acct, amount: dir * amt, reason: why, book: radioVal('fa_book') === '2' ? 2 : 1 });
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
-    closeSheet(); toast(isOwner() ? 'Correction saved.' : 'Sent to the owner for approval.');
+    closeSheet(); toast(mayDo('fin_approve') ? 'Correction saved.' : 'Sent to the owner for approval.');
   } else if (id === 'feditForm') {
     const tgt = $('#fe_id').value, av = $('#fe_amt').value.trim(), how = $('#fe_how').value, rc = $('#fe_rc').value, why = $('#fe_why').value.trim();
     const amt = av === '' ? null : amountOf(av);
@@ -2904,7 +2907,7 @@ document.addEventListener('submit', async e => {
     const parts = []; if (amt !== null) parts.push('amount ' + birr(e0.amount) + ' to ' + birr(amt)); if (how) parts.push('paid with ' + HOW[how].toLowerCase()); if (rc) parts.push(rc === 'yes' ? 'with a receipt' : 'without a receipt');
     const r = await addChange('edit', e0.item + ' (' + ethShort(e0.at) + '): ' + parts.join(', '), { amount: amt, how: how || null, receipt: rc ? rc === 'yes' : null }, { target: tgt, reason: why });
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
-    closeSheet(); toast(isOwner() ? 'Payment changed.' : 'Sent to the owner for approval.');
+    closeSheet(); toast(mayDo('fin_approve') ? 'Payment changed.' : 'Sent to the owner for approval.');
   } else if (id === 'fphotoForm') {
     const file = ($('#fp_file').files || [])[0], kind = radioVal('fp_kind') || 'expense', amt = amountOf($('#fp_amt').value) || null, note = $('#fp_note').value.trim();
     if (!file) errs.push('Choose a photo.');
@@ -3040,6 +3043,7 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="../shared/xlsx.js"></script>
 <script src="books.js"></script>
 <script src="analysis.js"></script>
+<script src="../shared/delegate.js"></script>
 <script src="../shared/sitecfg.js"></script>
 <script src="site-admin.js"></script>
 <script src="plus.js"></script>

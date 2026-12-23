@@ -80,7 +80,7 @@
       (lastCount && Math.abs(lastCount.diff) >= 1 ? '<p class="note ' + (lastCount.diff < 0 ? 'bad' : 'warn') + '">Last count was ' + birr(Math.abs(lastCount.diff)) + (lastCount.diff < 0 ? ' short' : ' over') + ': ' + esc(lastCount.note) + '</p>' : '') +
       '<form id="upPetty" novalidate><div class="err" role="alert" hidden></div><div class="seg seg3" role="group" aria-label="What happened"><label><input type="radio" name="up_pk" value="spend" checked><span>Spent</span></label><label><input type="radio" name="up_pk" value="top"><span>Topped up</span></label><label><input type="radio" name="up_pk" value="count"><span>Counted</span></label></div>' +
       '<label class="f">Amount in birr<input id="up_amt" inputmode="numeric" autocomplete="off"></label><label class="f">What for / note<input id="up_note" autocomplete="off"></label><button class="btn wide" type="submit">Save</button></form>' +
-      (isOwner() ? '<form id="upFloat" class="row" style="margin-top:10px" novalidate><input id="up_float" inputmode="numeric" placeholder="Float in birr" aria-label="Petty cash float" value="' + (S.petty.float || '') + '" style="flex:1 1 120px"><button class="btn ghost" type="submit">Set the float</button></form>' : '') +
+      ((window.mayDo ? mayDo('upkeep') : isOwner()) ? '<form id="upFloat" class="row" style="margin-top:10px" novalidate><input id="up_float" inputmode="numeric" placeholder="Float in birr" aria-label="Petty cash float" value="' + (S.petty.float || '') + '" style="flex:1 1 120px"><button class="btn ghost" type="submit">Set the float</button></form>' : '') +
       '<details class="upd"><summary>History</summary>' + S.petty.log.slice(-25).reverse().map(x => '<div class="logline">' + (x.kind === 'top' ? 'Topped up ' : x.kind === 'spend' ? 'Spent ' : 'Counted ') + birr(x.kind === 'count' ? x.counted : x.amount) + (x.note ? ': ' + esc(x.note) : '') + '<small>' + ethShort(D(x.at)) + ', ' + esc(x.by) + '</small></div>').join('') + '</details></div>';
   }
 
@@ -111,21 +111,21 @@
   function budgetCard(t, small) {
     const R = budgetRows(t);
     let h = '<div class="card"><h3>Budget for ' + mName(ethKey(t)) + '</h3>' + (R.length ? R.map(r => '<div class="bud"><div class="bl"><span>' + esc(r.g[1]) + '</span><b class="' + (r.pct >= 1 ? 'bad' : r.pct >= 0.8 ? 'warnc' : '') + '">' + birr(r.spent) + ' of ' + birr(r.lim) + '</b></div><div class="bt"><i class="' + (r.pct >= 1 ? 'over' : r.pct >= 0.8 ? 'near' : '') + '" style="width:' + Math.min(100, r.pct * 100) + '%"></i></div></div>').join('') : '<p class="sub">No budget set yet.</p>');
-    if (!small && isOwner()) h += '<details class="upd"><summary>Set the monthly budget</summary><form id="upBudget" novalidate>' + ENTRY_GROUPS.concat(GROUPS.filter(g => g[0] === 'salaries')).map(g => '<label class="f">' + esc(g[1]) + '<input data-g="' + g[0] + '" inputmode="numeric" autocomplete="off" value="' + (S.budget[g[0]] || '') + '" placeholder="No limit"></label>').join('') + '<button class="btn wide" type="submit">Save the budget</button></form></details>';
+    if (!small && (window.mayDo ? mayDo('upkeep') : isOwner())) h += '<details class="upd"><summary>Set the monthly budget</summary><form id="upBudget" novalidate>' + ENTRY_GROUPS.concat(GROUPS.filter(g => g[0] === 'salaries')).map(g => '<label class="f">' + esc(g[1]) + '<input data-g="' + g[0] + '" inputmode="numeric" autocomplete="off" value="' + (S.budget[g[0]] || '') + '" placeholder="No limit"></label>').join('') + '<button class="btn wide" type="submit">Save the budget</button></form></details>';
     return h + '</div>';
   }
 
   /* ---------- The Upkeep tab ---------- */
   window.viewUpkeep = function () {
     ensure();
-    const t = now(), v = S.upv || 'meters', segs = [['meters', 'Meters'], ['svc', 'Servicing'], ['petty', 'Petty cash'], ['sup', 'Suppliers']].concat(isOwner() ? [['budget', 'Budget']] : []);
+    const t = now(), v = S.upv || 'meters', segs = [['meters', 'Meters'], ['svc', 'Servicing'], ['petty', 'Petty cash'], ['sup', 'Suppliers']].concat((window.mayDo ? mayDo('upkeep') : isOwner()) ? [['budget', 'Budget']] : []);
     let h = (window.PRACTICE ? practiceGuide() : '') + '<h2 class="pg">Upkeep</h2><p class="pgsub">Meters, servicing, petty cash and suppliers.</p><div class="seg seg4 upseg" role="group" aria-label="Upkeep">' + segs.map(x => '<label><input type="radio" name="upv" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
-    if (v === 'meters') h += (isOwner() ? '<form id="upDay" class="card row" novalidate><label class="f" style="flex:1 1 200px;margin:0">Reading day of each Ethiopian month<input id="up_day" inputmode="numeric" value="' + (S.meters.day || 1) + '"></label><button class="btn ghost" type="submit" style="align-self:flex-end">Save</button></form>' : '') + meterCard('water', t) + meterCard('power', t) + trucksCard(t);
+    if (v === 'meters') h += ((window.mayDo ? mayDo('upkeep') : isOwner()) ? '<form id="upDay" class="card row" novalidate><label class="f" style="flex:1 1 200px;margin:0">Reading day of each Ethiopian month<input id="up_day" inputmode="numeric" value="' + (S.meters.day || 1) + '"></label><button class="btn ghost" type="submit" style="align-self:flex-end">Save</button></form>' : '') + meterCard('water', t) + meterCard('power', t) + trucksCard(t);
     else if (v === 'svc') h += upkeepCard(t);
     else if (v === 'petty') h += pettyCard();
     else if (v === 'sup') h += suppliersCard();
     else h += budgetCard(t);
-    if (isOwner()) h += '<button class="btn ghost wide" data-a="up-xlsx" style="margin-top:4px">Export to Excel</button>';
+    if ((window.mayDo ? mayDo('upkeep') : isOwner())) h += '<button class="btn ghost wide" data-a="up-xlsx" style="margin-top:4px">Export to Excel</button>';
     return h;
   };
   /* Things that need someone, for the owner's Home and the manager's Duties */
@@ -281,7 +281,7 @@
       const r = priceRows().find(x => x.item.toLowerCase() === i.toLowerCase());
       if (r && r.up) tg('\u{1F4C8} Price up: ' + i + ' now ' + birr(p) + ' from ' + s.name + ' (was ' + birr(r.prev.p.price) + ').');
       save(); render(); toast(r && r.up ? 'Saved. This is more than 15% above the last price.' : 'Saved.');
-    } else if (id === 'upBudget') { if (!isOwner()) return; f.querySelectorAll('input[data-g]').forEach(x => { const v = num(x.value); if (x.value !== '' && v > 0) S.budget[x.dataset.g] = v; else delete S.budget[x.dataset.g]; }); logIt(me, 'Changed the monthly budget'); save(); render(); toast('Budget saved.'); }
+    } else if (id === 'upBudget') { if (!(window.mayDo ? mayDo('upkeep') : isOwner())) return; f.querySelectorAll('input[data-g]').forEach(x => { const v = num(x.value); if (x.value !== '' && v > 0) S.budget[x.dataset.g] = v; else delete S.budget[x.dataset.g]; }); logIt(me, 'Changed the monthly budget'); save(); render(); toast('Budget saved.'); }
   }, true);
 
   const css = document.createElement('style');

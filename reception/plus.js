@@ -100,14 +100,14 @@
     const L = S.discounts.filter(x => x.bookingUid === b.uid);
     let h = '<div class="card"><h3>Discount</h3>';
     h += L.length ? L.map(x => '<p class="note ' + (x.status === 'approved' ? 'ok' : x.status === 'refused' ? 'bad' : 'warn') + '">' + birr(x.amount) + ' (' + esc(x.reason) + '): ' + (x.status === 'approved' ? 'approved by ' + esc(x.decidedBy) : x.status === 'refused' ? 'refused by ' + esc(x.decidedBy) : 'waiting for the owner') + '</p>').join('') : '<p class="sub">Any discount needs the owner’s approval before it counts.</p>';
-    if (canAct()) h += '<div class="row" style="margin-top:10px"><button class="btn ghost" data-a="x-disc" data-b="' + b.uid + '">' + (isOwner() ? 'Give a discount' : 'Ask the owner for a discount') + '</button></div>';
+    if (canAct()) h += '<div class="row" style="margin-top:10px"><button class="btn ghost" data-a="x-disc" data-b="' + b.uid + '">' + ((window.mayDo ? mayDo('discounts') : isOwner()) ? 'Give a discount' : 'Ask the owner for a discount') + '</button></div>';
     return h + '</div>';
   }
   function discSheet() {
     const b = bookingByUid(S.sheet.b);
-    return sheetHead(isOwner() ? 'Give a discount' : 'Ask for a discount', b ? 'Room ' + rl(b.roomNo) + ', ' + esc(guestName(b)) : '') + '<form id="xDiscForm" class="card" novalidate><div class="err" role="alert" hidden></div>' +
+    return sheetHead((window.mayDo ? mayDo('discounts') : isOwner()) ? 'Give a discount' : 'Ask for a discount', b ? 'Room ' + rl(b.roomNo) + ', ' + esc(guestName(b)) : '') + '<form id="xDiscForm" class="card" novalidate><div class="err" role="alert" hidden></div>' +
       '<label class="f">Discount in birr<input id="xd_amt" inputmode="numeric" autocomplete="off"></label><label class="f">Why?<input id="xd_why" autocomplete="off" placeholder="For example: regular guest, long stay, complaint"></label>' +
-      (isOwner() ? '' : '<p class="hint">The owner gets a message and decides. The bill changes only after approval.</p>') + '<button class="btn wide" type="submit">' + (isOwner() ? 'Give the discount' : 'Send to the owner') + '</button></form></div>';
+      ((window.mayDo ? mayDo('discounts') : isOwner()) ? '' : '<p class="hint">The owner gets a message and decides. The bill changes only after approval.</p>') + '<button class="btn wide" type="submit">' + ((window.mayDo ? mayDo('discounts') : isOwner()) ? 'Give the discount' : 'Send to the owner') + '</button></form></div>';
   }
   function applyDiscount(x, who) {
     const b = bookingByUid(x.bookingUid);
@@ -139,7 +139,7 @@
   function moneyTab() {
     const wd = S.discounts.filter(x => x.status === 'waiting'), wc = S.companies.filter(c => c.status === 'waiting');
     let h = '<div class="card"><h3>Discounts waiting</h3>' + (wd.length ? wd.map(x => '<div class="logline">Room ' + rl(x.roomNo) + ': ' + birr(x.amount) + ' — ' + esc(x.reason) + '<small>Asked by ' + esc(x.askedBy) + ', ' + whenTxt(x.at) + '</small>' +
-      (isOwner() ? '<div class="row" style="margin-top:6px"><button class="btn" data-a="x-dok" data-u="' + x.uid + '">Approve</button><button class="btn ghost" data-a="x-dno" data-u="' + x.uid + '">Refuse</button></div>' : '<small>Only the owner can approve.</small>') + '</div>').join('') : '<p class="sub">None.</p>') + '</div>';
+      ((window.mayDo ? mayDo('discounts') : isOwner()) ? '<div class="row" style="margin-top:6px"><button class="btn" data-a="x-dok" data-u="' + x.uid + '">Approve</button><button class="btn ghost" data-a="x-dno" data-u="' + x.uid + '">Refuse</button></div>' : '<small>Only the owner can approve.</small>') + '</div>').join('') : '<p class="sub">None.</p>') + '</div>';
     h += '<div class="card"><h3>Companies</h3>' + (wc.length ? '<p class="note warn">' + wc.length + ' waiting for approval.</p>' : '') +
       (S.companies.length ? S.companies.map(c => { const st = coStays(c), sum = st.reduce((s, b) => s + total(b), 0), owe = st.reduce((s, b) => s + Math.max(0, due(b)), 0);
         return '<div class="logline"><b>' + esc(c.name) + '</b> · TIN ' + esc(c.tin) + '<small>' + esc(c.who || '') + ' ' + esc(c.phone || '') + (c.terms ? ' · ' + esc(c.terms) : '') + '</small><small>' + (c.status === 'approved' ? 'Approved by ' + esc(c.approvedBy) + '. ' + st.length + ' stays, ' + birr(sum) + (owe ? ', unpaid ' + birr(owe) : '') : c.status === 'waiting' ? 'Asked by ' + esc(c.askedBy) + ', waiting' : 'Refused') + '</small>' +
@@ -310,7 +310,7 @@
     else if (a === 'x-rcptagain') { const r = S.receipts.find(x => x.uid === u); if (r && rcptReady()) shareReceipt(r); }
     else if (a === 'x-rcptok' && adminCanChange()) { S.rcpt.ok = Object.assign({}, S.rcpt.draft, { by: S.user.name, at: now() }); S.rcpt.draft = null; logIt(S.user.name, 'Approved the receipt details'); save(); render(); toast('Approved. Electronic receipts use this layout from now on.'); }
     else if (a === 'x-rcptdrop' && adminCanChange()) { S.rcpt.draft = null; save(); render(); }
-    else if ((a === 'x-dok' || a === 'x-dno') && isOwner()) { const x = S.discounts.find(d => d.uid === u); if (!x || x.status !== 'waiting') return; if (a === 'x-dok') applyDiscount(x, S.user.name); else { x.status = 'refused'; x.decidedBy = S.user.name; x.decidedAt = now(); logIt(S.user.name, 'Refused a discount for room ' + rl(x.roomNo)); } save(); render(); toast(a === 'x-dok' ? 'Discount approved. The bill is lower now.' : 'Discount refused.'); }
+    else if ((a === 'x-dok' || a === 'x-dno') && (window.mayDo ? mayDo('discounts') : isOwner())) { const x = S.discounts.find(d => d.uid === u); if (!x || x.status !== 'waiting') return; if (a === 'x-dok') applyDiscount(x, S.user.name); else { x.status = 'refused'; x.decidedBy = S.user.name; x.decidedAt = now(); logIt(S.user.name, 'Refused a discount for room ' + rl(x.roomNo)); } save(); render(); toast(a === 'x-dok' ? 'Discount approved. The bill is lower now.' : 'Discount refused.'); }
     else if ((a === 'x-cok' || a === 'x-cno') && adminCanChange()) { const c = S.companies.find(x => x.uid === u); if (!c) return; c.status = a === 'x-cok' ? 'approved' : 'refused'; c.approvedBy = S.user.name; c.decidedAt = now(); logIt(S.user.name, (a === 'x-cok' ? 'Approved' : 'Refused') + ' the company ' + c.name); save(); render(); }
     else if (a === 'x-lostback') { const x = S.lost.find(l => l.uid === u); const who = prompt('Given back to whom?'); if (x && who) { x.back = who.trim(); x.backAt = now(); logIt(S.user.name, 'Gave back ' + x.item + ' to ' + x.back); save(); render(); } }
     else if (a === 'x-fixed') { const x = S.repairs.find(r => r.uid === u); if (!x || x.status !== 'open') return; x.status = 'fixed'; x.fixedAt = now(); x.fixedBy = S.user.name; const r = x.roomNo && room(x.roomNo);
@@ -352,8 +352,8 @@
       if (es.length || !bk) return err(es);
       const x = { uid: uidNew(), at: t, bookingUid: bk.uid, roomNo: bk.roomNo, amount: amt, reason: why, askedBy: me, status: 'waiting' };
       S.discounts.push(x);
-      if (isOwner()) applyDiscount(x, me); else { logIt(me, 'Asked the owner for a discount of ' + birr(amt) + ' for room ' + rl(bk.roomNo) + ': ' + why); tg('\u{1F4B8} Discount request: room ' + rl(bk.roomNo) + ', ' + birr(amt) + ' (' + why + ') by ' + me + '. Approve it in Reception, Admin, Receipts & approvals.'); }
-      save(); backToRoom(back); toast(isOwner() ? 'Discount given.' : 'Sent to the owner. The bill changes after approval.');
+      if ((window.mayDo ? mayDo('discounts') : isOwner())) applyDiscount(x, me); else { logIt(me, 'Asked the owner for a discount of ' + birr(amt) + ' for room ' + rl(bk.roomNo) + ': ' + why); tg('\u{1F4B8} Discount request: room ' + rl(bk.roomNo) + ', ' + birr(amt) + ' (' + why + ') by ' + me + '. Approve it in Reception, Admin, Receipts & approvals.'); }
+      save(); backToRoom(back); toast((window.mayDo ? mayDo('discounts') : isOwner()) ? 'Discount given.' : 'Sent to the owner. The bill changes after approval.');
     } else if (id === 'xCoForm') {
       const v = { name: q('#xc_name').value.trim(), tin: q('#xc_tin').value.replace(/\s/g, ''), who: q('#xc_who').value.trim(), phone: q('#xc_phone').value.trim(), terms: q('#xc_terms').value.trim() }, es = [];
       if (!v.name) es.push('Enter the company name.'); if (!/^\d{10}$/.test(v.tin)) es.push('The TIN has 10 digits.'); if (S.companies.some(c => c.tin === v.tin && c.status !== 'refused')) es.push('A company with this TIN is already on the list.');

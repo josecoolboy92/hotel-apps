@@ -94,7 +94,7 @@
     return h + '</div>';
   }
   document.addEventListener('submit', e => {
-    if (e.target.id === 'priceForm' && S.priceLock && !isOwner()) { e.preventDefault(); e.stopImmediatePropagation(); showErrors(['Only the owner can change room prices.'], e.target); }
+    if (e.target.id === 'priceForm' && S.priceLock && !mayDo('prices')) { e.preventDefault(); e.stopImmediatePropagation(); showErrors(['Only the owner can change room prices.'], e.target); }
   }, true);
 
   /* ---------- Stay times and staffing ---------- */
@@ -103,7 +103,7 @@
   const TFIELDS = [['dayStart', 'The hotel day starts', 'Before this, a new booking belongs to last night.'], ['exit', 'Exit time for night guests', ''], ['noon', 'Free extra time ends', 'After this the next day is charged.'],
     ['shortEnd', 'Short stays end', 'No new short stays after this.'], ['lateFrom', 'Late short stays start', 'A short stay booked from this time on…'], ['lateTo', '…may stay until', '']];
   function timesCard() {
-    const x = Object.assign({}, TIMES0, S.times || {}), own = isOwner() && adminCanChange(), dis = own ? '' : ' disabled';
+    const x = Object.assign({}, TIMES0, S.times || {}), own = mayDo('times') && adminCanChange(), dis = own ? '' : ' disabled';
     let h = '<form id="xTimesForm" class="card" novalidate><h3>Stay times</h3><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:8px">' + (own ? 'Only you can change these.' : 'Only the owner can change these.') + ' Times are on the international clock. Bookings already made keep their end time; charges for staying late use the new times.</p>' +
       TFIELDS.map(f => '<label class="f">' + f[1] + '<input type="time" id="xt_' + f[0] + '" value="' + hm(x[f[0]]) + '"' + dis + '><small>' + TE(x[f[0]]) + ' on the Ethiopian clock' + (f[2] ? '. ' + f[2] : '') + '</small></label>').join('') +
       '<label class="f">Longest short stay, in hours<input id="xt_shortMax" inputmode="numeric" value="' + x.shortMax + '"' + dis + '><small>0 means a short stay runs to the end time, however early it starts.</small></label>' +
@@ -112,7 +112,7 @@
     return h + '</form>';
   }
   function staffCard() {
-    const own = isOwner() && adminCanChange(), v = S.staffing || 'two', dis = own ? '' : ' disabled';
+    const own = mayDo('times') && adminCanChange(), v = S.staffing || 'two', dis = own ? '' : ' disabled';
     return '<div class="card" id="xStaff"><h3>Reception staffing</h3><p class="sub" style="margin-bottom:8px">' + (own ? 'How many receptionists work at the desk.' : 'Set by the owner.') + '</p>' +
       [['two', 'Two receptionists take turns', 'When one taps “Done for the day”, the other is put on shift.'], ['ra', 'Only ' + userName('ra') + ' works', 'The same person is put back on the schedule after each shift.'], ['rb', 'Only ' + userName('rb') + ' works', 'The same person is put back on the schedule after each shift.']]
         .map(o => '<label class="check"><input type="radio" name="x_staff" value="' + o[0] + '"' + (v === o[0] ? ' checked' : '') + dis + '><span>' + o[1] + '<small class="sub" style="display:block">' + o[2] + '</small></span></label>').join('') +
@@ -257,7 +257,7 @@
     ensure();
     let h = _admin();
     if (S.atab === 'rules') h = h.replace(/undefined$/, '') + watchCard() + spotCard() + fold('xtimes', 'Stay times', timesCard()) + fold('xstaff', 'Reception staffing', staffCard()) + fold('xcon', 'Hotel contacts for emergencies', contactsCard());
-    else if (S.atab === 'prices') { h += fold('xrc', 'With and without a receipt', receiptPriceCard()) + fold('xdmg', 'Damage price list', damageCard()); if (S.priceLock && !isOwner()) h = h.replace(/(<input id="p_[a-z_]+_[ns]"[^>]*?)>/g, (m, a) => /disabled/.test(a) ? m : a + ' disabled>'); }
+    else if (S.atab === 'prices') { h += fold('xrc', 'With and without a receipt', receiptPriceCard()) + fold('xdmg', 'Damage price list', damageCard()); if (S.priceLock && !mayDo('prices')) h = h.replace(/(<input id="p_[a-z_]+_[ns]"[^>]*?)>/g, (m, a) => /disabled/.test(a) ? m : a + ' disabled>'); }
     else if (S.atab === 'money') h += wvAdminCard() + debtsCard();
     return h;
   };
@@ -291,7 +291,7 @@
     const n = e.target.name;
     if (n === 'xw_kind') { const b = q('#xw_laterbox'); if (b) b.hidden = e.target.value !== 'later'; }
     else if (n === 'x_plock' && isOwner()) { S.priceLock = e.target.value; logIt(S.user.name, S.priceLock ? 'Room prices can now be changed only by the owner' : 'Room prices can be changed by the owner and the manager'); save(); render(); }
-    else if (n === 'x_staff' && isOwner() && adminCanChange()) {
+    else if (n === 'x_staff' && mayDo('times') && adminCanChange()) {
       const v = e.target.value; S.staffing = v === 'two' ? '' : v;
       if (S.staffing && !S.shift) S.scheduled = S.staffing;
       logIt(S.user.name, v === 'two' ? 'Reception staffing: two receptionists take turns' : 'Reception staffing: only ' + userName(v) + ' works'); save(); render(); toast('Saved.');
@@ -311,7 +311,7 @@
       save(); if (S.sheet && S.sheet.no) renderSheet(); render();
     }
     else if (a === 'x-debtpay') openX('x-debt', { u: u });
-    else if (a === 'x-times0' && isOwner()) { S.times = null; applyTimes(); logIt(S.user.name, 'Set the stay times back to the usual times'); save(); render(); toast('Back to the usual times.'); }
+    else if (a === 'x-times0' && mayDo('times')) { S.times = null; applyTimes(); logIt(S.user.name, 'Set the stay times back to the usual times'); save(); render(); toast('Back to the usual times.'); }
     else if (a === 'x-dmgdel' && adminCanChange()) { const d = dmg(u); if (!d || d.name === 'Lost key') return; S.damages = S.damages.filter(x => x.id !== u); S.damageLog.push({ uid: uidNew(), at: now(), by: S.user.name, text: 'Removed ' + d.name + ' (' + birr(d.price) + ')' }); logIt(S.user.name, 'Removed ' + d.name + ' from the damage price list'); save(); render(); }
   });
 
@@ -321,7 +321,7 @@
     e.preventDefault(); e.stopImmediatePropagation(); ensure();
     const err = list => showErrors(list, f), t = now(), me = S.user.name;
     if (id === 'xTimesForm') {
-      if (!(isOwner() && adminCanChange())) return;
+      if (!(mayDo('times') && adminCanChange())) return;
       const x = {}; TFIELDS.forEach(k => { x[k[0]] = mm(q('#xt_' + k[0]).value); }); x.shortMax = num(q('#xt_shortMax').value); x.clean = num(q('#xt_clean').value);
       const es = timesErrors(x); if (es.length) return err(es);
       const old = Object.assign({}, TIMES0, S.times || {}), ch = Object.keys(x).filter(k => x[k] !== old[k]);
