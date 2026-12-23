@@ -438,6 +438,10 @@ button[data-a="theme"]{gap:5px}
 .card,.plate,.chip{transition:box-shadow .2s ease}
 @media (hover:hover){.btn:hover{filter:brightness(1.07)}.btn.ghost:hover{background:var(--surface)}.plate:hover{box-shadow:0 3px 10px rgba(0,0,0,.18)}}
 .btn:disabled{cursor:not-allowed}
+.bkcard{padding:14px}.bkhead{text-align:center;margin-bottom:12px;line-height:1.35}.bkhead b,.bkhead span{display:block}.bkhead span{color:var(--ink2);font-size:.86rem}
+.t.bk td,.t.bk th{white-space:nowrap}.t.bk td:nth-child(5){white-space:normal;min-width:160px}.t.bk tr.jtop td{border-top:1px solid var(--line)}.t.bk tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.t.bk tr.sub td{font-weight:600}.t.bk tr.acct td{font-weight:700;padding-top:12px}.t.bk tr.sec td{padding-top:10px}.bkcard h4{margin:14px 0 4px}.bkcard p{margin:0 0 8px}
+@media print{body *{visibility:hidden}#bkReport,#bkReport *{visibility:visible}#bkReport{position:absolute;left:0;top:0;width:100%}}
 </style>
 <script src="../shared/update.js"></script>
 <script src="../shared/backup.js"></script>
@@ -454,6 +458,8 @@ button[data-a="theme"]{gap:5px}
 <script src="../shared/am.js"></script>
 <script src="../shared/qr.js"></script>
 <script src="../shared/i18n.js"></script>
+<script src="../shared/scan.js"></script>
+<script src="../shared/datestep.js"></script>
 <script src="../shared/drills.js"></script>
 <script src="../shared/motion.js" defer></script>
 <script>
@@ -487,11 +493,14 @@ const ROOMS = (() => {
   return list.map(r => ({ no: r[0], floor: r[1], wing: r[2], type: r[3], base: r[3] }));
 })();
 
-const BANKS = ['Commercial Bank of Ethiopia', 'Abay Bank', 'Addis International Bank', 'Ahadu Bank', 'Amhara Bank', 'Awash Bank',
-  'Bank of Abyssinia', 'Berhan Bank', 'Bunna Bank', 'Cooperative Bank of Oromia', 'Dashen Bank', 'Enat Bank', 'Gadaa Bank',
+/* The banks most used come first (CBE is the default), then the rest in A–Z order */
+const BANKS = ['Commercial Bank of Ethiopia', 'Awash Bank', 'Bank of Abyssinia', 'Dashen Bank'].concat(['Abay Bank', 'Addis International Bank', 'Ahadu Bank', 'Amhara Bank',
+  'Berhan Bank', 'Bunna Bank', 'Cooperative Bank of Oromia', 'Enat Bank', 'Gadaa Bank',
   'Global Bank Ethiopia', 'Goh Betoch Bank', 'Hibret Bank', 'Hijra Bank', 'Lion International Bank', 'Nib International Bank',
   'Omo Bank', 'Oromia Bank', 'Rammis Bank', 'Shabelle Bank', 'Sidama Bank', 'Siinqee Bank', 'Siket Bank', 'Tsedey Bank',
-  'Tsehay Bank', 'Wegagen Bank', 'ZamZam Bank', 'Zemen Bank'];
+  'Tsehay Bank', 'Wegagen Bank', 'ZamZam Bank', 'Zemen Bank'].sort());
+const BANK_SHORT = { 'Commercial Bank of Ethiopia': 'CBE', 'Bank of Abyssinia': 'BOA' };
+const bankLabel = b => b + (BANK_SHORT[b] ? ' (' + BANK_SHORT[b] + ')' : '');
 
 /* The hotel runs on Addis Ababa time, UTC+3, whatever the phone is set to.
    Every Date in this app holds hotel wall-clock time in its UTC fields. */
@@ -1477,7 +1486,11 @@ function storeSheet(k) {
   const id = S.sheet.id || '';
   const qtyF = '<label class="f">How many<input id="st_qty" inputmode="numeric" autocomplete="off"></label>';
   if (k === 'stin') return '<form id="stinForm" novalidate><div class="err" role="alert" hidden></div><label class="f">Item<select id="st_item">' + itemOptions(id) + '</select></label>' + qtyF +
-    '<label class="f">From<input id="st_note" autocomplete="off" maxlength="80"><small>Optional. The shop or supplier. The manager enters the cost as an expense.</small></label><button class="btn wide" type="submit">Add to the store</button></form>';
+    '<label class="f">From<input id="st_note" autocomplete="off" maxlength="80"><small>Optional. The shop or supplier.</small></label>' +
+    '<label class="f">Price paid, all together in birr<input id="st_price" inputmode="decimal" autocomplete="off"><small>Optional. Goes to the manager with the photo for the bills.</small></label>' +
+    '<label class="f">Photo of the items or the receipt<input id="st_file" type="file" accept="image/*" capture="environment"><small>Optional. Made small before it is sent; a receipt is made grey and clear.</small></label>' +
+    '<div class="seg" role="radiogroup" aria-label="What is in the photo"><label><input type="radio" name="st_pk" value="item" checked><span>The items</span></label><label><input type="radio" name="st_pk" value="expense"><span>A receipt</span></label></div>' +
+    '<button class="btn wide" type="submit">Add to the store</button></form>';
   if (k === 'stout') return '<form id="stoutForm" novalidate><div class="err" role="alert" hidden></div><label class="f">Item<select id="st_item">' + itemOptions(id) + '</select></label>' + qtyF +
     '<label class="f">Given to<input id="st_note" autocomplete="off" maxlength="80" list="st_to"><datalist id="st_to"><option>Housekeeping</option><option>Reception</option><option>Maintenance</option><option>Generator</option><option>Minibar refill</option></datalist><small>For example: room 201, housekeeping, or the generator.</small></label><button class="btn wide" type="submit">Take from the store</button></form>';
   if (k === 'stdirty' || k === 'stsend' || k === 'stback') {
@@ -1504,15 +1517,23 @@ async function storeSubmit(id, f, errs, fail) {
   const n = v => Math.round(amountOf(v) * 100) / 100;
   if (id === 'stinForm' || id === 'stoutForm') {
     const iid = $('#st_item').value, q = n($('#st_qty').value), note = $('#st_note').value.trim(), out = id === 'stoutForm';
+    const priceEl = $('#st_price'), price = priceEl && priceEl.value.trim() ? n(priceEl.value) : 0, fileEl = $('#st_file'), file = fileEl && fileEl.files && fileEl.files[0];
     if (!(q > 0)) errs.push('Enter how many.');
+    if (priceEl && priceEl.value.trim() && !(price > 0)) errs.push('Enter the price as a number, or leave it empty.');
     const it = STORE.items.find(x => x.id === iid);
     if (out && it && q > it.qty) errs.push('Only ' + itemQty(it) + ' in the store.');
     if (fail()) return;
     const r = await editSide('store', d => { const x = d.items.find(y => y.id === iid); if (!x) return { error: 'gone' }; if (out && q > x.qty) return { error: 'short' };
       x.qty += out ? -q : q; const text = (out ? 'Gave out ' : 'Received ') + q + ' ' + x.unit + ' of ' + x.name.toLowerCase() + (note ? (out ? ' to ' : ' from ') + note : '');
-      d.moves.push({ id: 'M-' + (++d.seq.M), uid: uidNew(), at: now(), item: iid, qty: out ? -q : q, text: text, by: S.user.name }); sideLog(d, text); });
+      d.moves.push({ id: 'M-' + (++d.seq.M), uid: uidNew(), at: now(), item: iid, qty: out ? -q : q, text: text + (price ? ', ' + birr(price) : ''), cost: price || undefined, by: S.user.name }); sideLog(d, text + (price ? ', ' + birr(price) : '')); });
     if (!r.ok) { errs.push(r.error === 'short' ? 'Not enough in the store.' : 'That did not save. Try again.'); fail(); return; }
     closeSheet(); toast(out ? 'Taken from the store.' : 'Added to the store.');
+    if (!out && (file || price)) {
+      const it2 = STORE.items.find(y => y.id === iid), what = q + ' ' + (it2 ? it2.unit + ' ' + it2.name.toLowerCase() : '') + (note ? ' from ' + note : '');
+      try { const pr = file ? await sendPhoto(file, radioVal('st_pk') === 'expense' ? 'expense' : 'item', 'Bought ' + what, price || null) : { ok: true };
+        toast(pr && pr.ok ? (file ? 'Photo sent to the manager.' : 'Saved.') : 'The photo did not send. Add it later under Finance, Receipts.'); }
+      catch (e2) { toast('The photo could not be read. Try another photo.'); }
+    }
   } else if (id === 'linenForm') {
     const k = f.dataset.k, L = STORE.items.filter(i => i.cat === 'linen'), q = {};
     L.forEach(i => { const v = n($('#ln_' + i.id).value); if (v > 0) q[i.id] = v; });
@@ -1582,7 +1603,7 @@ function allExpenses() {
 function expVat(e) { return e.receipt ? (e.vat != null ? e.vat : vatOf(e.amount)) : 0; }
 function allIncome() {
   const out = [];
-  ((REC_DATA && REC_DATA.bookings) || []).forEach(b => (b.payments || []).forEach(p => { if (p && p.at) out.push({ at: new Date(p.at), amount: Number(p.amount) || 0, method: p.method || 'cash', receipt: !!p.receipt }); }));
+  ((REC_DATA && REC_DATA.bookings) || []).forEach(b => (b.payments || []).forEach(p => { if (p && p.at) out.push({ at: new Date(p.at), amount: Number(p.amount) || 0, method: p.method || 'cash', receipt: !!p.receipt, p: p, room: b.roomNo, guest: b.guest }); }));
   return out;
 }
 /* Periods: Ethiopian month, three months, or the fiscal year (Hamle to Sene) */
@@ -1601,7 +1622,7 @@ function statement(a, b) {
   const gross = round2(inc.reduce((s, x) => s + x.amount, 0)), withR = round2(inc.filter(x => x.receipt).reduce((s, x) => s + x.amount, 0));
   const vatIn = vatOf(withR), spent = round2(exp.reduce((s, e) => s + e.amount, 0)), vatOut = round2(exp.reduce((s, e) => s + expVat(e), 0));
   const groups = {}; exp.forEach(e => { groups[e.group] = round2((groups[e.group] || 0) + e.amount); });
-  const paidTax = round2(((FIN && FIN.vatPaid) || []).filter(v => v.at >= a && v.at < b).reduce((s, v) => s + v.amount, 0));
+  const paidTax = round2(((FIN && FIN.vatPaid) || []).filter(v => v.kind !== 'profit' && v.at >= a && v.at < b).reduce((s, v) => s + v.amount, 0));
   return { gross: gross, withR: withR, withoutR: round2(gross - withR), vatIn: vatIn, net: round2(gross - vatIn), spent: spent, vatOut: vatOut, netSpent: round2(spent - vatOut),
     profit: round2(gross - vatIn - (spent - vatOut)), vatDue: round2(vatIn - vatOut), paidTax: paidTax, groups: groups };
 }
@@ -1610,7 +1631,7 @@ function balanceSheet(asOf) {
   const inc = allIncome().filter(x => x.at >= from && x.at < asOf), exp = allExpenses().filter(e => e.at >= from && e.at < asOf);
   const by = (list, k) => round2(list.filter(x => x.method === k).reduce((s, x) => s + x.amount, 0));
   const ex = k => round2(exp.filter(e => (e.how || 'cash') === k).reduce((s, e) => s + e.amount, 0));
-  const vp = ((FIN && FIN.vatPaid) || []).filter(v => v.at >= from && v.at < asOf), vpBy = k => round2(vp.filter(v => (v.how || 'bank') === k).reduce((s, v) => s + v.amount, 0));
+  const vp = ((FIN && FIN.vatPaid) || []).filter(v => v.kind !== 'profit' && v.at >= from && v.at < asOf), vpBy = k => round2(vp.filter(v => (v.how || 'bank') === k).reduce((s, v) => s + v.amount, 0));
   const adj = ((FIN && FIN.changes) || []).filter(c => c.kind === 'adjust' && c.status === 'approved' && new Date(c.at) < asOf), adjBy = k => round2(adj.filter(c => c.account === k).reduce((s, c) => s + c.amount, 0));
   const sum = l => round2((l || []).reduce((s, x) => s + (Number(x.amount) || 0), 0));
   const cash = round2(o.cash + by(inc, 'cash') - ex('cash') - vpBy('cash') + adjBy('cash')), bank = round2(o.bank + by(inc, 'bank') - ex('bank') - vpBy('bank') + adjBy('bank'));
@@ -1627,13 +1648,14 @@ function finWaiting() { return ((FIN && FIN.changes) || []).filter(c => c.status
 function line(label, v, cls) { return '<div class="fl' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + birr(v) + '</b></div>'; }
 function viewFinance() {
   if (!FIN) return '<h2 class="pg">Finance</h2><p class="note plain top0">Loading the finance data…</p>';
-  const segs = (isOwner() ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['rcpt', 'Receipts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
+  const segs = (isOwner() ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['books', 'Accounts'], ['rcpt', 'Receipts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
   const v = segs.some(x => x[0] === S.fview) ? S.fview : (isOwner() ? 'spend' : 'stmt');
   let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Finance</h2><div class="seg seg4 dseg" role="tablist" aria-label="Finance">' + segs.map(x => '<label><input type="radio" name="fview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
   if (v === 'spend' || v === 'reports' || v === 'analysis') return h + (v === 'reports' ? viewReports() : v === 'analysis' ? viewAnalysis() : viewSpend());
   const t = now(), pk = S.fper || 'm', pt = S.fat || t, P = period(pk, pt);
   const perBar = '<div class="seg" role="group" aria-label="Period" style="margin-bottom:8px">' + [['m', 'Month'], ['q', 'Three months'], ['y', 'Year']].map(x => '<label><input type="radio" name="fper" value="' + x[0] + '"' + (pk === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>' +
     '<div class="row" style="align-items:center;margin-bottom:12px"><button class="btn ghost" data-a="fprev" style="flex:0 0 auto">‹</button><b style="flex:1;text-align:center">' + P.label + '</b><button class="btn ghost" data-a="fnext" style="flex:0 0 auto">›</button></div>';
+  if (v === 'books') return h + window.HBooks.view(perBar, P);
   if (v === 'stmt') {
     const s = statement(P.a, P.b);
     h += perBar + '<div class="card"><h3>Money in</h3>' + line('Room sales with a receipt', s.withR) + line('Room sales without a receipt', s.withoutR) + line('VAT collected (15%, inside the sales with a receipt)', -s.vatIn || 0, 'minus') + line('Income without VAT', s.net, 'tot') + '</div>' +
@@ -1662,7 +1684,7 @@ function viewFinance() {
   } else if (v === 'rcpt') {
     h += '<p class="sub" style="margin-bottom:10px">Receipt photos and screenshots sent from the reception app and from here. Tap one to see it.</p><div class="stack"><button class="btn ghost" data-a="fphoto">Add a receipt or screenshot</button></div>';
     if (!S.rcpts) { h += '<p class="note plain">Loading…</p>'; loadReceipts(); }
-    else h += S.rcpts.length ? S.rcpts.map(p => '<button class="card rost" data-a="frc" data-id="' + p.id + '"><b>' + esc({ receipt: 'Receipt', expense: 'Purchase receipt', screenshot: 'Screenshot', other: 'Photo' }[p.kind] || 'Photo') + (p.amount ? ', ' + birr(p.amount) : '') + '</b>' +
+    else h += S.rcpts.length ? S.rcpts.map(p => '<button class="card rost" data-a="frc" data-id="' + p.id + '"><b>' + esc({ receipt: 'Receipt', expense: 'Purchase receipt', screenshot: 'Screenshot', item: 'Items bought', other: 'Photo' }[p.kind] || 'Photo') + (p.amount ? ', ' + birr(p.amount) : '') + '</b>' +
       '<span class="sub">' + esc(p.by || '') + ', ' + ethShort(new Date(p.at)) + ' ' + fmtTime(new Date(p.at)) + (p.room ? ', room ' + esc(rl(p.room)) : '') + '</span>' + (p.note ? '<span>' + esc(p.note) + '</span>' : '') +
       '<span class="' + (p.reviewed_by ? 'okt' : 'warnt') + '">' + (p.reviewed_by ? 'Checked by ' + esc(p.reviewed_by) : 'Not checked yet') + '</span></button>').join('') : '<p class="note plain">No photos yet.</p>';
   } else {
@@ -1681,17 +1703,11 @@ function loadReceipts() {
   if (window.PRACTICE) { S.rcpts = []; S.rcptLoading = false; return; }
   rpc('list_receipt_photos', { p_user: NET.user, p_pin: NET.pin, p_limit: 200 }).then(r => { S.rcptLoading = false; S.rcpts = r.ok ? r.photos : []; APP.refresh(); }).catch(() => { S.rcptLoading = false; });
 }
-function shrinkPhoto(file) {
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); let q = 0.82, d = c.toDataURL('image/jpeg', q); while (d.length > 850000 && q > 0.35) { q -= 0.1; d = c.toDataURL('image/jpeg', q); } ok(d); };
-    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad')); }; img.src = url;
-  });
-}
+/* photos are made small by the shared scanner: receipts grey and clear, item photos in colour */
+function shrinkPhoto(file, kind) { return window.HScan.shrink(file, { grey: kind !== 'item' && kind !== 'other' }); }
 async function sendPhoto(file, kind, note, amount) {
   if (window.PRACTICE) return { ok: true, id: 0 };
-  const d = await shrinkPhoto(file);
+  const d = await shrinkPhoto(file, kind);
   return rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: d, p_kind: kind, p_note: note, p_room: null, p_booking: '', p_amount: amount || null });
 }
 const ACCTS = [['cash', 'Cash'], ['bank', 'Bank accounts'], ['telebirr', 'Telebirr'], ['asset', 'Other things the hotel owns'], ['loan', 'Loans'], ['payable', 'Other money owed']];
@@ -1700,12 +1716,13 @@ function finSheet(k) {
   if (k === 'fcost') return '<form id="fcostForm" novalidate><div class="err" role="alert" hidden></div>' + dateField('fc_date', 'Date paid', dayStart(t), '', t) +
     '<label class="f">Kind of cost<select id="fc_grp">' + ENTRY_GROUPS.map(g => '<option value="' + g[0] + '">' + esc(g[1]) + '</option>').join('') + '</select></label>' +
     '<label class="f">What was it for?<input id="fc_item" maxlength="80" autocomplete="off"></label><label class="f">Amount in birr, VAT included<input id="fc_amt" inputmode="decimal" autocomplete="off"></label>' +
-    '<div class="seg" role="group" aria-label="Paid with"><label><input type="radio" name="fc_how" value="cash" checked><span>Cash</span></label><label><input type="radio" name="fc_how" value="bank"><span>Bank</span></label><label><input type="radio" name="fc_how" value="telebirr"><span>Telebirr</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Paid with"><label><input type="radio" name="fc_how" value="cash" checked><span>Cash</span></label><label><input type="radio" name="fc_how" value="bank"><span>Bank</span></label><label><input type="radio" name="fc_how" value="telebirr"><span>Telebirr</span></label></div>' + acctFields('fc', 'cash') +
     '<label class="f">Receipt photo<input id="fc_file" type="file" accept="image/*" capture="environment"><small>Optional, but keeps the record complete.</small></label>' +
     '<button class="btn wide" type="submit">Save the cost</button></form>';
   if (k === 'fvatpay') return '<form id="fvatForm" novalidate><div class="err" role="alert" hidden></div>' + dateField('fv_date', 'Date paid', dayStart(t), '', t) +
     '<label class="f">For which month<input id="fv_per" value="' + esc(mName(ethKey(addDays(mStart(ethKey(t)), -1)))) + '" maxlength="40"></label><label class="f">Amount in birr<input id="fv_amt" inputmode="decimal"></label>' +
     '<div class="seg" role="group" aria-label="Paid from"><label><input type="radio" name="fv_how" value="bank" checked><span>Bank</span></label><label><input type="radio" name="fv_how" value="cash"><span>Cash</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Which tax"><label><input type="radio" name="fv_kind" value="vat" checked><span>VAT</span></label><label><input type="radio" name="fv_kind" value="profit"><span>Profit tax</span></label></div>' +
     '<label class="f">Reference<input id="fv_ref" maxlength="40"><small>Optional. The tax office receipt number.</small></label><button class="btn wide" type="submit">Record the payment</button></form>';
   if (k === 'fopen') { const o = FIN.opening || { cash: 0, bank: 0, telebirr: 0, assets: [], loans: [], payables: [] };
     const listF = (id, l, lab) => '<label class="f">' + lab + '<textarea id="' + id + '" style="min-height:80px" placeholder="One per line: name, amount">' + esc((l || []).map(x => x.name + ', ' + x.amount).join('\n')) + '</textarea><small>One per line, for example: Generator, 120000</small></label>';
@@ -1716,6 +1733,7 @@ function finSheet(k) {
   if (k === 'fadj') return '<form id="fadjForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">For a mistake that cannot be fixed by changing a payment. ' + (isOwner() ? 'Saved straight away.' : 'Goes to the owner for approval.') + '</p>' +
     '<label class="f">Which amount<select id="fa_acct">' + ACCTS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select></label>' +
     '<div class="seg" role="group" aria-label="Up or down"><label><input type="radio" name="fa_dir" value="1" checked><span>Goes up</span></label><label><input type="radio" name="fa_dir" value="-1"><span>Goes down</span></label></div>' +
+    '<div class="seg" role="group" aria-label="Which book"><label><input type="radio" name="fa_book" value="1" checked><span>Book 1 (receipts, first accounts)</span></label><label><input type="radio" name="fa_book" value="2"><span>Book 2 (second accounts)</span></label></div>' +
     '<label class="f">By how much, in birr<input id="fa_amt" inputmode="decimal"></label><label class="f">Reason<input id="fa_why" maxlength="160"></label><button class="btn wide" type="submit">Save the correction</button></form>';
   if (k === 'fedit') { const list = allExpenses().sort((a, b) => b.at - a.at).slice(0, 80);
     return '<form id="feditForm" novalidate><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:10px">' + (isOwner() ? 'Changed straight away and logged.' : 'Goes to the owner for approval. Nothing changes until then.') + '</p>' +
@@ -2073,11 +2091,19 @@ function reqSheet(q) {
 }
 
 /* ---------- Payment fields: how it was paid, and from whose money ---------- */
+/* which bank and which account (first or second) a bank or Telebirr payment came from; shown only for those two */
+function acctFields(p, how) {
+  return '<div class="acctbox" data-acct="' + p + '"' + (how === 'cash' || how === 'owed' ? ' hidden' : '') + '><label class="f bankpick"' + (how === 'bank' ? '' : ' hidden') + '>Bank<select id="' + p + '_bank">' + BANKS.map((b, i) => '<option value="' + esc(b) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(bankLabel(b)) + '</option>').join('') + '</select></label>' +
+    '<div class="seg" role="group" aria-label="Which account"><label><input type="radio" name="' + p + '_acct" value="first" checked><span>First account</span></label><label><input type="radio" name="' + p + '_acct" value="second"><span>Second account</span></label></div></div>';
+}
 function payFields(p, onlyPeople) {
-  return '<p class="flab">Paid by</p><div class="seg seg3" role="group" aria-label="Paid by">' + ['telebirr', 'bank', 'cash'].map((k, i) => '<label><input type="radio" name="' + p + '_how" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + HOW[k] + '</span></label>').join('') + '</div>' +
+  return '<p class="flab">Paid by</p><div class="seg seg3" role="group" aria-label="Paid by">' + ['telebirr', 'bank', 'cash'].map((k, i) => '<label><input type="radio" name="' + p + '_how" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + HOW[k] + '</span></label>').join('') + '</div>' + acctFields(p, 'telebirr') +
     '<p class="flab">From whose money</p><div class="seg seg3" role="group" aria-label="From whose money">' + (onlyPeople ? ['owner', 'manager'] : ['hotel', 'owner', 'manager']).map((k, i) => '<label><input type="radio" name="' + p + '_payer" value="' + k + '"' + (i === 0 ? ' checked' : '') + '><span>' + PAYER_BTN[k] + '</span></label>').join('') + '</div>';
 }
-function readPayF(p) { return { how: radioVal(p + '_how') || 'cash', payer: radioVal(p + '_payer') || 'hotel' }; }
+function readPayF(p) { const how = radioVal(p + '_how') || 'cash', b = $('#' + p + '_bank'); return { how: how, payer: radioVal(p + '_payer') || 'hotel', acct: how === 'bank' || how === 'telebirr' ? (radioVal(p + '_acct') === 'second' ? 'second' : 'first') : '', bank: how === 'bank' && b ? b.value : '' }; }
+/* show the bank and account choice only for bank and Telebirr */
+document.addEventListener('change', e => { const t = e.target; if (!t || t.type !== 'radio' || !/_how$/.test(t.name)) return; const p = t.name.slice(0, -4), box = document.querySelector('[data-acct="' + p + '"]'); if (!box) return;
+  box.hidden = !(t.value === 'bank' || t.value === 'telebirr'); const bp = box.querySelector('.bankpick'); if (bp) bp.hidden = t.value !== 'bank'; });
 
 /* ---------- Duties ---------- */
 const DUTY_AREAS = [['guests', 'Guest services'], ['roster', 'Roster'], ['store', 'Store'], ['bills', 'Bills'], ['laundry', 'Laundry'], ['items', 'Room items'], ['cameras', 'Cameras']];
@@ -2194,7 +2220,7 @@ function viewAnalysis() {
   const full = ks.filter(k => k !== k2), a = mStart(ks[0]), b = mEnd(k2), tags = S.settings.tags;
   const rows = GROUPS.map(g => ({ g: g[0], name: g[1], tag: tags[g[0]] || 'needed', by: ks.map(k => spentBetween(mStart(k), mEnd(k), g[0])), total: spentBetween(a, b, g[0]) })).filter(r => r.total > 0).sort((x, y) => y.total - x.total);
   const all = rows.reduce((s, r) => s + r.total, 0), max = rows.length ? rows[0].total : 1;
-  let h = '<h2 class="pg">Cost analysis</h2><p class="pgsub">' + ks.map(mName).join(', ') + (ks.indexOf(k2) >= 0 ? ' (so far)' : '') + '. Each kind of cost is marked essential, needed or one to cut back. You can change the marks below.</p>';
+  let h = (window.HAnalysis ? window.HAnalysis.view() : '') + '<h2 class="pg">Cost analysis</h2><p class="pgsub">' + ks.map(mName).join(', ') + (ks.indexOf(k2) >= 0 ? ' (so far)' : '') + '. Each kind of cost is marked essential, needed or one to cut back. You can change the marks below.</p>';
   h += '<div class="legend2"><span><i class="tg-essential"></i>Essential</span><span><i class="tg-needed"></i>Needed</span><span><i class="tg-cut"></i>Cut back</span></div>';
   h += '<div class="card"><h3>Where the money goes</h3>' + rows.map(r => '<div class="hb"><div class="hb-top"><span>' + esc(r.name) + '</span><span>' + birr(r.total) + ', ' + Math.round(r.total / all * 100) + '%</span></div><div class="hb-track"><i class="tg-' + r.tag + '" style="width:' + (r.total / max * 100).toFixed(1) + '%"></i></div></div>').join('') + '</div>';
   const notes = [];
@@ -2654,7 +2680,7 @@ document.addEventListener('submit', async e => {
     const amt = money($('#x_amt').value, 'amount', errs);
     if (fail()) return;
     const p = readPayF('x');
-    const ne = addExpense({ at: d, group: $('#x_grp').value, item: item, amount: amt, how: p.how, payer: p.payer, note: $('#x_note').value.trim(), by: who });
+    const ne = addExpense({ at: d, group: $('#x_grp').value, item: item, amount: amt, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, note: $('#x_note').value.trim(), by: who });
     if ($('#x_rc').checked) { ne.receipt = true; ne.vat = vatOf(amt); }
     const xf = ($('#x_file').files || [])[0];
     if (xf) sendPhoto(xf, 'expense', item, amt).then(r => { if (r.ok) { ne.photo = r.id; save(); } }).catch(() => {});
@@ -2774,7 +2800,7 @@ document.addEventListener('submit', async e => {
     const b = S.bills.find(x => x.id === S.sheet.id), key = $('#b_key').value, d = dayIn('b_date', 'date paid', errs, t, true), amt = money($('#b_amt').value, 'amount', errs);
     if (fail()) return;
     const p = readPayF('b');
-    addExpense({ at: d, group: b.group, item: b.prepaid ? b.name + ' top-up' : b.name, amount: amt, how: p.how, payer: p.payer, note: $('#b_note').value.trim(), by: who, bill: b.id, ekey: key });
+    addExpense({ at: d, group: b.group, item: b.prepaid ? b.name + ' top-up' : b.name, amount: amt, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, note: $('#b_note').value.trim(), by: who, bill: b.id, ekey: key });
     logIt(who, 'Entered ' + b.name + ' for ' + mName(key) + ': ' + birr(amt) + ', ' + HOW[p.how] + ', ' + PAYER[p.payer], t);
     closeSheet(); toast(b.name + ' entered for ' + mName(key) + '.');
   } else if (id === 'billEditForm') {
@@ -2805,7 +2831,7 @@ document.addEventListener('submit', async e => {
     delete c.any;
     const p = readPayF('lr');
     l.status = 'back'; l.back = d; l.got = c; l.cost = cost;
-    if (cost > 0) addExpense({ at: d, group: 'laundry', item: 'Outside laundry, sent ' + ethShort(l.sent), amount: cost, how: p.how, payer: p.payer, by: who });
+    if (cost > 0) addExpense({ at: d, group: 'laundry', item: 'Outside laundry, sent ' + ethShort(l.sent), amount: cost, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, by: who });
     const miss = LITEMS.filter(x => (l.items[x[0]] || 0) > c[x[0]]).map(x => itemN(l.items[x[0]] - c[x[0]], x));
     logIt(who, 'Laundry sent ' + ethShort(l.sent) + ' came back ' + (d <= l.due ? 'on time' : 'late') + (miss.length ? '. Missing: ' + miss.join(', ') : ''), t);
     closeSheet(); toast(miss.length ? 'Recorded. Missing: ' + miss.join(', ') + '.' : 'Recorded as received' + (d <= l.due ? ', on time.' : ', late.'));
@@ -2824,7 +2850,7 @@ document.addEventListener('submit', async e => {
     if (fail()) return;
     const p = readPayF('sr');
     S.slippers.stock += pairs; S.slippers.min = min; S.slippers.log.push({ at: t, pairs: pairs, restock: true });
-    if (cost > 0) addExpense({ at: t, group: 'roomitems', item: 'Slippers, ' + pairs + ' pairs', amount: cost, how: p.how, payer: p.payer, by: who });
+    if (cost > 0) addExpense({ at: t, group: 'roomitems', item: 'Slippers, ' + pairs + ' pairs', amount: cost, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, by: who });
     logIt(who, 'Restocked ' + plural(pairs, 'pair', 'pairs') + ' of slippers' + (cost > 0 ? ' for ' + birr(cost) : ''), t);
     closeSheet(); toast(plural(S.slippers.stock, 'pair', 'pairs') + ' in the store now.');
   } else if (/^(stinForm|stoutForm|linenForm|stitemForm)$/.test(id)) {
@@ -2842,15 +2868,15 @@ document.addEventListener('submit', async e => {
     if (fail()) return;
     let photo = null;
     if (file) { try { const pr = await sendPhoto(file, 'expense', item, amt); if (pr.ok) photo = pr.id; } catch (x) { /* saved without the photo */ } }
-    const r = await editSide('finance', x => { const c = { id: 'C-' + (++x.seq.C), at: d, group: $('#fc_grp').value, item: item, amount: amt, receipt: true, vat: vatOf(amt), how: how, photo: photo, by: who, void: false }; x.costs.push(c); sideLog(x, 'Added a cost with a receipt: ' + item + ', ' + birr(amt)); });
+    const r = await editSide('finance', x => { const pf = readPayF('fc'), c = { id: 'C-' + (++x.seq.C), at: d, group: $('#fc_grp').value, item: item, amount: amt, receipt: true, vat: vatOf(amt), how: how, acct: pf.acct, bank: pf.bank, photo: photo, by: who, void: false }; x.costs.push(c); sideLog(x, 'Added a cost with a receipt: ' + item + ', ' + birr(amt)); });
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
     closeSheet(); toast('Cost saved' + (file && !photo ? ', but the photo could not be sent' : '') + '.');
   } else if (id === 'fvatForm') {
     const d = dayIn('fv_date', 'date paid', errs, t, true), amt = money($('#fv_amt').value, 'amount', errs), per = $('#fv_per').value.trim(), ref = $('#fv_ref').value.trim(), how = radioVal('fv_how') || 'bank';
     if (fail()) return;
-    const r = await editSide('finance', x => { x.vatPaid.push({ id: 'V-' + (++x.seq.V), at: d, amount: amt, period: per, ref: ref, how: how, by: who }); sideLog(x, 'Recorded a VAT payment of ' + birr(amt) + ' for ' + per); });
+    const r = await editSide('finance', x => { const tk = radioVal('fv_kind') === 'profit' ? 'profit' : 'vat'; x.vatPaid.push({ id: 'V-' + (++x.seq.V), at: d, amount: amt, period: per, ref: ref, how: how, kind: tk, by: who }); sideLog(x, 'Recorded a ' + (tk === 'profit' ? 'profit tax' : 'VAT') + ' payment of ' + birr(amt) + ' for ' + per); });
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
-    closeSheet(); toast('VAT payment recorded.');
+    closeSheet(); toast('Tax payment recorded.');
   } else if (id === 'fopenForm') {
     const d = dayIn('fo_date', 'starting date', errs, t, true), n = idx => { const v = $(idx).value.trim(); return v === '' ? 0 : amountOf(v); };
     const o = { at: d, cash: n('#fo_cash'), bank: n('#fo_bank'), telebirr: n('#fo_tele'), assets: parseList($('#fo_assets').value), loans: parseList($('#fo_loans').value), payables: parseList($('#fo_pay').value) };
@@ -2864,7 +2890,7 @@ document.addEventListener('submit', async e => {
     if (!why) errs.push('Give the reason.');
     if (fail()) return;
     const lab = ACCTS.find(x => x[0] === acct)[1];
-    const r = await addChange('adjust', lab + (dir > 0 ? ' goes up by ' : ' goes down by ') + birr(amt) + ': ' + why, null, { account: acct, amount: dir * amt, reason: why });
+    const r = await addChange('adjust', lab + (dir > 0 ? ' goes up by ' : ' goes down by ') + birr(amt) + ': ' + why, null, { account: acct, amount: dir * amt, reason: why, book: radioVal('fa_book') === '2' ? 2 : 1 });
     if (!r.ok) { errs.push('That did not save. Try again.'); fail(); return; }
     closeSheet(); toast(isOwner() ? 'Correction saved.' : 'Sent to the owner for approval.');
   } else if (id === 'feditForm') {
@@ -2942,7 +2968,7 @@ document.addEventListener('submit', async e => {
     if (fail()) return;
     const p = readPayF('rf');
     i.status = 'fixed'; i.fixedAt = t; i.cost = cost;
-    if (cost > 0) addExpense({ at: t, group: 'roomitems', item: RTYPES[i.type] + ' for room ' + rl(i.roomNo), amount: cost, how: p.how, payer: p.payer, by: who });
+    if (cost > 0) addExpense({ at: t, group: 'roomitems', item: RTYPES[i.type] + ' for room ' + rl(i.roomNo), amount: cost, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, by: who });
     logIt(who, 'Replaced room ' + rl(i.roomNo) + '’s ' + RTYPES[i.type] + (cost > 0 ? ' for ' + birr(cost) : ''), t);
     closeSheet(); toast('Marked as replaced.');
   } else if (id === 'camServiceForm') {
@@ -2951,7 +2977,7 @@ document.addEventListener('submit', async e => {
     if (fail()) return;
     const p = readPayF('cs'), wasFault = c.faulty;
     c.lastService = d; c.faulty = false; c.fault = '';
-    if (cost > 0) addExpense({ at: d, group: 'cameras', item: (wasFault ? 'Camera repair: ' : 'Camera service: ') + c.name, amount: cost, how: p.how, payer: p.payer, note: what, by: who });
+    if (cost > 0) addExpense({ at: d, group: 'cameras', item: (wasFault ? 'Camera repair: ' : 'Camera service: ') + c.name, amount: cost, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, note: what, by: who });
     logIt(who, (wasFault ? 'Repaired' : 'Serviced') + ' the ' + c.name + ' camera: ' + what, t);
     closeSheet(); toast('Recorded. The next service is in ' + c.every + ' days.');
   } else if (id === 'camFaultForm') {
@@ -3012,6 +3038,8 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 
 </script>
 <script src="../shared/xlsx.js"></script>
+<script src="books.js"></script>
+<script src="analysis.js"></script>
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
 <script src="../shared/help.js"></script>

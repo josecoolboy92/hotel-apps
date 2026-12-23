@@ -432,6 +432,8 @@ body{padding-top:var(--ringh,0px)}
 <script src="../shared/qr.js"></script>
 <script src="../shared/am.js"></script>
 <script src="../shared/i18n.js"></script>
+<script src="../shared/scan.js"></script>
+<script src="../shared/datestep.js"></script>
 <script src="../shared/drills.js"></script>
 <script src="../shared/motion.js" defer></script>
 <script>
@@ -465,11 +467,14 @@ const ROOMS = (() => {
   return list.map(r => ({ no: r[0], floor: r[1], wing: r[2], type: r[3], base: r[3] }));
 })();
 
-const BANKS = ['Commercial Bank of Ethiopia', 'Abay Bank', 'Addis International Bank', 'Ahadu Bank', 'Amhara Bank', 'Awash Bank',
-  'Bank of Abyssinia', 'Berhan Bank', 'Bunna Bank', 'Cooperative Bank of Oromia', 'Dashen Bank', 'Enat Bank', 'Gadaa Bank',
+/* The banks most used come first (CBE is the default), then the rest in A–Z order */
+const BANKS = ['Commercial Bank of Ethiopia', 'Awash Bank', 'Bank of Abyssinia', 'Dashen Bank'].concat(['Abay Bank', 'Addis International Bank', 'Ahadu Bank', 'Amhara Bank',
+  'Berhan Bank', 'Bunna Bank', 'Cooperative Bank of Oromia', 'Enat Bank', 'Gadaa Bank',
   'Global Bank Ethiopia', 'Goh Betoch Bank', 'Hibret Bank', 'Hijra Bank', 'Lion International Bank', 'Nib International Bank',
   'Omo Bank', 'Oromia Bank', 'Rammis Bank', 'Shabelle Bank', 'Sidama Bank', 'Siinqee Bank', 'Siket Bank', 'Tsedey Bank',
-  'Tsehay Bank', 'Wegagen Bank', 'ZamZam Bank', 'Zemen Bank'];
+  'Tsehay Bank', 'Wegagen Bank', 'ZamZam Bank', 'Zemen Bank'].sort());
+const BANK_SHORT = { 'Commercial Bank of Ethiopia': 'CBE', 'Bank of Abyssinia': 'BOA' };
+const bankLabel = b => b + (BANK_SHORT[b] ? ' (' + BANK_SHORT[b] + ')' : '');
 
 /* The hotel runs on Addis Ababa time, UTC+3, whatever the phone is set to.
    Every Date in this app holds hotel wall-clock time in its UTC fields. */
@@ -978,6 +983,8 @@ function pay(b, amount, how, when, who) {
     bank: how.method === 'bank' ? how.bank : '', rtgs: how.method === 'bank' && !!how.rtgs,
     account: how.method === 'cash' ? 'cash' : how.method === 'telebirr' ? 'telebirr' : how.account,
     receipt: receipt, at: new Date(when), who: who };
+  if (how.method === 'telebirr') p.tacct = receipt ? 'first' : (how.tacct === 'second' ? 'second' : 'first');
+  if (how.method === 'bank' && receipt) p.account = 'first';
   if (vadd) p.vatAdd = vadd;
   b.payments.push(p); S.tx.push(p);
   return p;
@@ -1275,7 +1282,7 @@ function viewAlerts() {
 }
 function howText(p) {
   if (p.method === 'cash') return 'Cash';
-  if (p.method === 'telebirr') return 'Telebirr';
+  if (p.method === 'telebirr') return p.tacct === 'second' ? 'Telebirr, second account' : 'Telebirr, first account';
   return p.bank + (p.rtgs ? ', RTGS' : '') + ', to the ' + (p.account === 'second' ? 'second' : 'first') + ' account';
 }
 function reportData(t) {
@@ -1292,7 +1299,7 @@ function reportData(t) {
   const withR = sum(p => p.receipt);
   return { from: from, tx: tx, banks: banks,
     cash: sum(p => p.amount > 0 && p.account === 'cash'), first: sum(p => p.amount > 0 && p.account === 'first'),
-    second: sum(p => p.amount > 0 && p.account === 'second'), telebirr: sum(p => p.amount > 0 && p.account === 'telebirr'),
+    second: sum(p => p.amount > 0 && p.account === 'second'), telebirr: sum(p => p.amount > 0 && p.account === 'telebirr'), tele2: sum(p => p.amount > 0 && p.account === 'telebirr' && p.tacct === 'second'),
     refunds: sum(p => p.amount < 0), total: sum(() => true), withReceipt: withR, vat: vatSplit(withR).vat, without: sum(p => !p.receipt),
     counts: { free: n('free'), occ: n('occ'), clean: n('clean'), out: n('out') },
     freeRooms: S.rooms.filter(r => plateState(r, t0).cls === 'free').map(r => r.no) };
@@ -1309,7 +1316,7 @@ function viewReport0() {
   h += '<div class="stats">' + GROUPS.map(g => '<div class="chip p-' + g[0] + '"><b>' + d.counts[g[0]] + '</b><span>' + g[1] + '</span></div>').join('') + '</div>';
   if (hideCash) h += cashGateCard();
   if (!hideCash) h += '<div class="card"><h3>Money taken</h3><table class="bill"><tr><td>Cash</td><td>' + birr(d.cash) + '</td></tr><tr><td>First account</td><td>' + birr(d.first) + '</td></tr>' +
-    '<tr><td>Second account</td><td>' + birr(d.second) + '</td></tr><tr><td>Telebirr</td><td>' + birr(d.telebirr) + '</td></tr><tr><td>Refunds paid</td><td>' + birr(d.refunds) + '</td></tr>' +
+    '<tr><td>Second account</td><td>' + birr(d.second) + '</td></tr><tr><td>Telebirr, first account</td><td>' + birr(round2(d.telebirr - (d.tele2 || 0))) + '</td></tr><tr><td>Telebirr, second account</td><td>' + birr(d.tele2 || 0) + '</td></tr><tr><td>Refunds paid</td><td>' + birr(d.refunds) + '</td></tr>' +
     '<tr class="sumrow"><td>Total</td><td>' + birr(d.total) + '</td></tr></table></div>';
   if (!hideCash) h += '<div class="card"><h3>Transfers by bank</h3>' + (bankNames.length ? '<div class="scroll" tabindex="0"><table class="t"><tr><th>Guest’s bank</th><th class="n">Transfers</th><th class="n">Birr</th><th class="n">By RTGS</th></tr>' +
     bankNames.map(k => '<tr><td>' + esc(k) + '</td><td class="n">' + d.banks[k].n + '</td><td class="n">' + money2(d.banks[k].total) + '</td><td class="n">' + money2(d.banks[k].rtgs) + '</td></tr>').join('') + '</table></div>'
@@ -1512,6 +1519,34 @@ function historyCard() {
   return h;
 }
 function isoDay(d) { return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+/* A printable guest bill: charges, payments, balance and the VAT inside. Not a fiscal receipt: that comes from the cash register. */
+function guestBillHtml(b) {
+  const name = (IDENT && IDENT.name) || 'Hotel', g = b.guest || {}, pays = b.payments || [], withR = pays.filter(p => p.receipt && p.amount > 0).reduce((s, p) => s + p.amount, 0);
+  const row = (a, v, c) => '<tr' + (c ? ' class="' + c + '"' : '') + '><td>' + a + '</td><td class="n">' + v + '</td></tr>';
+  const how = p => (HOW_LABEL[p.method] || p.method || '') + (p.method === 'bank' && p.bank ? ', ' + p.bank : '') + (p.method === 'telebirr' ? (p.tacct === 'second' ? ', second account' : '') : '');
+  return '<!doctype html><html><head><meta charset="utf-8"><title>Guest bill ' + esc(b.id) + '</title><style>body{font:13px/1.45 Arial,sans-serif;margin:0 auto;padding:16px;max-width:420px;color:#000}h1{font-size:18px;margin:0;text-align:center}h2{font-size:14px;margin:2px 0 12px;text-align:center;font-weight:600}' +
+    'table{border-collapse:collapse;width:100%;margin:6px 0}td{padding:4px 2px;border-bottom:1px dashed #999;vertical-align:top}.n{text-align:right;white-space:nowrap}.tot td{font-weight:700;border-top:1px solid #000;border-bottom:1px solid #000}p{margin:6px 0;font-size:12px}.s{color:#333;font-size:11px}@page{margin:8mm}</style></head><body>' +
+    '<h1>' + esc(name) + '</h1><h2>Guest bill</h2><p>Bill ' + esc(b.id) + '<br>Guest: ' + esc(guestName(b)) + (g.phone ? ', ' + esc(g.phone) : '') + '<br>Room ' + esc(rl(b.roomNo)) + '<br>In: ' + fmtDay(b.inAt) + ' ' + fmtTime(b.inAt) +
+    (b.outAt ? '<br>Out: ' + fmtDay(b.outAt) + ' ' + fmtTime(b.outAt) : '') + (b.company || b.tin ? '<br>' + esc(b.company || '') + (b.tin ? ' TIN ' + esc(b.tin) : '') : '') + '</p>' +
+    '<table>' + b.charges.map(c => row(esc(c.label), birr(c.amount))).join('') + row('Total', birr(total(b)), 'tot') + '</table>' +
+    (pays.length ? '<table>' + pays.map(p => row((p.amount < 0 ? 'Given back' : 'Paid') + ', ' + fmtDay(new Date(p.at)) + ', ' + esc(how(p)) + (p.receipt ? ', receipt ' + esc(p.receipt) : ''), birr(p.amount))).join('') + row('Paid in all', birr(paid(b)), 'tot') + '</table>' : '') +
+    '<table>' + row(due(b) > 0 ? 'Still to pay' : 'Balance', birr(Math.max(0, due(b))), 'tot') + '</table>' +
+    (withR ? '<p>VAT (15%) inside the amounts paid with a receipt: ' + birr(withR * 15 / 115) + '</p>' : '') +
+    '<p class="s">This bill is a summary of the stay. It is not a fiscal (VAT) receipt; that is given from the cash register.</p><p class="s">Printed by ' + esc(S.user ? S.user.name : '') + ', ' + fmtDate(now()) + ' ' + fmtTime(now()) + '. Thank you for staying with us.</p></body></html>';
+}
+const HOW_LABEL = { cash: 'Cash', bank: 'Bank transfer', telebirr: 'Telebirr' };
+async function guestBillPrint(b) {
+  const html = guestBillHtml(b), C = window.Capacitor;
+  if ((C && C.isNativePlatform && C.isNativePlatform()) && window.HotelBackup) {
+    const how = await HotelBackup.share({ name: 'guest-bill-' + b.id + '.html', text: html }, 'Guest bill ' + b.id, 'text/html');
+    if (how !== 'cancelled') logIt(S.user.name, 'Sent the guest bill ' + b.id);
+    toast(how === 'saved' ? 'The bill is saved in Downloads. Open it to print, or send it.' : how === 'shared' ? 'Choose where to send the bill. To print it, open it in Chrome and choose Print.' : 'Nothing was sent.'); return;
+  }
+  let f = document.getElementById('printFrame'); if (f) f.remove();
+  f = document.createElement('iframe'); f.id = 'printFrame'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  document.body.appendChild(f); const d = f.contentDocument; d.open(); d.write(html); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); logIt(S.user.name, 'Printed the guest bill ' + b.id); } catch (e) { toast('Printing is not available here.'); } }, 300);
+}
 function histHtml() {
   const name = (IDENT && IDENT.name) || 'Hotel', rows = HIST.rows || [];
   return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(HIST.title) + '</title><style>body{font:13px/1.4 Arial,sans-serif;margin:24px;color:#000}h1{font-size:18px;margin:0}h2{font-size:15px;margin:4px 0 12px}' +
@@ -1581,7 +1616,7 @@ function flowBetween(from, to, day) {
   const tx = S.tx.filter(p => p.at >= from && p.at < to);
   const sum = f => round2(tx.filter(f).reduce((a, p) => a + p.amount, 0));
   const o = { day: day, cash: sum(p => p.amount > 0 && p.account === 'cash'), first: sum(p => p.amount > 0 && p.account === 'first'),
-    second: sum(p => p.amount > 0 && p.account === 'second'), telebirr: sum(p => p.amount > 0 && p.account === 'telebirr'), refunds: Math.abs(sum(p => p.amount < 0)),
+    second: sum(p => p.amount > 0 && p.account === 'second'), telebirr: sum(p => p.amount > 0 && p.account === 'telebirr'), tele2: sum(p => p.amount > 0 && p.account === 'telebirr' && p.tacct === 'second'), refunds: Math.abs(sum(p => p.amount < 0)),
     rooms: S.bookings.filter(b => b.inAt >= from && b.inAt < to && b.status !== 'cancelled').length };
   o.total = round2(o.cash + o.first + o.second + o.telebirr);
   return o;
@@ -1606,7 +1641,7 @@ function niceMax(v) { const steps = [1, 2, 2.5, 5, 10], p = Math.pow(10, Math.fl
 function viewCash() {
   const t = now(), days = pastDays(t).concat([todayFlow(t)]), tot = k => round2(days.reduce((a, d) => a + d[k], 0));
   const all = tot('total'), today = days[days.length - 1], best = days.reduce((a, d) => d.total > a.total ? d : a, days[0]);
-  const ch = [['Cash', tot('cash')], ['First account', tot('first')], ['Second account', tot('second')], ['Telebirr', tot('telebirr')]], chMax = Math.max.apply(null, ch.map(c => c[1])) || 1;
+  const ch = [['Cash', tot('cash')], ['First account', tot('first')], ['Second account', tot('second')], ['First Telebirr', round2(tot('telebirr') - tot('tele2'))], ['Second Telebirr', tot('tele2')]], chMax = Math.max.apply(null, ch.map(c => c[1])) || 1;
   const rooms = tot('rooms');
   let h = '<h2 class="pg">Cash flow</h2><p class="pgsub">The last 14 days, for the owner only. Each day runs from ' + TT(DAY_START) + '.</p>';
   h += '<div class="stats two"><div class="tile"><b>' + num(today.total) + '</b><span>Birr in today</span></div><div class="tile"><b>' + num(Math.round(all / days.length)) + '</b><span>Birr a day, on average</span></div>' +
@@ -1661,20 +1696,23 @@ function render() { applyTimes(); renderHeader(); renderMain(); renderTabs(); sa
 function payFields() {
   return '<div class="seg" role="group" aria-label="How the guest pays"><label><input type="radio" name="method" value="cash" checked><span>Cash</span></label>' +
     '<label><input type="radio" name="method" value="bank"><span>Bank transfer</span></label><label><input type="radio" name="method" value="telebirr"><span>Telebirr</span></label></div>' +
-    '<div id="bankBox" hidden><label class="f">Guest’s bank<select id="f_bank"><option value="">Choose the bank</option>' +
-    BANKS.map(b => '<option>' + b + '</option>').join('') + '<option value="other">Other bank</option></select></label>' +
+    '<div id="bankBox" hidden><label class="f">Guest’s bank<select id="f_bank">' +
+    BANKS.map((b, i) => '<option value="' + b + '"' + (i === 0 ? ' selected' : '') + '>' + bankLabel(b) + '</option>').join('') + '<option value="other">Other bank</option></select></label>' +
     '<label class="f" id="l_bankother" hidden>Bank name<input id="f_bankother" autocomplete="off"></label>' +
     '<label class="check"><input type="checkbox" id="f_rtgs">Sent by RTGS from another bank</label>' +
     '<div class="seg" id="accSeg" role="group" aria-label="Which account it went to"><label><input type="radio" name="account" value="first" checked><span>First account</span></label>' +
-    '<label><input type="radio" name="account" value="second"><span>Second account</span></label></div><p class="hint" id="accNote" hidden>Transfers for this booking go to the first account.</p></div>';
+    '<label><input type="radio" name="account" value="second"><span>Second account</span></label></div><p class="hint" id="accNote" hidden>Transfers for this booking go to the first account.</p></div>' +
+    '<div id="teleBox" hidden><div class="seg" id="taccSeg" role="group" aria-label="Which Telebirr account it went to"><label><input type="radio" name="tacct" value="first" checked><span>First Telebirr</span></label>' +
+    '<label><input type="radio" name="tacct" value="second"><span>Second Telebirr</span></label></div><p class="hint" id="taccNote" hidden>With a receipt, Telebirr goes to the first Telebirr account.</p></div>';
 }
 function radio(name) { const x = $('input[name="' + name + '"]:checked', $('#sheet')); return x ? x.value : ''; }
 function field(id) { const x = $('#' + id); return x ? x.value.trim() : ''; }
 function syncPay(receipt) {
   const sh = $('#sheet'), box = $('#bankBox', sh);
   if (!box) return;
-  const bank = radio('method') === 'bank';
+  const bank = radio('method') === 'bank', tb = $('#teleBox', sh);
   box.hidden = !bank;
+  if (tb) { tb.hidden = radio('method') !== 'telebirr'; const t2 = $('input[name="tacct"][value="second"]', sh), t1 = $('input[name="tacct"][value="first"]', sh); t2.disabled = !!receipt; if (receipt) t1.checked = true; $('#taccNote', sh).hidden = !receipt; }
   $('#l_bankother', sh).hidden = field('f_bank') !== 'other';
   const second = $('input[name="account"][value="second"]', sh), first = $('input[name="account"][value="first"]', sh);
   second.disabled = !!receipt;
@@ -1683,7 +1721,7 @@ function syncPay(receipt) {
 }
 function readPay() {
   const method = radio('method') || 'cash', pick = field('f_bank');
-  return { method: method, bank: pick === 'other' ? field('f_bankother') : pick, rtgs: !!($('#f_rtgs') && $('#f_rtgs').checked), account: radio('account') || 'first' };
+  return { method: method, bank: pick === 'other' ? field('f_bankother') : pick, rtgs: !!($('#f_rtgs') && $('#f_rtgs').checked), account: radio('account') || 'first', tacct: radio('tacct') === 'second' ? 'second' : 'first' };
 }
 function payErrors(how) { return how.method === 'bank' && !how.bank ? ['Choose the guest’s bank for this transfer.'] : []; }
 
@@ -1816,7 +1854,8 @@ function occupiedCard(r, t) {
   if (anyReceipt(b)) h += '<div class="card"><h3>Receipt</h3>' + (b.company || b.tin ? '<p>' + (b.company ? esc(b.company) : '') + (b.company && b.tin ? ', ' : '') + (b.tin ? 'TIN ' + esc(b.tin) : '') + '</p>' : '<p class="sub">No company name or TIN given.</p>') +
     (canAct() ? '<div class="stack" style="margin:10px 0 0"><button class="btn ghost" data-a="photo" data-b="' + b.id + '">Send the receipt photo</button></div>' : '') + '</div>';
   h += servicesCard(b);
-  h += '<div class="card"><h3>Bill</h3>' + billTable(b) + (d > 0 ? '<p class="note bad">' + birr(d) + ' is due before 7:00 PM (1:00 Eth.).</p>' : '') + '</div>';
+  h += '<div class="card"><h3>Bill</h3>' + billTable(b) + (d > 0 ? '<p class="note bad">' + birr(d) + ' is due before 7:00 PM (1:00 Eth.).</p>' : '') +
+    '<div class="stack" style="margin:10px 0 0"><button class="btn ghost" data-a="gprint" data-b="' + b.id + '">Print or send the guest bill</button></div></div>';
   if (!canAct()) return h + '<p class="note plain">' + (paused(S.user.id) ? 'The owner has paused your account.' : 'Only the receptionist on shift, the owner or the manager can change a booking.') + '</p>';
   h += '<div class="row"><button class="btn" data-a="mode" data-m="checkout">Check out</button>';
   if (b.stay === 'night') h += '<button class="btn ghost" data-a="addnight">Add a night</button>';
@@ -2373,6 +2412,7 @@ document.addEventListener('click', async e => {
   if (a === 'theme') { THEME.next(); render(); return; }
   if (a === 'lang') { I18N.toggle(); return; }
   if (a === 'prtoggle') { if (window.PRACTICE) endPractice(); else startPractice(); return; }
+  if (a === 'gprint') { const gb = S.bookings.find(x => x.id === el.dataset.b); if (gb) guestBillPrint(gb); return; }
   if (a === 'photo') { S.sheet = { kind: 'photo', booking: el.dataset.b || '' }; renderSheet(); return; }
   if (a === 'xmore') { for (let i = 2; i <= 3; i++) { if ($('#xr' + i).hidden) { $('#xr' + i).hidden = false; break; } } updateOutForm(); return; }
   if (a === 'prstart') { startPractice(); return; }
@@ -2980,21 +3020,8 @@ function readExtras() {
 }
 
 /* ---------- Receipt photos and screenshots, sent to the owner and the manager ---------- */
-function shrinkPhoto(file) {
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      let q = 0.82, d = c.toDataURL('image/jpeg', q);
-      while (d.length > 850000 && q > 0.35) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
-      ok(d);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad')); };
-    img.src = url;
-  });
-}
+/* photos are made small by the shared scanner: receipts grey and clear, item photos in colour */
+function shrinkPhoto(file, kind) { return window.HScan.shrink(file, { grey: kind !== 'item' && kind !== 'other' }); }
 function photoSheet() {
   const x = S.sheet, b = x.booking ? S.bookings.find(y => y.id === x.booking) : null;
   return '<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div class="sheet-head"><div><h2 id="sh-title" tabindex="-1">Send a photo</h2><p class="sub">' +
@@ -3279,7 +3306,7 @@ document.addEventListener('submit', async e => {
     const bk = S.sheet.booking ? S.bookings.find(y => y.id === S.sheet.booking) : null;
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
-      const data = await shrinkPhoto(file);
+      const data = await shrinkPhoto(file, kind);
       const r = window.PRACTICE ? { ok: true } : await rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: data, p_kind: kind, p_note: note, p_room: bk ? bk.roomNo : null, p_booking: bk ? bk.id : '', p_amount: amt });
       if (!r.ok) { btn.disabled = false; btn.textContent = 'Send the photo'; showErrors([r.error === 'paused' ? 'Your account is paused by the owner.' : 'The photo could not be sent. Try again.'], e.target); return; }
       logIt(S.user.name, 'Sent a ' + (kind === 'screenshot' ? 'screenshot' : kind === 'other' ? 'photo' : 'receipt photo') + (bk ? ' for room ' + rl(bk.roomNo) : '') + ' to the owner and the manager');
