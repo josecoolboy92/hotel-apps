@@ -754,7 +754,5 @@ Object.assign(window.AM_DICT, {
 "Written before it": "ከእሱ በፊት የተመዘገበ", "Written after it": "ከእሱ በኋላ የተመዘገበ", "The same number in another shop": "ተመሳሳይ ቁጥር በሌላ ሱቅ", "It may have been saved under the wrong shop.": "በስህተት በሌላ ሱቅ ስም ተመዝግቦ ሊሆን ይችላል።",
 "Write this ticket now": "ይህን ቲኬት አሁን መዝግብ", "Spoiled or not used: okay": "ተበላሽቷል ወይም አልተሠራበትም፦ ችግር የለም", "Tell the admin what happened": "የሆነውን ለአስተዳዳሪው ይንገሩ",
 "Similar names": "ተመሳሳይ ስሞች", "Showing the first": "የሚታዩት የመጀመሪያዎቹ",
-"Search by name, phone or price": "በስም፣ በስልክ ወይም በዋጋ ፈልግ", "Search by name, ticket number or price": "በስም፣ በቲኬት ቁጥር ወይም በዋጋ ፈልግ",
-"Name, ticket number, phone or price": "ስም፣ የቲኬት ቁጥር፣ ስልክ ወይም ዋጋ", "Type a name, a ticket number, a phone number or a price.": "ስም፣ የቲኬት ቁጥር፣ የስልክ ቁጥር ወይም ዋጋ ያስገቡ።",
-"Find a ticket number, name, phone or price": "የቲኬት ቁጥር፣ ስም፣ ስልክ ወይም ዋጋ ፈልግ", "Search by name, phone, address, order number or price": "በስም፣ በስልክ፣ በአድራሻ፣ በትዕዛዝ ቁጥር ወይም በዋጋ ፈልግ"
+"Search by": "የፍለጋ አይነት", "Name or number": "ስም ወይም ቁጥር", "Type a price, like 1000": "ዋጋ ያስገቡ፣ ለምሳሌ 1000", "Type the full price or the amount still owed.": "ሙሉ ዋጋውን ወይም ቀሪውን ዕዳ ያስገቡ።"
 });
