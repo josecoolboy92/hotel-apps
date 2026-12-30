@@ -1,5 +1,5 @@
 // Windows app: opens one hotel app from the copy of the web pages inside the app, so it works without internet.
-const { app, BrowserWindow, protocol, net, shell, Menu } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const cfg = require('./hotel.json');
@@ -11,8 +11,14 @@ if (!app.requestSingleInstanceLock()) app.quit();
 function createWindow() {
   const win = new BrowserWindow({
     width: cfg.kiosk ? 1280 : 1100, height: cfg.kiosk ? 720 : 820, title: cfg.name, autoHideMenuBar: true, fullscreen: !!cfg.kiosk,
-    backgroundColor: '#0E4F43', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, sandbox: true }
+    backgroundColor: '#0E4F43', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.js') }
   });
+  // Screenshots and screen recording show nothing, until the page says the owner is signed in. Every new page starts blocked.
+  if (cfg.guard) {
+    win.setContentProtection(true);
+    win.webContents.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) win.setContentProtection(true); });
+    ipcMain.handle('screen-guard', (e, allow) => { if (e.sender === win.webContents && e.senderFrame && e.senderFrame.url.startsWith('app://')) win.setContentProtection(allow !== true); });
+  }
   // Links to other sites, phone calls and texts open outside the app
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?|tel|sms|mailto):/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); shell.openExternal(url); } });

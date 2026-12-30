@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<script src="../shared/htheme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hotel costs, staff and duties</title>
 <meta name="description" content="Hotel costs, staff and duties for the hotel staff.">
@@ -456,9 +457,12 @@ button[data-a="theme"]{gap:5px}
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="../shared/am.js"></script>
+<script src="../shared/am-easy.js"></script>
 <script src="../shared/qr.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="../shared/scan.js"></script>
+<script src="../shared/easy.js"></script>
+<script src="../shared/guard.js" defer></script>
 <script src="../shared/datestep.js"></script>
 <script src="../shared/drills.js"></script>
 <script src="../shared/motion.js" defer></script>
@@ -1684,8 +1688,8 @@ function viewFinance() {
   } else if (v === 'rcpt') {
     h += '<p class="sub" style="margin-bottom:10px">Receipt photos and screenshots sent from the reception app and from here. Tap one to see it.</p><div class="stack"><button class="btn ghost" data-a="fphoto">Add a receipt or screenshot</button></div>';
     if (!S.rcpts) { h += '<p class="note plain">Loading…</p>'; loadReceipts(); }
-    else h += S.rcpts.length ? S.rcpts.map(p => '<button class="card rost" data-a="frc" data-id="' + p.id + '"><b>' + esc({ receipt: 'Receipt', expense: 'Purchase receipt', screenshot: 'Screenshot', item: 'Items bought', other: 'Photo' }[p.kind] || 'Photo') + (p.amount ? ', ' + birr(p.amount) : '') + '</b>' +
-      '<span class="sub">' + esc(p.by || '') + ', ' + ethShort(new Date(p.at)) + ' ' + fmtTime(new Date(p.at)) + (p.room ? ', room ' + esc(rl(p.room)) : '') + '</span>' + (p.note ? '<span>' + esc(p.note) + '</span>' : '') +
+    else h += S.rcpts.length ? S.rcpts.map(p => '<button class="card rost" data-a="frc" data-id="' + p.id + '"><b>' + esc({ receipt: 'Receipt', expense: 'Purchase receipt', screenshot: 'Screenshot', item: 'Items bought', other: 'Photo' }[p.kind] || 'Photo') + (p.amount ? ', ' + birr(p.amount) : '') + '</b>' + (p.label ? '<span>' + esc(p.label) + '</span>' : '') +
+      '<span class="sub">' + esc(p.by || '') + ', ' + ethShort(hotelTime(new Date(p.at).getTime())) + ' ' + fmtTime(hotelTime(new Date(p.at).getTime())) + (p.room ? ', room ' + esc(rl(p.room)) : '') + '</span>' + (p.note ? '<span>' + esc(p.note) + '</span>' : '') +
       '<span class="' + (p.reviewed_by ? 'okt' : 'warnt') + '">' + (p.reviewed_by ? 'Checked by ' + esc(p.reviewed_by) : 'Not checked yet') + '</span></button>').join('') : '<p class="note plain">No photos yet.</p>';
   } else {
     const W = finWaiting(), done = (FIN.changes || []).filter(c => c.status !== 'waiting').slice(-15).reverse();
@@ -1705,10 +1709,10 @@ function loadReceipts() {
 }
 /* photos are made small by the shared scanner: receipts grey and clear, item photos in colour */
 function shrinkPhoto(file, kind) { return window.HScan.shrink(file, { grey: kind !== 'item' && kind !== 'other' }); }
-async function sendPhoto(file, kind, note, amount) {
+async function sendPhoto(file, kind, note, amount, label) {
   if (window.PRACTICE) return { ok: true, id: 0 };
   const d = await shrinkPhoto(file, kind);
-  return rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: d, p_kind: kind, p_note: note, p_room: null, p_booking: '', p_amount: amount || null });
+  return rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: d, p_kind: kind, p_note: note, p_room: null, p_booking: '', p_amount: amount || null, p_label: label || null });
 }
 const ACCTS = [['cash', 'Cash'], ['bank', 'Bank accounts'], ['telebirr', 'Telebirr'], ['asset', 'Other things the hotel owns'], ['loan', 'Loans'], ['payable', 'Other money owed']];
 function finSheet(k) {
@@ -2686,7 +2690,7 @@ document.addEventListener('submit', async e => {
     const ne = addExpense({ at: d, group: $('#x_grp').value, item: item, amount: amt, how: p.how, acct: p.acct, bank: p.bank, payer: p.payer, note: $('#x_note').value.trim(), by: who });
     if ($('#x_rc').checked) { ne.receipt = true; ne.vat = vatOf(amt); }
     const xf = ($('#x_file').files || [])[0];
-    if (xf) sendPhoto(xf, 'expense', item, amt).then(r => { if (r.ok) { ne.photo = r.id; save(); } }).catch(() => {});
+    if (xf) sendPhoto(xf, 'expense', item, amt, gname(ne.group)).then(r => { if (r.ok) { ne.photo = r.id; save(); } }).catch(() => {});
     logIt(who, 'Added an expense: ' + item + ', ' + birr(amt), t);
     S.month = ethKey(d); S.filter = ''; closeSheet(); toast('Saved: ' + item + ', ' + birr(amt) + '.');
   } else if (id === 'voidForm') {
@@ -3048,6 +3052,7 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="site-admin.js"></script>
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
+<script src="manage.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

@@ -38,6 +38,46 @@ sed -i "s#<activity#<activity android:screenOrientation=\"$ORIENT\"#" android/ap
 if [ "$(get camera)" = "true" ]; then
   sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
 fi
+# Screenshots, screen recording and the picture in the recent-apps list are blocked, for apps that ask for it ("guard": true).
+# Only the page can lift it, and it does so only while the owner is signed in (shared/guard.js).
+if [ "$(get guard)" = "true" ]; then
+  MA=$(find android/app/src/main/java -name MainActivity.java)
+  cat > "$MA" <<JAVA
+package $ID;
+
+import android.os.Bundle;
+import android.view.Window;
+import android.view.WindowManager;
+import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+public class MainActivity extends BridgeActivity {
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    registerPlugin(ScreenGuard.class);
+    super.onCreate(savedInstanceState);
+  }
+
+  @CapacitorPlugin(name = "ScreenGuard")
+  public static class ScreenGuard extends Plugin {
+    @PluginMethod
+    public void set(PluginCall call) {
+      final boolean allow = Boolean.TRUE.equals(call.getBoolean("allow", false));
+      getActivity().runOnUiThread(() -> {
+        Window w = getActivity().getWindow();
+        if (allow) w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE); else w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        call.resolve();
+      });
+    }
+  }
+}
+JAVA
+  grep -q FLAG_SECURE "$MA"
+fi
 cd android
 chmod +x gradlew
 ./gradlew --no-daemon -q assembleRelease

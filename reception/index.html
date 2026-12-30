@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<script src="../shared/htheme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hotel reception</title>
 <meta name="description" content="Hotel reception for the hotel staff.">
@@ -431,8 +432,11 @@ body{padding-top:var(--ringh,0px)}
 </div>
 <script src="../shared/qr.js"></script>
 <script src="../shared/am.js"></script>
+<script src="../shared/am-easy.js"></script>
 <script src="../shared/i18n.js"></script>
 <script src="../shared/scan.js"></script>
+<script src="../shared/easy.js"></script>
+<script src="../shared/guard.js" defer></script>
 <script src="../shared/delegate.js"></script>
 <script src="../shared/datestep.js"></script>
 <script src="../shared/drills.js"></script>
@@ -3033,6 +3037,7 @@ function photoSheet() {
     '<form id="photoForm" novalidate><div class="err" role="alert" hidden></div>' +
     '<div class="seg" role="group" aria-label="What is it"><label><input type="radio" name="ph_kind" value="receipt" checked><span>Receipt</span></label><label><input type="radio" name="ph_kind" value="screenshot"><span>Screenshot</span></label><label><input type="radio" name="ph_kind" value="other"><span>Other</span></label></div>' +
     '<label class="f">Photo<input id="ph_file" type="file" accept="image/*" capture="environment"><small>Take a photo of the receipt you cut, or choose a screenshot, for example of a bank transfer.</small></label>' +
+    HEasy.labelPick('ph_lab', '') +
     '<label class="f">Amount in birr<input id="ph_amt" inputmode="decimal" autocomplete="off"' + (b ? ' value="' + paid(b) + '"' : '') + '><small>Optional.</small></label>' +
     '<label class="f">Note<input id="ph_note" maxlength="200" autocomplete="off"><small>Optional. For example: the receipt number.</small></label>' +
     '<p class="hint">The owner, the manager and the finance manager see it in the Finance tab of the costs app.</p>' +
@@ -3307,11 +3312,12 @@ document.addEventListener('submit', async e => {
   } else if (id === 'photoForm') {
     const file = ($('#ph_file').files || [])[0], kind = radio('ph_kind') || 'receipt', amt = Number(String(field('ph_amt')).replace(/[, ]/g, '')) || null, note = field('ph_note'), btn = $('#phBtn');
     if (!file) { showErrors(['Take or choose a photo first.'], e.target); return; }
+    const lab = HEasy.labelRead('ph_lab'); if (!lab) { showErrors(['Choose a label, or write a new one.'], e.target); return; }
     const bk = S.sheet.booking ? S.bookings.find(y => y.id === S.sheet.booking) : null;
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
       const data = await shrinkPhoto(file, kind);
-      const r = window.PRACTICE ? { ok: true } : await rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: data, p_kind: kind, p_note: note, p_room: bk ? bk.roomNo : null, p_booking: bk ? bk.id : '', p_amount: amt });
+      const r = window.PRACTICE ? { ok: true } : await rpc('add_receipt_photo', { p_user: NET.user, p_pin: NET.pin, p_data: data, p_kind: kind, p_note: note, p_room: bk ? bk.roomNo : null, p_booking: bk ? bk.id : '', p_amount: amt, p_label: lab });
       if (!r.ok) { btn.disabled = false; btn.textContent = 'Send the photo'; showErrors([r.error === 'paused' ? 'Your account is paused by the owner.' : 'The photo could not be sent. Try again.'], e.target); return; }
       logIt(S.user.name, 'Sent a ' + (kind === 'screenshot' ? 'screenshot' : kind === 'other' ? 'photo' : 'receipt photo') + (bk ? ' for room ' + rl(bk.roomNo) : '') + ' to the owner and the manager');
       S.sheet = bk ? { no: bk.roomNo, mode: '' } : null; renderSheet(); render(); toast(window.PRACTICE ? 'Practice: the photo was not really sent.' : 'Photo sent to the owner and the manager.');
@@ -3544,6 +3550,7 @@ setInterval(() => {
 </script>
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
+<script src="plus3.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

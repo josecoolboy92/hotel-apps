@@ -226,12 +226,11 @@
     return h + '</div>';
   }
   function debtsCard() {
-    const open = S.debts.filter(x => x.left > 0.001), t = now();
+    const open = S.debts.filter(x => x.left > 0.001).sort((a, b) => HEasy.byDate(a.payBy, b.payBy)), t = now();
     if (!open.length && !isAdmin()) return '';
     let h = '<div class="card" id="xDebts"><h3>Money owed by guests</h3>' + (open.length ? '<p class="sub">Approved “pay later”. Record the money when the guest brings it; it counts in the shift report and the cash count.</p>' +
-      open.map(x => { const late = x.payBy && new Date(x.payBy + 'T23:59:00Z') < t;
-        return '<div class="logline"><b>' + esc(x.guest) + '</b> (room ' + rl(x.roomNo) + ') owes ' + birr(x.left) + (late ? ' <span class="xbad">late</span>' : '') + '<small>' + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + (x.payBy ? 'to pay by ' + esc(x.payBy) + ' · ' : '') + 'approved by ' + esc(x.approvedBy) + ', ' + whenTxt(x.at) + '</small>' +
-          (canAct() ? '<div class="row" style="margin-top:6px"><button class="btn ghost" data-a="x-debtpay" data-u="' + x.uid + '">Record a payment</button></div>' : '') + '</div>'; }).join('') : '<p class="sub">Nobody owes the hotel money.</p>');
+      open.map(x => { return '<div class="duerow">' + HEasy.badge(x.payBy, t) + '<div class="dx"><b><span>' + esc(x.guest) + '</span><span>' + birr(x.left) + '</span></b>' + HEasy.pill(x.payBy, t) + '<small>Room ' + esc(rl(x.roomNo)) + '. ' + (x.phone ? '<a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a> · ' : '') + 'approved by ' + esc(x.approvedBy) + ', ' + whenTxt(x.at) + '</small>' +
+          (canAct() ? '<div class="row" style="margin-top:6px"><button class="btn ghost" data-a="x-debtpay" data-u="' + x.uid + '">Record a payment</button></div>' : '') + '</div></div>'; }).join('') : '<p class="sub">Nobody owes the hotel money.</p>');
     return h + '</div>';
   }
   function debtSheet() {
@@ -367,6 +366,7 @@
       if (!why) es.push('Say why.');
       const phone = kind === 'later' ? q('#xw_phone').value.trim() : '', by = kind === 'later' ? q('#xw_by').value : '';
       if (kind === 'later' && phone.replace(/\D/g, '').length < 9) es.push('Enter the guest’s phone number, so the hotel can reach them.');
+      if (kind === 'later' && !HEasy.day(by)) es.push('Choose the day the guest will pay.');
       if (S.waivers.some(x => x.bookingUid === b.uid && x.status === 'waiting')) es.push('A request for this guest is already waiting.');
       if (es.length) return err(es);
       const x = { uid: uidNew(), at: t, bookingUid: b.uid, roomNo: b.roomNo, guest: guestName(b), kind: kind, amount: amt, reason: why, phone: phone, payBy: by, askedBy: me, status: 'waiting' };
