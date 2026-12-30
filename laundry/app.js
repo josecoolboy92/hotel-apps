@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '3.2.1';
+  const VERSION = '3.3.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1991,7 +1991,7 @@
       '<button type="button" class="btn ghost wide" data-a="signout">' + esc(tr('Sign out')) + '</button></div>';
     if (adm) {
 
-      h += '<div class="card" id="tgcard"><h3 style="margin-top:0">' + esc(tr('Telegram: evening report')) + '</h3><p class="sub">' + esc(tr('Every night at 10:30 PM the owner gets each shop’s cash in, tickets in and out, expenses, what is owed, clothes waiting over 4 months, and the carpets.')) + '</p><div id="tgstate" class="sub">…</div>' +
+      h += '<div class="card" id="tgcard"><h3 style="margin-top:0">' + esc(tr('Telegram: evening report')) + '</h3><p class="sub">' + esc(tr('Every day the owner gets each shop’s cash in, tickets in and out, expenses, what is owed, clothes waiting over 4 months, and the carpets.')) + '</p><div id="tgstate" class="sub">' + esc(TGS) + '</div><div id="tgtime">' + tgTime() + '</div>' +
         '<label class="f"><span class="l">' + esc(tr('Bot token (from @BotFather)')) + '</span><input id="tg_tok" autocomplete="off" spellcheck="false" placeholder="123456789:ABC…"></label><button type="button" class="btn ghost wide" data-a="tgset">' + esc(tr('Save token')) + '</button>' +
         '<p class="sub">' + esc(tr('Then open your bot in Telegram, send it any message, and tap Link.')) + '</p><button type="button" class="btn wide" data-a="tglink">' + esc(tr('Link Telegram')) + '</button><button type="button" class="btn ghost wide" data-a="tgtest">' + esc(tr('Send a test message')) + '</button></div>';
       const mi = Migrate.info || [];
@@ -2002,7 +2002,12 @@
     h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Help')) + '</h3><a class="btn ghost wide" href="https://josecoolboy92.github.io/hotel-apps/learn/#' + (isAdmin() ? 'lowner' : 'lshop') + '" target="_blank" rel="noopener">' + esc(tr('Lessons and videos')) + '</a></div>';
     return h;
   }
-  async function tgState() { const e = $('#tgstate'); if (!e) return; try { const r = await rpc('lx_tg_status', { p_user: AUTH.user, p_pin: AUTH.pin }); e.textContent = r && r.ok ? (r.linked ? '✅ ' + tr('Linked. Reports are on.') : r.token ? tr('Token saved. Send the bot a message, then tap Link.') : tr('Not set up.')) : tr('Could not check (no internet?).'); } catch (x) { e.textContent = tr('Could not check (no internet?).'); } }
+  /* When the report is sent. The server keeps the time (Ethiopian local time, HH:MM) and sends the report by itself. */
+  let TGT = '', TGS = '…';
+  const tgClock = v => hhmm(Date.parse(today() + 'T' + v + ':00'));
+  const tgTime = () => !TGT ? '' : '<div class="when open" style="margin-top:10px"><p style="margin:0 0 6px">🕒 ' + esc(tr('The report is sent every day at')) + ' <b>' + esc(tgClock(TGT)) + '</b>' + (window.CLOCK === 'et' ? ' <span class="sub">(' + TGT + ')</span>' : '') + '</p>' + timeBox('Send the report at', 'tg', 'tg', (WH.tg && WH.tg.tg) || TGT) +
+    '<p class="sub" style="margin:8px 0">' + esc(tr('It counts everything up to that moment. If it is sent between midnight and 6 AM, it is about the day before.')) + '</p><button type="button" class="btn wide" data-a="tgtimeset">' + esc(tr('Save the time')) + '</button></div>';
+  async function tgState() { const e = $('#tgstate'); if (!e) return; try { const r = await rpc('lx_tg_status', { p_user: AUTH.user, p_pin: AUTH.pin }); if (r && r.ok && r.time && (r.time !== TGT || !$('#tgtime .when'))) { TGT = r.time; const x = $('#tgtime'); if (x) x.innerHTML = tgTime(); } e.textContent = r && r.ok ? (r.linked ? '✅ ' + tr('Linked. Reports are on.') : r.token ? tr('Token saved. Send the bot a message, then tap Link.') : tr('Not set up.')) : tr('Could not check (no internet?).'); } catch (x) { e.textContent = tr('Could not check (no internet?).'); } TGS = e.textContent; }
 
   /* ---------- Sheet (search, message) ---------- */
   let lastSheet = '';
@@ -2330,6 +2335,8 @@
       case 'mypin': { const p = $('#mypin').value; if (!/^\d{4,8}$/.test(p)) return toast(tr('The PIN is 4 to 8 digits.')); try { const r = await rpc('lx_set_pin', { p_user: AUTH.user, p_pin: AUTH.pin, p_target: AUTH.user, p_new: p }); if (r && r.ok) { AUTH.pin = p; LS.set('lx_auth', AUTH); toast(tr('PIN changed')); $('#mypin').value = ''; } else toast(tr('It could not be changed.')); } catch (x) { toast(tr('No internet.')); } return; }
       case 'savesettings': return saveSettings();
       case 'tgset': { const k = $('#tg_tok').value.trim(); try { const r = await rpc('lx_tg_set', { p_user: AUTH.user, p_pin: AUTH.pin, p_token: k }); toast(r && r.ok ? tr('Token saved. Now send the bot a message and tap Link.') : tr('That does not look like a bot token.'), 4500); $('#tg_tok').value = ''; } catch (x) { toast(tr('No internet.')); } return tgState(); }
+      case 'tgtimeset': { const i = $('#tgtime [data-w=tg]'), v = i ? i.value : ''; if (!/^\d\d:\d\d$/.test(v)) return toast(tr('Choose a time.')); b.disabled = true;
+        try { const r = await rpc('lx_tg_time', { p_user: AUTH.user, p_pin: AUTH.pin, p_time: v }); if (r && r.ok) { TGT = r.time; delete WH.tg; $('#tgtime').innerHTML = tgTime(); toast(tr('Saved') + ' · ' + tgClock(TGT)); } else { b.disabled = false; toast(tr('The time was not saved. Try again.')); } } catch (x) { b.disabled = false; toast(tr('No internet.')); } return; }
       case 'tglink': { b.disabled = true; let r = null; for (let i = 0; i < 4; i++) { try { r = await rpc('lx_tg_link', { p_user: AUTH.user, p_pin: AUTH.pin }); } catch (x) { r = null; } if (r && r.ok && r.state === 'waiting') await new Promise(z => setTimeout(z, 1500)); else break; } b.disabled = false;
         toast(!r ? tr('No internet.') : r.state === 'linked' ? tr('Linked. A message was sent to Telegram.') : r.state === 'no_message' ? tr('No message found. Send the bot a message, wait a few seconds, then tap Link again.') : r.error === 'bad_token' ? tr('The token is wrong.') : r.error === 'no_token' ? tr('Save the token first.') : tr('Try again in a few seconds.'), 5000); return tgState(); }
       case 'tgtest': { try { const r = await rpc('lx_tg_send', { p_user: AUTH.user, p_pin: AUTH.pin, p_text: '🧺 ' + tr('Test message from Laundry Manager') }); toast(r && r.ok && r.sent ? tr('Sent.') : tr('Not sent. Link Telegram first.')); } catch (x) { toast(tr('No internet.')); } return; }

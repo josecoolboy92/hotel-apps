@@ -436,7 +436,7 @@ window.AM_DICT = {
 "English": "English", "Enter how many clothes.": "የልብሶቹን ብዛት ያስገቡ።", "Enter the amount.": "መጠኑን ያስገቡ።",
 "Enter the penalty amount.": "የቅጣቱን መጠን ያስገቡ።", "Enter the price.": "ዋጋውን ያስገቡ።", "Enter the total price.": "ጠቅላላ ዋጋውን ያስገቡ።",
 "Entry type": "የምዝገባ ዓይነት", "Ethiopian": "ኢትዮጵያ", "Ethiopian calendar": "የኢትዮጵያ ቀን አቆጣጠር", "European": "አውሮፓ", "European calendar": "የአውሮፓ ቀን አቆጣጠር",
-"Every night at 10:30 PM the owner gets each shop’s cash in, tickets in and out, expenses, what is owed, clothes waiting over 4 months, and the carpets.": "በየምሽቱ 4:30 ሰዓት ባለቤቱ የእያንዳንዱን ሱቅ የገባ ገንዘብ፣ የገቡና የወጡ ቲኬቶች፣ ወጪዎች፣ ዕዳ፣ ከ4 ወር በላይ የቆዩ ልብሶች እና የምንጣፍ ሥራውን ያገኛል።",
+"Every day the owner gets each shop’s cash in, tickets in and out, expenses, what is owed, clothes waiting over 4 months, and the carpets.": "በየቀኑ ባለቤቱ የእያንዳንዱን ሱቅ የገባ ገንዘብ፣ የገቡና የወጡ ቲኬቶች፣ ወጪዎች፣ ዕዳ፣ ከ4 ወር በላይ የቆዩ ልብሶች እና የምንጣፍ ሥራውን ያገኛል።",
 "Expense added": "ወጪ ተጨምሯል", "Expenses": "ወጪዎች", "Expenses by kind": "ወጪዎች በዓይነት", "Expenses today": "የዛሬ ወጪዎች", "Express": "አስቸኳይ",
 "Flag a missing number after (days)": "የጎደለን ቁጥር ከስንት ቀን በኋላ ምልክት አድርግ", "Fully paid": "ሙሉ የተከፈለ", "Growth": "ዕድገት",
 "Hand over": "አስረክብ", "Handed over": "ተረክቧል", "Help": "እገዛ", "History": "ታሪክ", "How many": "ብዛት",
@@ -754,5 +754,7 @@ Object.assign(window.AM_DICT, {
 "Written before it": "ከእሱ በፊት የተመዘገበ", "Written after it": "ከእሱ በኋላ የተመዘገበ", "The same number in another shop": "ተመሳሳይ ቁጥር በሌላ ሱቅ", "It may have been saved under the wrong shop.": "በስህተት በሌላ ሱቅ ስም ተመዝግቦ ሊሆን ይችላል።",
 "Write this ticket now": "ይህን ቲኬት አሁን መዝግብ", "Spoiled or not used: okay": "ተበላሽቷል ወይም አልተሠራበትም፦ ችግር የለም", "Tell the admin what happened": "የሆነውን ለአስተዳዳሪው ይንገሩ",
 "Similar names": "ተመሳሳይ ስሞች", "Showing the first": "የሚታዩት የመጀመሪያዎቹ",
-"Search by": "የፍለጋ አይነት", "Name or number": "ስም ወይም ቁጥር", "Type a price, like 1000": "ዋጋ ያስገቡ፣ ለምሳሌ 1000", "Type the full price or the amount still owed.": "ሙሉ ዋጋውን ወይም ቀሪውን ዕዳ ያስገቡ።"
+"Search by": "የፍለጋ አይነት", "Name or number": "ስም ወይም ቁጥር", "Type a price, like 1000": "ዋጋ ያስገቡ፣ ለምሳሌ 1000", "Type the full price or the amount still owed.": "ሙሉ ዋጋውን ወይም ቀሪውን ዕዳ ያስገቡ።",
+"The report is sent every day at": "ሪፖርቱ በየቀኑ የሚላክበት ሰዓት፦", "Send the report at": "ሪፖርቱ የሚላክበት ሰዓት", "Save the time": "ሰዓቱን አስቀምጥ", "Choose a time.": "ሰዓት ይምረጡ።", "The time was not saved. Try again.": "ሰዓቱ አልተቀመጠም። እንደገና ይሞክሩ።",
+"It counts everything up to that moment. If it is sent between midnight and 6 AM, it is about the day before.": "እስከዚያ ሰዓት ያለውን ሁሉ ይቆጥራል። ከእኩለ ሌሊት በኋላ እስከ ንጋቱ 12 ሰዓት ከተላከ፣ ስላለፈው ቀን ነው።"
 });
