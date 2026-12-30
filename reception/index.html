@@ -514,7 +514,8 @@ let SHORT_LATE_FROM = 14 * 60 + 30; // 2:30 PM: a short stay booked from now run
 let SHORT_LATE_TO = 16 * 60;        // 4:00 PM
 let SHORT_MAX_H = 0;                // a short stay may last at most this many hours (0: no limit)
 let CLEAN_TARGET = 30;              // minutes allowed for cleaning
-const TIMES0 = { dayStart: 450, exit: 600, noon: 720, shortEnd: 900, lateFrom: 870, lateTo: 960, shortMax: 0, clean: 30 };
+const TIMES0 = { dayStart: 450, exit: 600, noon: 720, shortEnd: 900, lateFrom: 870, lateTo: 960, shortMax: 0, clean: 30, shortGrace: 0 };
+let SHORT_GRACE = 0;                // minutes a short stay may run over before the full day is charged
 /* Checks a set of times. Returns a list of problems, empty when the times make sense. */
 function timesErrors(x) {
   const e = [], ok = v => Number.isInteger(v) && v >= 0 && v < 1440;
@@ -526,13 +527,14 @@ function timesErrors(x) {
   if (!(x.dayStart < x.lateFrom && x.lateFrom <= x.shortEnd)) e.push('The late short-stay window must start between the start of the day and the end of short stays.');
   if (!(x.lateTo >= x.shortEnd && x.lateTo <= x.shortEnd + 180)) e.push('A late short stay must end at or after the normal end, and at most 3 hours later.');
   if (!(Number.isInteger(x.shortMax) && x.shortMax >= 0 && x.shortMax <= 12)) e.push('The longest short stay is 0 (no limit) to 12 hours.');
+  if (!(Number.isInteger(x.shortGrace) && x.shortGrace >= 0 && x.shortGrace <= 180)) e.push('Extra time for short stays is 0 to 180 minutes.');
   if (!(Number.isInteger(x.clean) && x.clean >= 10 && x.clean <= 120)) e.push('Cleaning time is 10 to 120 minutes.');
   return e;
 }
 function applyTimes() {
   const x = Object.assign({}, TIMES0, S.times || {});
   if (timesErrors(x).length) return;
-  DAY_START = x.dayStart; EXIT_MIN = x.exit; NOON_MIN = x.noon; SHORT_END = x.shortEnd; SHORT_LATE_FROM = x.lateFrom; SHORT_LATE_TO = x.lateTo; SHORT_MAX_H = x.shortMax; CLEAN_TARGET = x.clean;
+  DAY_START = x.dayStart; EXIT_MIN = x.exit; NOON_MIN = x.noon; SHORT_END = x.shortEnd; SHORT_LATE_FROM = x.lateFrom; SHORT_LATE_TO = x.lateTo; SHORT_MAX_H = x.shortMax; CLEAN_TARGET = x.clean; SHORT_GRACE = x.shortGrace;
 }
 /* A time of day, in minutes after midnight, on both clocks */
 function atMin(d, m) { return at(d, Math.floor(m / 60), m % 60); }
@@ -597,15 +599,17 @@ function nightsUsed(b, t) {
 }
 
 /* The system decides at the cut-offs. Returns what it did, for the activity log. */
+/* When a short stay turns into a full day: its limit, and any extra minutes the owner allows */
+function shortCut(b) { return new Date(b.limitAt.getTime() + SHORT_GRACE * 60000); }
 function applyRules(bookings, now) {
   const events = [];
   bookings.forEach(b => {
     if (b.status !== 'active') return;
-    if (b.stay === 'short' && now > b.limitAt) {
+    if (b.stay === 'short' && now > shortCut(b)) {
       const diff = b.rate - b.shortRate;
-      b.charges.push({ label: 'Short stay ran past its limit: charged as a full day', amount: diff, at: new Date(b.limitAt), auto: true });
+      b.charges.push({ label: 'Short stay ran past its limit: charged as a full day', amount: diff, at: shortCut(b), auto: true });
       b.stay = 'night'; b.converted = true; b.nights = 1; b.exitAt = firstExit(b.inAt);
-      events.push({ kind: 'short', at: new Date(b.limitAt), roomNo: b.roomNo, text: 'Room ' + rl(b.roomNo) + ': short stay ran past its limit, charged as a full day' });
+      events.push({ kind: 'short', at: shortCut(b), roomNo: b.roomNo, text: 'Room ' + rl(b.roomNo) + ': short stay ran past its limit, charged as a full day' });
     }
     if (b.stay === 'night') {
       let guard = 0;
@@ -613,7 +617,7 @@ function applyRules(bookings, now) {
         const when = noonOf(b.exitAt);
         b.charges.push({ label: 'Not out by ' + TT(NOON_MIN) + ': next day charged', amount: b.rate, at: when, auto: true });
         b.nights += 1; b.exitAt = addDays(b.exitAt, 1);
-        events.push({ kind: 'noon', at: when, roomNo: b.roomNo, text: 'Room ' + rl(b.roomNo) + ': not out by noon, next day charged' });
+        events.push({ kind: 'noon', at: when, roomNo: b.roomNo, text: 'Room ' + rl(b.roomNo) + ': not out by ' + TT(NOON_MIN) + ', next day charged' });
       }
     }
   });
@@ -1123,11 +1127,11 @@ function plateState(r, t) {
 function stayNote(b, t) {
   if (b.stay === 'short') {
     const left = Math.max(0, Math.round((b.limitAt - t) / 60000));
-    return ['warn', 'Short stay. The guest must leave by ' + bothClocks(b.limitAt) + ': ' + left + ' minutes left. After that it is charged as a full day.'];
+    return ['warn', 'Short stay. The guest must leave by ' + bothClocks(b.limitAt) + ': ' + left + ' minutes left. ' + (SHORT_GRACE ? 'With ' + SHORT_GRACE + ' extra minutes, the full day is charged after ' + bothClocks(shortCut(b)) + '.' : 'After that it is charged as a full day.')];
   }
   if (sameDay(b.exitAt, t)) {
     if (mins(t) < EXIT_MIN) return ['warn', 'Due out today at ' + TB(EXIT_MIN) + '.'];
-    return ['bad', 'Past ' + TT(EXIT_MIN) + '. Extra time is free until ' + TB(NOON_MIN) + '. After that the system charges the next day.'];
+    return ['bad', NOON_MIN === EXIT_MIN ? 'Past ' + TT(EXIT_MIN) + '. There is no free extra time: the system charges the next day.' : 'Past ' + TT(EXIT_MIN) + '. Extra time is free until ' + TB(NOON_MIN) + '. After that the system charges the next day.'];
   }
   return ['plain', 'Exit is on ' + fmtDay(b.exitAt) + ' at ' + TB(EXIT_MIN) + '.'];
 }
@@ -1290,7 +1294,7 @@ function viewAlerts() {
 function howText(p) {
   if (p.method === 'cash') return 'Cash';
   if (p.method === 'telebirr') return p.tacct === 'second' ? 'Telebirr, second account' : 'Telebirr, first account';
-  return p.bank + (p.rtgs ? ', RTGS' : '') + ', to the ' + (p.account === 'second' ? 'second' : 'first') + ' account';
+  return p.bank + (p.rtgs ? ', RTGS' : '') + ', to CBE account ' + (p.account === 'second' ? '2' : '1');
 }
 function reportData(t) {
   const from = S.shift ? S.shift.at : hotelDayStart(t);
@@ -1322,8 +1326,8 @@ function viewReport0() {
   const hideCash = cashHidden() && !window.PRACTICE;
   h += '<div class="stats">' + GROUPS.map(g => '<div class="chip p-' + g[0] + '"><b>' + d.counts[g[0]] + '</b><span>' + g[1] + '</span></div>').join('') + '</div>';
   if (hideCash) h += cashGateCard();
-  if (!hideCash) h += '<div class="card"><h3>Money taken</h3><table class="bill"><tr><td>Cash</td><td>' + birr(d.cash) + '</td></tr><tr><td>First account</td><td>' + birr(d.first) + '</td></tr>' +
-    '<tr><td>Second account</td><td>' + birr(d.second) + '</td></tr><tr><td>Telebirr, first account</td><td>' + birr(round2(d.telebirr - (d.tele2 || 0))) + '</td></tr><tr><td>Telebirr, second account</td><td>' + birr(d.tele2 || 0) + '</td></tr><tr><td>Refunds paid</td><td>' + birr(d.refunds) + '</td></tr>' +
+  if (!hideCash) h += '<div class="card"><h3>Money taken</h3><table class="bill"><tr><td>Cash</td><td>' + birr(d.cash) + '</td></tr><tr><td>CBE account 1</td><td>' + birr(d.first) + '</td></tr>' +
+    '<tr><td>CBE account 2</td><td>' + birr(d.second) + '</td></tr><tr><td>Telebirr, first account</td><td>' + birr(round2(d.telebirr - (d.tele2 || 0))) + '</td></tr><tr><td>Telebirr, second account</td><td>' + birr(d.tele2 || 0) + '</td></tr><tr><td>Refunds paid</td><td>' + birr(d.refunds) + '</td></tr>' +
     '<tr class="sumrow"><td>Total</td><td>' + birr(d.total) + '</td></tr></table></div>';
   if (!hideCash) h += '<div class="card"><h3>Transfers by bank</h3>' + (bankNames.length ? '<div class="scroll" tabindex="0"><table class="t"><tr><th>Guest’s bank</th><th class="n">Transfers</th><th class="n">Birr</th><th class="n">By RTGS</th></tr>' +
     bankNames.map(k => '<tr><td>' + esc(k) + '</td><td class="n">' + d.banks[k].n + '</td><td class="n">' + money2(d.banks[k].total) + '</td><td class="n">' + money2(d.banks[k].rtgs) + '</td></tr>').join('') + '</table></div>'
@@ -1649,7 +1653,7 @@ function niceMax(v) { const steps = [1, 2, 2.5, 5, 10], p = Math.pow(10, Math.fl
 function viewCash() {
   const t = now(), days = pastDays(t).concat([todayFlow(t)]), tot = k => round2(days.reduce((a, d) => a + d[k], 0));
   const all = tot('total'), today = days[days.length - 1], best = days.reduce((a, d) => d.total > a.total ? d : a, days[0]);
-  const ch = [['Cash', tot('cash')], ['First account', tot('first')], ['Second account', tot('second')], ['First Telebirr', round2(tot('telebirr') - tot('tele2'))], ['Second Telebirr', tot('tele2')]], chMax = Math.max.apply(null, ch.map(c => c[1])) || 1;
+  const ch = [['Cash', tot('cash')], ['CBE account 1', tot('first')], ['CBE account 2', tot('second')], ['First Telebirr', round2(tot('telebirr') - tot('tele2'))], ['Second Telebirr', tot('tele2')]], chMax = Math.max.apply(null, ch.map(c => c[1])) || 1;
   const rooms = tot('rooms');
   let h = '<h2 class="pg">Cash flow</h2><p class="pgsub">The last 14 days, for the owner only. Each day runs from ' + TT(DAY_START) + '.</p>';
   h += '<div class="stats two"><div class="tile"><b>' + num(today.total) + '</b><span>Birr in today</span></div><div class="tile"><b>' + num(Math.round(all / days.length)) + '</b><span>Birr a day, on average</span></div>' +
@@ -1708,8 +1712,8 @@ function payFields() {
     BANKS.map((b, i) => '<option value="' + b + '"' + (i === 0 ? ' selected' : '') + '>' + bankLabel(b) + '</option>').join('') + '<option value="other">Other bank</option></select></label>' +
     '<label class="f" id="l_bankother" hidden>Bank name<input id="f_bankother" autocomplete="off"></label>' +
     '<label class="check"><input type="checkbox" id="f_rtgs">Sent by RTGS from another bank</label>' +
-    '<div class="seg" id="accSeg" role="group" aria-label="Which account it went to"><label><input type="radio" name="account" value="first" checked><span>First account</span></label>' +
-    '<label><input type="radio" name="account" value="second"><span>Second account</span></label></div><p class="hint" id="accNote" hidden>Transfers for this booking go to the first account.</p></div>' +
+    '<div class="seg" id="accSeg" role="group" aria-label="Which account it went to"><label><input type="radio" name="account" value="first" checked><span>CBE account 1</span></label>' +
+    '<label><input type="radio" name="account" value="second"><span>CBE account 2</span></label></div><p class="hint" id="accNote" hidden>With a receipt, transfers go to CBE account 1.</p></div>' +
     '<div id="teleBox" hidden><div class="seg" id="taccSeg" role="group" aria-label="Which Telebirr account it went to"><label><input type="radio" name="tacct" value="first" checked><span>First Telebirr</span></label>' +
     '<label><input type="radio" name="tacct" value="second"><span>Second Telebirr</span></label></div><p class="hint" id="taccNote" hidden>With a receipt, Telebirr goes to the first Telebirr account.</p></div>';
 }
@@ -1809,7 +1813,7 @@ function updateBookForm() {
   } else {
     amount = T.night * f.nights;
     h += '<p class="big">' + f.nights + (f.nights === 1 ? ' night: ' : ' nights: ') + birr(amount) + '</p><p>Exit: ' + fmtDay(nightExit(t, f.nights)) +
-      ' at ' + TB(EXIT_MIN) + ', with free extra time to ' + TT(NOON_MIN) + '.</p>';
+      ' at ' + TB(EXIT_MIN) + (NOON_MIN > EXIT_MIN ? ', with free extra time to ' + TT(NOON_MIN) : '') + '.</p>';
     if (mins(t) < DAY_START) h += '<p class="note warn" style="margin-top:8px">It is before ' + TT(DAY_START) + ', so this booking belongs to last night. The first night ends at ' + TT(EXIT_MIN) + ' this morning.</p>';
   }
   if (P.holiday) h += '<p class="note warn" style="margin-top:8px">Holiday price: ' + esc(P.holiday.name) + ', up ' + P.holiday.pct + '%.</p>';
@@ -3223,7 +3227,7 @@ document.addEventListener('submit', async e => {
     const nb = book({ roomNo: r.no, stay: tent ? 'night' : f.stay, nights: f.nights, receipt: f.receipt, how: f.how, guest: f.guest, tentative: tent }, t, S.user.name);
     if (nb && f.receipt) { nb.company = f.company || ''; nb.tin = f.tin || ''; }
     const waits = !!r.cleanSince;
-    closeSheet(); toast(tent ? 'Booked room ' + rl(r.no) + ' for the next guest. Tentative until ' + TT(NOON_MIN) + '.' : 'Booked room ' + rl(r.no) + (waits ? '. The guest waits until the cleaning is finished.' : '.'));
+    if (nb && window.HRulesRec) HRulesRec.booked(nb); closeSheet(); toast(tent ? 'Booked room ' + rl(r.no) + ' for the next guest. Tentative until ' + TT(NOON_MIN) + '.' : 'Booked room ' + rl(r.no) + (waits ? '. The guest waits until the cleaning is finished.' : '.'));
   } else if (id === 'outForm') {
     const pens = readPenalties(), how = readPay(), errs = [], lost = pens.some(p => p.what === 'Lost key');
     if (!$('#c_room').checked) errs.push('Inspect the room before the guest leaves, then tick “Room inspected”.');
@@ -3551,6 +3555,11 @@ setInterval(() => {
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
 <script src="plus3.js"></script>
+<script src="../shared/bar.js"></script>
+<script src="bar.js"></script>
+<script src="safe.js"></script>
+<script src="../shared/rules.js"></script>
+<script src="rules.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

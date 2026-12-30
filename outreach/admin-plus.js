@@ -40,6 +40,7 @@
   function moreForm() {
     const c = S.content || {}, oc = c.occasions || {}, k = c.contact || {}, offers = (c.offers || []).concat([{}, {}]).slice(0, Math.max(3, (c.offers || []).length + 1)), menu = (c.menu || []);
     return '<form id="moreForm" novalidate><div class="err" role="alert" hidden></div>' +
+      '<div class="card"><h3 style="margin-bottom:6px">House rules</h3><p class="sub" style="margin-bottom:10px">The usual rules are already written, in Amharic and English, and use your check-out time. Add only what is special in your hotel, one on each line.</p><label class="f">Extra rules in English<textarea id="hr_en" rows="3" maxlength="1500">' + esc((c.rules || {}).en || '') + '</textarea></label><label class="f">Extra rules in Amharic<textarea id="hr_am" rows="3" maxlength="1500">' + esc((c.rules || {}).am || '') + '</textarea></label><p class="sub">Do not write that the hotel is not responsible for lost things. In Ethiopian law (Civil Code, article 2669) such a rule has no effect.</p><a class="btn ghost wide" href="rules.html" target="_blank" rel="noopener">See the guest’s page</a></div>' +
       '<div class="card"><h3 style="margin-bottom:6px">Celebrations and getaways</h3><p class="sub" style="margin-bottom:10px">Stock photos show until you add your own in the Photos tab (choose the same kind).</p>' +
       Object.keys(OCCASIONS).map(x => '<label class="check"><input type="checkbox" id="oc_' + x + '"' + (oc[x] && oc[x].on === false ? '' : ' checked') + '>' + OCCASIONS[x][0] + '</label><label class="f"><span class="sr">' + OCCASIONS[x][0] + ' text</span><textarea id="ot_' + x + '" maxlength="400" rows="2" placeholder="' + esc(OCCASIONS[x][1]) + '">' + esc((oc[x] && oc[x].text) || '') + '</textarea></label>').join('') + '</div>' +
       '<div class="card"><h3 style="margin-bottom:10px">Contact and map</h3>' +
@@ -77,7 +78,7 @@
     c.occasions = {}; Object.keys(OCCASIONS).forEach(x => { c.occasions[x] = { on: q('#oc_' + x).checked, text: v('ot_' + x) }; });
     c.contact = {}; ['phone', 'whatsapp', 'telegram', 'address', 'map', 'google'].forEach(x => { if (v('ck_' + x)) c.contact[x] = v('ck_' + x); });
     if (c.contact.google && !/^https:\/\//.test(c.contact.google)) { const er = e.target.querySelector('.err'); er.textContent = 'The Google review link must start with https://'; er.hidden = false; return; }
-    c.rides = v('ck_rides');
+    c.rides = v('ck_rides'); c.rules = { en: v('hr_en'), am: v('hr_am') };
     c.offers = []; for (let i = 0; q('#of_t' + i); i++) if (v('of_t' + i)) c.offers.push({ title: v('of_t' + i), text: v('of_x' + i), until: v('of_u' + i) });
     c.menu = v('mn_text').split('\n').map(l => l.split('|').map(x => x.trim())).filter(p => p.some(Boolean)).map(p => p.length === 1 ? { name: p[0] } : { cat: p[0], name: p[1] || '', desc: p[2] || '', price: (p[3] || '').replace(/[^0-9.]/g, '') }).filter(m => m.name).slice(0, 150);
     c.menuPrices = q('#mn_prices').checked;

@@ -107,6 +107,8 @@
     let h = '<form id="xTimesForm" class="card" novalidate><h3>Stay times</h3><div class="err" role="alert" hidden></div><p class="sub" style="margin-bottom:8px">' + (own ? 'Only you can change these.' : 'Only the owner can change these.') + ' Times are on the international clock. Bookings already made keep their end time; charges for staying late use the new times.</p>' +
       TFIELDS.map(f => '<label class="f">' + f[1] + '<input type="time" id="xt_' + f[0] + '" value="' + hm(x[f[0]]) + '"' + dis + '><small>' + TE(x[f[0]]) + ' on the Ethiopian clock' + (f[2] ? '. ' + f[2] : '') + '</small></label>').join('') +
       '<label class="f">Longest short stay, in hours<input id="xt_shortMax" inputmode="numeric" value="' + x.shortMax + '"' + dis + '><small>0 means a short stay runs to the end time, however early it starts.</small></label>' +
+      '<label class="check"><input type="checkbox" id="xt_none"' + (x.noon === x.exit ? ' checked' : '') + dis + '><span>No free extra time for night guests<small class="sub" style="display:block">The next day is charged right after the exit time.</small></span></label>' +
+      '<label class="f">Extra minutes for short stays<input id="xt_shortGrace" inputmode="numeric" value="' + x.shortGrace + '"' + dis + '><small>0 means none: the full day is charged as soon as the short stay ends.</small></label>' +
       '<label class="f">Minutes for cleaning a room<input id="xt_clean" inputmode="numeric" value="' + x.clean + '"' + dis + '></label>';
     if (own) h += '<div class="row"><button class="btn" type="submit">Save the times</button><button class="btn ghost" type="button" data-a="x-times0">Back to the usual times</button></div>';
     return h + '</form>';
@@ -121,7 +123,7 @@
 
   /* ---------- The watch: patterns that can hide an unrecorded guest ---------- */
   const JIT_MIN = 20, EARLY_MIN = 90;
-  function stayEnd(b) { return b.stay === 'short' ? D(b.limitAt) : noonOf(D(b.exitAt)); }
+  function stayEnd(b) { return b.stay === 'short' ? new Date(+D(b.limitAt) + SHORT_GRACE * MIN) : noonOf(D(b.exitAt)); }
   function flagStay(b) {
     if (b.status !== 'closed' || !b.outAt) return '';
     const out = D(b.outAt), cut = stayEnd(b), left = (cut - out) / MIN;
@@ -321,13 +323,13 @@
     const err = list => showErrors(list, f), t = now(), me = S.user.name;
     if (id === 'xTimesForm') {
       if (!(mayDo('times') && adminCanChange())) return;
-      const x = {}; TFIELDS.forEach(k => { x[k[0]] = mm(q('#xt_' + k[0]).value); }); x.shortMax = num(q('#xt_shortMax').value); x.clean = num(q('#xt_clean').value);
+      const x = {}; TFIELDS.forEach(k => { x[k[0]] = mm(q('#xt_' + k[0]).value); }); x.shortMax = num(q('#xt_shortMax').value); x.clean = num(q('#xt_clean').value); x.shortGrace = num(q('#xt_shortGrace').value); if (q('#xt_none').checked) x.noon = x.exit;
       const es = timesErrors(x); if (es.length) return err(es);
       const old = Object.assign({}, TIMES0, S.times || {}), ch = Object.keys(x).filter(k => x[k] !== old[k]);
       if (!ch.length) { toast('Nothing changed.'); return; }
       S.times = x; applyTimes();
-      const nm = { dayStart: 'day start', exit: 'exit', noon: 'free extra time', shortEnd: 'short-stay end', lateFrom: 'late short stays from', lateTo: 'late short stays to', shortMax: 'longest short stay', clean: 'cleaning time' };
-      const txt = ch.map(k => nm[k] + ' ' + (k === 'shortMax' ? old[k] + 'h → ' + x[k] + 'h' : k === 'clean' ? old[k] + ' → ' + x[k] + ' min' : TT(old[k]) + ' → ' + TT(x[k]))).join(', ');
+      const nm = { dayStart: 'day start', exit: 'exit', noon: 'free extra time', shortEnd: 'short-stay end', lateFrom: 'late short stays from', lateTo: 'late short stays to', shortMax: 'longest short stay', clean: 'cleaning time', shortGrace: 'extra time for short stays' };
+      const txt = ch.map(k => nm[k] + ' ' + (k === 'shortMax' ? old[k] + 'h → ' + x[k] + 'h' : k === 'clean' || k === 'shortGrace' ? old[k] + ' → ' + x[k] + ' min' : TT(old[k]) + ' → ' + TT(x[k]))).join(', ');
       logIt(me, 'Changed the stay times: ' + txt); tg('\u{1F552} The owner changed the stay times: ' + txt); save(); render(); toast('Saved. The new times apply from now on.');
     } else if (id === 'xDmgForm') {
       if (!adminCanChange()) return;

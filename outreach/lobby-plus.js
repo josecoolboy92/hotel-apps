@@ -75,6 +75,7 @@
         (on(c, 'request') ? '<button class="btn ghost" data-rq="room" data-type="' + TYPES[k] + '" style="margin-top:10px">Ask about this room</button>' : '') + '</div>'; }).join('') + '</div><p class="sub">Ask reception or send a request for the price and free rooms on your dates.</p></section>';
   }
 
+  let HR = null; rpc('public_house_rules').then(r => { if (r && r.ok) { HR = r; if (D) render(); } }).catch(() => { /* the usual rules show */ });
   const _render = render;
   window.render = function () {
     _render();
@@ -92,6 +93,9 @@
     if (rooms) { const svcSec = [...m.querySelectorAll(':scope > section')].find(s => s.querySelector('.svc')); (svcSec ? svcSec.insertAdjacentHTML('beforebegin', rooms) : m.insertAdjacentHTML('beforeend', rooms)); }
     const mn = menu(c);
     if (mn) { if (revSec) revSec.insertAdjacentHTML('beforebegin', mn); else m.insertAdjacentHTML('beforeend', mn); }
+    if (on(c, 'rules')) m.insertAdjacentHTML('beforeend', '<section id="rules"><h2>House rules</h2><details class="card"><summary>Check-out time, payment, safety and more</summary>' + HRules.html(HR || { rules: c.rules, phone: (c.contact || {}).phone }, I18N.otherName() === 'English') + '</details></section>');
+    if (location.hash === '#rules' && q('#rules')) { q('#rules details').open = true; setTimeout(() => q('#rules').scrollIntoView(), 50); }
+    if (HR && HR.times && Number.isInteger(HR.times.exit)) m.querySelectorAll('p.sub').forEach(p => { if (/Check-out is at 10:00 AM \(4:00/.test(p.textContent)) p.textContent = p.textContent.replace(/ Check-out is at.*$/, ' The check-out time is in the house rules below.'); });
     m.insertAdjacentHTML('beforeend', contact(c));
     if (location.hash === '#menu' && q('#menu')) setTimeout(() => q('#menu').scrollIntoView(), 50);
   };

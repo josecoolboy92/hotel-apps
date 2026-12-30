@@ -17,6 +17,9 @@
     contacts: recContacts,
     signedIn: () => !!(S.user && NET.user),
     send: async text => { try { logIt(S.user.name, 'Sent a red flag: ' + text.split('\n')[0]); save(); } catch (e) { /* the message still goes */ } return tg('\u{1F6A8} RED FLAG from ' + S.user.name + '\n' + text); },
+    sos: (kind, tel) => { try { logIt(S.user.name, kind + ': called ' + tel); save(); } catch (e) { /* the message still goes */ } return { id: kind, sent: tg('\u{1F6A8} ' + kind.toUpperCase() + '\n' + S.user.name + ' is calling ' + tel + ' now.') }; },
+    more: (id, where, text) => tg('\u{1F6A8} ' + id + (where ? ' · ' + where : '') + '\n' + text + '\n' + S.user.name),
+    mistake: () => tg('\u2705 False alarm: the emergency button was pressed by mistake. ' + S.user.name),
     shift: () => ''
   };
   const _menu = headerMenu;
@@ -28,7 +31,7 @@
   /* ---------- Linen against stays ---------- */
   function rule() { const r = S.linenRule || {}; return { out: Number.isFinite(r.out) ? r.out : 2, stay: Number.isFinite(r.stay) ? r.stay : 0, slack: Number.isFinite(r.slack) ? r.slack : 2 }; }
   function dayStartMin() { const t = REC_DATA && REC_DATA.times; return t && Number.isInteger(t.dayStart) ? t.dayStart : 450; }
-  function sheetsIn(text) { const m = /Dirty linen collected:.*?(\d+) bed sheets?/i.exec(text || ''); return m ? +m[1] : 0; }
+  function sheetsIn(text) { if (!/Dirty linen collected:/i.test(text || '')) return 0; let n = 0; String(text).replace(/(\d+) bed sheets?/gi, (z, k) => { n += +k; return z; }); return n; }
   function linenDays(n) {
     const ds = dayStartMin(), t = now(), cur = new Date(t); cur.setUTCHours(Math.floor(ds / 60), ds % 60, 0, 0); if (t < cur) cur.setUTCDate(cur.getUTCDate() - 1);
     const B = (REC_DATA && REC_DATA.bookings) || [], M = (STORE && STORE.moves) || [], R = rule(), out = [];

@@ -45,12 +45,14 @@
   }
   function makeReceipt(b) {
     const f = S.rcpt.ok.f, t = now(), ex = S.extras.filter(x => x.bookingUid === b.uid && x.paid);
+    const bars = window.HBar && S.bar ? HBar.live(S.bar).filter(s => s.b === b.uid && s.paid && s.receipt && !s.rno) : [], barTake = round2(bars.reduce((s, x) => s + HBar.take(x), 0)), barVat = round2(bars.reduce((s, x) => s + (x.paid.vat || 0), 0)), barAdd = round2(bars.reduce((s, x) => s + HBar.take(x) - x.amount, 0));
     const lines = b.charges.map(c => [c.label, c.amount]).concat(ex.map(x => [x.kind + ': ' + x.item, x.amount]));
-    const paidRoom = paidOn(b), addVat = round2((b.payments || []).reduce((s, p) => s + (p.vatAdd || 0), 0)), totalPaid = round2(paidRoom + ex.reduce((s, x) => s + x.amount, 0));
-    const vat = f.vatno ? (addVat ? addVat : round2(paidRoom - paidRoom / 1.15)) : 0;
-    if (addVat) lines.push(['VAT (15%)', addVat]);
+    bars.forEach(s => HBar.receiptLines(s).forEach(l => lines.push(l)));
+    const paidRoom = paidOn(b), addVat = round2((b.payments || []).reduce((s, p) => s + (p.vatAdd || 0), 0)), totalPaid = round2(paidRoom + barTake + ex.reduce((s, x) => s + x.amount, 0));
+    const vat = f.vatno ? round2((addVat ? addVat : paidRoom - paidRoom / 1.15) + barVat) : 0;
+    if (addVat || barAdd) lines.push(['VAT (15%)', round2(addVat + barAdd)]);
     const rec = { uid: uidNew(), no: (f.prefix || 'R') + '-' + pad4(++S.seq.R), at: t, bookingUid: b.uid, roomNo: b.roomNo, guest: guestName(b), company: b.company || '', buyerTin: b.tin || '', lines: lines, paid: totalPaid, vat: vat, by: S.user.name };
-    S.receipts.push(rec); if (S.receipts.length > 400) S.receipts.splice(0, S.receipts.length - 400);
+    bars.forEach(s => { s.rno = rec.no; }); S.receipts.push(rec); if (S.receipts.length > 400) S.receipts.splice(0, S.receipts.length - 400);
     logIt(S.user.name, 'Made receipt ' + rec.no + ' for room ' + rl(b.roomNo)); save();
     return rec;
   }
@@ -62,7 +64,7 @@
       '<p><b>Receipt ' + esc(rec.no) + '</b><br>' + fmtDate(d) + ', ' + fmtTime(d) + ' (' + esc(toEth(d).text) + ')</p>' +
       '<p>Guest: ' + esc(rec.guest) + ', room ' + esc(String(rl(rec.roomNo))) + (rec.company ? '<br>Company: ' + esc(rec.company) : '') + (rec.buyerTin ? '<br>Buyer TIN: ' + esc(rec.buyerTin) : '') + '</p>' +
       '<table>' + rec.lines.map(l => '<tr><td>' + esc(l[0]) + '</td><td>' + money2(l[1]) + '</td></tr>').join('') + '<tr class="t"><td>Total</td><td>' + money2(rec.lines.reduce((a, l) => a + l[1], 0)) + ' birr</td></tr><tr><td>Paid</td><td>' + money2(rec.paid) + ' birr</td></tr></table>' +
-      (rec.vat ? '<p class="s">Includes VAT (15%) of ' + money2(rec.vat) + ' birr on the room charges.</p>' : '') +
+      (rec.vat ? '<p class="s">Includes VAT (15%) of ' + money2(rec.vat) + ' birr.</p>' : '') +
       '<p class="s">Served by ' + esc(rec.by) + '.' + (f.foot ? '<br>' + esc(f.foot) : '') + '</p></body></html>';
   }
   function shareReceipt(rec) {
@@ -168,7 +170,7 @@
   }
 
   /* ================= Services: housekeeping, repairs and the restaurant ================= */
-  const SVC_TABS = [['svc', 'Guest services'], ['asks', 'Lobby requests'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant']];
+  const SVC_TABS = [['svc', 'Guest services'], ['asks', 'Lobby requests'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant'], ['bar', 'Drinks and packages'], ['safe', 'Safety']];
   const ASK = { list: null, at: 0 };
   async function loadAsks() { if (window.PRACTICE) { ASK.list = []; return; } try { const r = await rpc('list_requests', { p_user: NET.user, p_pin: NET.pin }); if (r.ok) { ASK.list = r.requests || []; ASK.at = Date.now(); if (S.view === 'svc' && S.xsvc === 'asks') render(); } } catch (e) { /* tried again */ } }
   function asksView() {
@@ -226,12 +228,13 @@
     const t = now(), d = reportData(t), from = S.shift ? D(S.shift.at) : hotelDayStart(t), me = S.user.name;
     const ex = S.extras.filter(x => x.paid && x.paid.how === 'cash' && x.paid.by === me && D(x.paid.at) >= from).reduce((s, x) => s + x.amount, 0);
     const rs = S.resto.filter(x => x.how === 'cash' && x.by === me && D(x.at) >= from).reduce((s, x) => s + x.amount, 0);
-    return { hotel: round2(d.cash - (d.refundsCash || 0)), ex: round2(ex), rs: round2(rs) };
+    const br = window.HBar && S.bar ? HBar.live(S.bar).filter(x => x.paid && x.paid.how === 'cash' && x.paid.by === me && D(x.paid.at) >= from).reduce((s, x) => s + HBar.take(x), 0) : 0;
+    return { hotel: round2(d.cash - (d.refundsCash || 0)), ex: round2(ex), rs: round2(rs), br: round2(br) };
   }
   function cashSheet() {
-    const c = shiftCash(), all = round2(c.hotel + c.ex + c.rs);
+    const c = shiftCash(), all = round2(c.hotel + c.ex + c.rs + c.br);
     return sheetHead('Count the cash', 'Before you finish, count the money in the drawer.') + '<form id="xCashForm" class="card" novalidate><div class="err" role="alert" hidden></div>' +
-      '<table class="bill"><tr><td>Rooms (cash)</td><td>' + birr(c.hotel) + '</td></tr><tr><td>Laundry and minibar (cash)</td><td>' + birr(c.ex) + '</td></tr><tr><td>Restaurant (cash)</td><td>' + birr(c.rs) + '</td></tr><tr class="sumrow"><td>The app expects</td><td>' + birr(all) + '</td></tr></table>' +
+      '<table class="bill"><tr><td>Rooms (cash)</td><td>' + birr(c.hotel) + '</td></tr><tr><td>Laundry and minibar (cash)</td><td>' + birr(c.ex) + '</td></tr><tr><td>Restaurant (cash)</td><td>' + birr(c.rs) + '</td></tr><tr><td>Drinks and packages (cash)</td><td>' + birr(c.br) + '</td></tr><tr class="sumrow"><td>The app expects</td><td>' + birr(all) + '</td></tr></table>' +
       '<label class="f">Cash you counted, in birr<input id="xk_cnt" inputmode="numeric" autocomplete="off"></label><label class="f" id="xk_notel" hidden>Why is it different?<input id="xk_note" autocomplete="off"><small>The owner and the manager see this.</small></label>' +
       '<button class="btn wide" type="submit">Save the count and finish</button></form></div>';
   }
@@ -256,7 +259,7 @@
   window.viewServices = function () {
     ensure();
     const v = S.xsvc || 'svc';
-    return svcSeg() + (v === 'asks' ? asksView() : v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : _svc());
+    return svcSeg() + (v === 'asks' ? asksView() : v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : v === 'bar' && window.barView ? barView() : v === 'safe' && window.safeView ? safeView() : _svc());
   };
   const _report = viewReport;
   window.viewReport = function () { ensure(); return _report() + (S.priv ? '' : sideCharts()); };
@@ -286,7 +289,7 @@
     else if (e.target.id === 'xk_cnt' || e.target.id === 'xk_cnt') { /* handled on input */ }
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'xk_cnt') { const c = shiftCash(), all = round2(c.hotel + c.ex + c.rs), v = num(e.target.value); q('#xk_notel').hidden = !(e.target.value && Math.abs(v - all) >= 1); }
+    if (e.target.id === 'xk_cnt') { const c = shiftCash(), all = round2(c.hotel + c.ex + c.rs + c.br), v = num(e.target.value); q('#xk_notel').hidden = !(e.target.value && Math.abs(v - all) >= 1); }
   });
 
   /* Finishing a shift asks for the cash count first */
@@ -386,7 +389,7 @@
       if (S.resto.length > 3000) S.resto.splice(0, S.resto.length - 3000);
       logIt(me, 'Restaurant sale: ' + item + ', ' + birr(amt)); save(); render(); toast('Sale recorded.');
     } else if (id === 'xCashForm') {
-      const raw = q('#xk_cnt').value, cnt = num(raw), c = shiftCash(), all = round2(c.hotel + c.ex + c.rs), note = q('#xk_note').value.trim(), diff = round2(cnt - all);
+      const raw = q('#xk_cnt').value, cnt = num(raw), c = shiftCash(), all = round2(c.hotel + c.ex + c.rs + c.br), note = q('#xk_note').value.trim(), diff = round2(cnt - all);
       if (raw === '' || !Number.isFinite(cnt)) return err(['Enter the cash you counted.']);
       if (Math.abs(diff) >= 1 && !note) return err(['The count is ' + birr(Math.abs(diff)) + (diff < 0 ? ' short' : ' over') + '. Say why before you finish.']);
       S.cashCounts.push({ uid: uidNew(), at: t, by: me, expected: all, counted: cnt, diff: diff, note: note, parts: c });

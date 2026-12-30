@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<title>House rules</title><link rel="stylesheet" href="../shared/fonts.css"><link rel="stylesheet" href="style.css"><link rel="icon" href="icon-192.png">
+<style>main{max-width:680px;margin:0 auto;padding:16px}.rtop{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:28px;margin:0}@media print{button{display:none}}</style></head>
+<body><main><div class="rtop"><div><p class="sub" id="hn" data-notr></p><h1 id="t" data-notr></h1></div><button class="btn ghost" id="lang" type="button" data-notr></button></div><div class="card" id="box" style="margin-top:14px"></div><p class="sub" id="ft" data-notr></p></main>
+<script src="../shared/am.js"></script><script src="../shared/i18n.js"></script><script src="common.js"></script><script src="../shared/rules.js"></script>
+<script>
+/* Opens in Amharic on phones set to Amharic; ?l=am or ?l=en chooses. Works offline after the first visit. */
+let D = {}, am = /[?&]l=am/.test(location.search) || (!/[?&]l=en/.test(location.search) && /^am/.test((navigator.languages || [navigator.language])[0] || ''));
+function draw() { document.documentElement.lang = am ? 'am' : 'en'; $('#hn').textContent = D.name || ''; $('#t').textContent = am ? 'የሆቴሉ ደንቦች' : 'House rules'; document.title = $('#t').textContent; $('#lang').textContent = am ? 'English' : 'አማርኛ'; $('#box').innerHTML = HRules.html(D, am); $('#ft').textContent = am ? 'ጥያቄ ካለዎት እንግዳ መቀበያን ይጠይቁ።' : 'Questions? Ask reception.'; }
+$('#lang').addEventListener('click', () => { am = !am; draw(); });
+try { D = JSON.parse(localStorage.getItem('hotel-rules') || '{}') || {}; } catch (e) { D = {}; }
+draw();
+rpc('public_house_rules').then(r => { if (r && r.ok) { D = r; draw(); try { localStorage.setItem('hotel-rules', JSON.stringify(r)); } catch (e) { /* shown anyway */ } } }).catch(() => { /* the usual rules stay on screen */ });
+</script></body></html>

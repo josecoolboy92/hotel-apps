@@ -40,15 +40,18 @@
   function moneyIn() {
     const out = [];
     ((REC_DATA || {}).bookings || []).forEach(b => (b.payments || []).forEach(p => { if (p && p.at && p.amount) out.push({ at: D(p.at), got: p.got ? D(p.got) : null, amt: Number(p.amount), m: p.method || 'cash', bank: p.bank || '', acct: p.account, tacct: p.tacct, rtgs: p.rtgs, ref: p.ref || '', who: p.who || '', room: b.roomNo, name: guest(b), rc: !!p.receipt, id: p.id || '' }); }));
+    const br = window.HBar && REC_DATA && REC_DATA.bar ? HBar.live(HBar.norm(REC_DATA.bar)) : [];
+    br.forEach(s => { const p = s.paid; if (p) out.push({ at: D(p.at), got: p.got ? D(p.got) : null, amt: HBar.take(s), m: p.how, bank: p.bank || '', acct: p.account, tacct: p.tacct, ref: p.ref || '', who: p.by || '', room: s.room, name: s.guest, rc: !!s.receipt, id: s.rno || '', what: HBar.what(s) }); });
     return out.sort((a, b) => b.at - a.at);
   }
-  const FL = [['all', 'All', () => true], ['cash', 'Cash', x => x.m === 'cash'], ['cbe', 'CBE', x => x.m === 'bank' && x.bank === CBE], ['bank', 'Other banks', x => x.m === 'bank' && x.bank !== CBE], ['tele', 'Telebirr', x => x.m === 'telebirr']];
-  const howIn = x => x.m === 'cash' ? 'Cash' : x.m === 'telebirr' ? (x.tacct === 'second' ? 'Telebirr, second account' : 'Telebirr, first account') : (x.bank === CBE ? 'CBE' : x.bank || 'Bank') + (x.rtgs ? ', RTGS' : '') + (x.acct === 'second' ? ', second account' : ', first account');
+  const FL = [['all', 'All', () => true], ['cash', 'Cash', x => x.m === 'cash'], ['cbe1', 'CBE account 1', x => x.m === 'bank' && x.acct !== 'second'], ['cbe2', 'CBE account 2', x => x.m === 'bank' && x.acct === 'second'], ['tele', 'Telebirr', x => x.m === 'telebirr'], ['rc', 'With a VAT receipt', x => x.rc], ['norc', 'Without a receipt', x => !x.rc]];
+  const howIn = x => x.m === 'cash' ? 'Cash' : x.m === 'telebirr' ? (x.tacct === 'second' ? 'Telebirr, second account' : 'Telebirr, first account') : 'CBE account ' + (x.acct === 'second' ? 2 : 1);
   function inRow(x, dayToo) {
     const lag = x.got ? Math.round((x.at - x.got) / 60000) : 0, g = x.got || x.at;
-    return '<div class="mgin"><span class="mgt"><b>' + fmtTime(g) + '</b><small>' + ethClock(g) + '</small></span><span class="mgw"><b>' + esc(howIn(x)) + '</b><small>Room ' + esc(rl(x.room)) + ', ' + esc(x.name) + '</small>' + (dayToo ? '<small>' + bothDays(x.at) + '</small>' : '') +
+    return '<div class="mgin"><span class="mgt"><b>' + fmtTime(g) + '</b><small>' + ethClock(g) + '</small></span><span class="mgw"><b>' + esc(howIn(x)) + '</b><small>Room ' + esc(rl(x.room)) + ', ' + esc(x.name) + '</small>' + (x.what ? '<small>' + esc(x.what) + '</small>' : '') + (x.m === 'bank' && x.bank ? '<small>From ' + esc(x.bank) + (x.rtgs ? ', RTGS' : '') + '</small>' : '') + (x.rc ? '<small>With a VAT receipt</small>' : '') + (dayToo ? '<small>' + bothDays(x.at) + '</small>' : '') +
       (x.ref ? '<small>Reference: ' + esc(x.ref) + '</small>' : '') + (x.got ? '<small>Written at ' + fmtTime(x.at) + '</small>' : '') + (lag >= 60 ? '<small class="warnt">Written ' + (lag >= 120 ? Math.floor(lag / 60) + ' hours' : lag + ' minutes') + ' after the money came</small>' : '') + (x.who ? '<small>Entered by ' + esc(x.who) + '</small>' : '') + '</span><b class="mga' + (x.amt < 0 ? ' out' : '') + '">' + birr(x.amt) + '</b></div>';
   }
+  const sumRow = (f, W) => { const R = W.filter(f[2]), z = R[0]; return '<tr><td>' + f[1] + '<small class="sub" style="display:block">' + (z ? 'Last entry at ' + fmtTime(z.at) : 'No entry') + '</small></td><td>' + birr(R.reduce((s, x) => s + x.amt, 0)) + '</td></tr>'; };
   function inList(t) {
     const F = FL.find(f => f[0] === M.how) || FL[0], all = moneyIn().filter(F[2]);
     if (M.q.trim()) {
@@ -58,7 +61,7 @@
     }
     const d = E.day(M.day) || dayStart(t), L = all.filter(x => sameDay(x.at, d)), W = moneyIn().filter(x => sameDay(x.at, d)), isT = sameDay(d, t);
     let h = '<div class="mgday"><button class="btn ghost" data-mg="day" data-n="-1" aria-label="Day before">‹</button><b>' + (isT ? 'Today' : WD[d.getUTCDay()]) + '<small>' + bothDays(d) + '</small></b><button class="btn ghost" data-mg="day" data-n="1" aria-label="Day after"' + (isT ? ' disabled' : '') + '>›</button></div>';
-    h += '<div class="card"><table class="bill">' + FL.slice(1).map(f => { const R = W.filter(f[2]), z = R[0]; return '<tr><td>' + f[1] + '<small class="sub" style="display:block">' + (z ? 'Last entry at ' + fmtTime(z.at) : 'No entry') + '</small></td><td>' + birr(R.reduce((s, x) => s + x.amt, 0)) + '</td></tr>'; }).join('') + '<tr class="sumrow"><td>Total</td><td>' + birr(W.reduce((s, x) => s + x.amt, 0)) + '</td></tr></table></div>';
+    h += '<div class="card"><table class="bill">' + FL.slice(1, 5).map(f => sumRow(f, W)).join('') + '<tr class="sumrow"><td>Total</td><td>' + birr(W.reduce((s, x) => s + x.amt, 0)) + '</td></tr>' + FL.slice(5).map(f => sumRow(f, W)).join('') + '</table></div>';
     return h + (L.length ? '<div class="card">' + L.map(x => inRow(x)).join('') + '</div>' : '<p class="note plain top0">No money was written down on this day.</p>');
   }
 
@@ -88,6 +91,7 @@
   /* ---------- Items running out ---------- */
   function stock() {
     const out = []; if (STORE && STORE.moves.length) STORE.items.forEach(i => { if (!(i.min > 0)) return; const r = i.qty / i.min; if (r < 1.25) out.push({ name: i.name, cat: (STORE_CATS.find(c => c[0] === i.cat) || ['', 'Other'])[1], qty: i.qty, unit: i.unit, min: i.min, lvl: i.qty <= 0 ? 0 : r < 1 ? 1 : 2 }); });
+    if (window.HBar && REC_DATA && REC_DATA.bar) HBar.trends(HBar.norm(REC_DATA.bar), now()).forEach(r => { if (r.low) out.push({ name: HBar.label(r.x), cat: 'Drinks and packages', qty: r.left, unit: 'pieces', min: r.x.min, lvl: r.left <= 0 ? 0 : 1 }); });
     if (!isFin() && S.slippers && S.slippers.log && (S.slippers.log.length || S.slippers.stock) && S.slippers.stock < S.slippers.min) out.push({ name: 'Slippers for the rooms', cat: 'Room items', qty: S.slippers.stock, unit: 'pairs', min: S.slippers.min, lvl: S.slippers.stock <= 0 ? 0 : 1 });
     return out.sort((a, b) => a.lvl - b.lvl || a.qty / a.min - b.qty / b.min);
   }
@@ -113,6 +117,7 @@
     const un = (S.rcpts || []).filter(p => !p.reviewed_by).length; if (un) add('warn', plural(un, 'receipt photo is', 'receipt photos are') + ' not checked yet.', 'rcpt');
     (R.waivers || []).filter(x => x.status === 'waiting').forEach(x => add('warn', 'Room ' + rl(x.roomNo) + ': a waiver or pay later of ' + birr(x.amount) + ' waits for a yes in the Reception app.', ''));
     (R.discounts || []).filter(x => x.status === 'waiting').forEach(x => add('warn', 'Room ' + rl(x.roomNo) + ': a discount of ' + birr(x.amount) + ' waits for a yes in the Reception app.', ''));
+    const ni = (R.incidents || []).filter(x => !x.closed && !x.false).length, bw = (R.blacklist || []).filter(x => x.st === 'wait').length; if (ni) add('bad', plural(ni, 'incident is', 'incidents are') + ' open. See them in the Reception app: Services, Safety.', ''); if (bw) add('warn', plural(bw, 'guest waits', 'guests wait') + ' for a decision on the blacklist, in the Reception app.', '');
     (R.cashCounts || []).filter(c => Math.abs(c.diff || 0) >= 1 && t - D(c.at) < 7 * 864e5).slice(-5).forEach(c => add(c.diff < 0 ? 'bad' : 'warn', 'Cash count by ' + c.by + ' on ' + ethShort(D(c.at)) + ' was ' + birr(Math.abs(c.diff)) + (c.diff < 0 ? ' short.' : ' over.'), 'in'));
     if (!isFin()) {
       attention(t, isOwner()).filter(x => x.area === 'bills' || x.area === 'staff').forEach(x => add(x.lvl, x.text, x.area));
@@ -151,14 +156,14 @@
   /* ---------- The tab itself ---------- */
   function view() {
     const t = now(), A = late(dues(t), t).length, st = stock().filter(x => x.lvl < 2).length, un = (S.rcpts || []).filter(p => !p.reviewed_by).length;
-    const T = [['now', 'Attention', 0], ['due', 'To collect', A], ['in', 'Cash and transfers', 0], ['rcpt', 'Receipts', un], ['stock', 'Running out', st]].concat(mayDo('telegram') ? [['tg', 'Telegram times', 0]] : []);
+    const T = [['now', 'Attention', 0], ['due', 'To collect', A], ['in', 'Cash and transfers', 0], ['rcpt', 'Receipts', un], ['stock', 'Running out', st], ['bar', 'Drinks and packages', 0]].concat(mayDo('telegram') ? [['tg', 'Telegram times', 0]] : []);
     if (!T.some(x => x[0] === M.v)) M.v = 'now';
     let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Manage</h2><div class="seg seg4 dseg" role="group" aria-label="Manage">' + T.map(x => '<label><input type="radio" name="mg_v" value="' + x[0] + '"' + (M.v === x[0] ? ' checked' : '') + '><span><i style="font-style:normal">' + x[1] + '</i>' + (x[2] ? ' <i class="cnt">' + x[2] + '</i>' : '') + '</span></label>').join('') + '</div>';
     if (!REC_DATA && M.v !== 'rcpt' && M.v !== 'stock' && M.v !== 'tg') h += '<p class="note plain top0">The reception records are loading. If this stays, check the internet.</p>';
     const box = (id, v) => '<input id="' + id + '" type="search" autocomplete="off" value="' + esc(v) + '" placeholder="' + esc(I18N.t(ph())) + '" aria-label="' + esc(I18N.t(ph())) + '"' + (M.mode === 'price' ? ' inputmode="decimal"' : '') + ' class="mgq">' + modes('mg_mode');
     if (M.v === 'due') h += box('mg_cq', M.cq) + '<div id="mg_list">' + dueList(t) + '</div>';
     else if (M.v === 'in') h += '<div class="lbls">' + FL.map(f => '<label><input type="radio" name="mg_how" value="' + f[0] + '"' + (M.how === f[0] ? ' checked' : '') + '><span>' + f[1] + '</span></label>').join('') + '</div>' + box('mg_q', M.q) + '<div id="mg_list">' + inList(t) + '</div>';
-    else if (M.v === 'rcpt') h += rcView(); else if (M.v === 'stock') h += stView(); else if (M.v === 'tg') h += tgView(); else h += nowView(t);
+    else if (M.v === 'rcpt') h += rcView(); else if (M.v === 'stock') h += stView(); else if (M.v === 'bar') h += HMore.drinks(); else if (M.v === 'tg') h += tgView(); else h += nowView(t);
     return h;
   }
   const relist = () => { const el = q('#mg_list'); if (el) el.innerHTML = M.v === 'due' ? dueList(now()) : inList(now()); };

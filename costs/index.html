@@ -1396,9 +1396,9 @@ function appFor(id) { return id === 'fm' ? 'finance' : id === 'sk' ? 'store' : '
    For the store keeper the store list is their own saved data; for everyone else it is read and changed safely
    from the server, like the reception data. The same for the finance data. */
 let STORE = null, FIN = null, COSTS = null;
-const STORE_CATS = [['linen', 'Linen and laundry'], ['guest', 'Guest supplies'], ['minibar', 'Minibar'], ['repair', 'Plumbing and electrical'], ['tools', 'Handyman tools'], ['fuel', 'Fuel'], ['office', 'Office']];
+const STORE_CATS = [['linen', 'Linen and laundry'], ['beds', 'Mattresses and pillows'], ['guest', 'Guest supplies'], ['minibar', 'Minibar'], ['repair', 'Plumbing and electrical'], ['tools', 'Handyman tools'], ['fuel', 'Fuel'], ['office', 'Office']];
 const STORE_ITEMS0 = [
-  ['linen', 'Towels', 'pieces', 40], ['linen', 'Bed sheets', 'pieces', 40], ['linen', 'Duvets', 'pieces', 10], ['linen', 'Comforters', 'pieces', 6], ['linen', 'Pillows', 'pieces', 10],
+  ['linen', 'Towels', 'pieces', 40], ['linen', 'Comforters', 'pieces', 6], ['beds', 'Pillows', 'pieces', 10],
   ['linen', 'Pillow covers', 'pieces', 40], ['linen', 'Bed covers', 'pieces', 10], ['linen', 'Table cloths', 'pieces', 6], ['linen', 'Extra linen sets', 'sets', 6],
   ['guest', 'Soap', 'pieces', 50], ['guest', 'Shampoo', 'bottles', 30], ['guest', 'Toilet paper', 'rolls', 60], ['guest', 'Slippers', 'pairs', 20],
   ['minibar', 'Water bottles', 'bottles', 48], ['minibar', 'Soft drinks', 'bottles', 48], ['minibar', 'Minibar snacks', 'pieces', 30],
@@ -1406,10 +1406,15 @@ const STORE_ITEMS0 = [
   ['tools', 'Handyman tools', 'sets', 1], ['fuel', 'Benzene for the generator', 'litres', 40],
   ['office', 'Printer cartridges', 'pieces', 1], ['office', 'Printer ink', 'bottles', 2], ['office', 'Receipt books', 'books', 5]
 ];
+/* Bedding by bed size: twin rooms have two single beds, standard, small and balcony rooms a queen bed, suites a king bed */
+const BEDS = [['s', 'single', 'twin rooms'], ['q', 'queen', 'queen rooms'], ['k', 'king', 'suites']];
+const SIZED = [['linen', 'sheet', 'Bed sheets', [20, 24, 4]], ['linen', 'duvet', 'Duvets', [6, 6, 1]], ['linen', 'dcover', 'Duvet covers', [10, 12, 2]], ['linen', 'prot', 'Mattress protectors', [6, 6, 1]], ['beds', 'matt', 'Mattresses', [2, 2, 1]]];
+function sizedItems() { return SIZED.reduce((a, x) => a.concat(BEDS.map((b, i) => ({ id: 'Z-' + x[1] + '-' + b[0], cat: x[0], name: x[2] + ', ' + b[1], unit: 'pieces', min: x[3][i], qty: 0, dirty: 0, laundry: 0 }))), []); }
+function bedCount() { const n = { s: 0, q: 0, k: 0 }; ((REC_DATA && REC_DATA.rooms) || ROOMS).forEach(r => { if (/^twin/.test(r.type)) n.s += 2; else if (/^suite/.test(r.type)) n.k += 1; else n.q += 1; }); return n; }
 function freshStore() {
-  return { items: STORE_ITEMS0.map((x, i) => ({ id: 'T-' + pad4(i + 1), cat: x[0], name: x[1], unit: x[2], min: x[3], qty: 0, dirty: 0, laundry: 0 })), moves: [], log: [], seq: { T: STORE_ITEMS0.length, M: 0 } };
+  return { items: STORE_ITEMS0.map((x, i) => ({ id: 'T-' + pad4(i + 1), cat: x[0], name: x[1], unit: x[2], min: x[3], qty: 0, dirty: 0, laundry: 0 })).concat(sizedItems()), sized: 1, moves: [], log: [], seq: { T: STORE_ITEMS0.length, M: 0 } };
 }
-function normStore(d) { const s = d && Array.isArray(d.items) ? d : freshStore(); s.moves = s.moves || []; s.log = s.log || []; s.seq = s.seq || { T: s.items.length, M: 0 }; return s; }
+function normStore(d) { const s = d && Array.isArray(d.items) ? d : freshStore(); s.moves = s.moves || []; s.log = s.log || []; s.seq = s.seq || { T: s.items.length, M: 0 }; if (!s.sized) { sizedItems().forEach(z => { if (!s.items.some(i => i.id === z.id)) s.items.push(z); }); s.sized = 1; } return s; }
 function freshFin() { return { opening: null, vatPaid: [], costs: [], changes: [], log: [], seq: { V: 0, C: 0, X: 0 } }; }
 function normFin(d) { const f = d && typeof d === 'object' && d.seq ? d : freshFin(); ['vatPaid', 'costs', 'changes', 'log'].forEach(k => { f[k] = f[k] || []; }); return f; }
 /* Change store or finance data: directly when it is this person’s own data, otherwise read, change and save safely */
@@ -1473,6 +1478,7 @@ function viewStore() {
   else if (v === 'linen') {
     const L = STORE.items.filter(i => i.cat === 'linen'), dirty = L.reduce((s, i) => s + i.dirty, 0), out = L.reduce((s, i) => s + i.laundry, 0);
     h += '<div class="row" style="margin-bottom:12px"><button class="btn ghost" data-a="stdirty">Dirty linen collected</button><button class="btn ghost" data-a="stsend"' + (dirty ? '' : ' disabled') + '>Send to laundry</button><button class="btn ghost" data-a="stback"' + (out ? '' : ' disabled') + '>Back from laundry</button></div>' +
+      '<p class="note plain top0">' + (() => { const n = bedCount(); return 'Beds in the hotel now: ' + n.s + ' single (twin rooms), ' + n.q + ' queen, ' + n.k + ' king (suites).'; })() + '</p>' +
       '<div class="card"><h3>Linen</h3><div class="ltable"><div class="lrow lhead"><span>Item</span><span>Clean in store</span><span>Dirty</span><span>At laundry</span></div>' +
       L.map(i => '<div class="lrow' + (i.qty < i.min ? ' lowq' : '') + '"><span>' + esc(i.name) + '</span><span>' + i.qty + '</span><span>' + i.dirty + '</span><span>' + i.laundry + '</span></div>').join('') + '</div>' +
       '<p class="sub" style="margin-top:8px">Dirty: collected from rooms, waiting. At laundry: sent out, not back yet. The laundry bill is entered by the manager under Duties.</p></div>';
@@ -1608,6 +1614,8 @@ function expVat(e) { return e.receipt ? (e.vat != null ? e.vat : vatOf(e.amount)
 function allIncome() {
   const out = [];
   ((REC_DATA && REC_DATA.bookings) || []).forEach(b => (b.payments || []).forEach(p => { if (p && p.at) out.push({ at: new Date(p.at), amount: Number(p.amount) || 0, method: p.method || 'cash', receipt: !!p.receipt, p: p, room: b.roomNo, guest: b.guest }); }));
+  /* drinks and packages sold with a receipt count for VAT; the ones without stay on their own list */
+  if (window.HBar && REC_DATA && REC_DATA.bar) HBar.live(HBar.norm(REC_DATA.bar)).forEach(s => { if (s.paid && s.receipt) out.push({ at: HBar.D(s.paid.at), amount: HBar.take(s), method: s.paid.how || 'cash', receipt: true, p: { account: s.paid.account, tacct: s.paid.tacct, bank: s.paid.bank, amount: HBar.take(s) }, room: s.room, guest: { first: s.guest || '', father: '', grand: '' }, side: 'bar' }); });
   return out;
 }
 /* Periods: Ethiopian month, three months, or the fiscal year (Hamle to Sene) */
@@ -1662,8 +1670,8 @@ function viewFinance() {
   if (v === 'books') return h + window.HBooks.view(perBar, P);
   if (v === 'stmt') {
     const s = statement(P.a, P.b);
-    h += perBar + '<div class="card"><h3>Money in</h3>' + line('Room sales with a receipt', s.withR) + line('Room sales without a receipt', s.withoutR) + line('VAT collected (15%, inside the sales with a receipt)', -s.vatIn || 0, 'minus') + line('Income without VAT', s.net, 'tot') + '</div>' +
-      '<div class="card"><h3>Money out</h3>' + Object.keys(s.groups).sort((a, b) => s.groups[b] - s.groups[a]).map(g => line(esc(gname(g)), s.groups[g])).join('') + line('VAT paid on purchases with a receipt', -s.vatOut || 0, 'minus') + line('Costs without VAT', s.netSpent, 'tot') + '</div>' +
+    h += perBar + '<div class="card"><h3>Money in</h3>' + line('Sales with a receipt (rooms, minibar, decoration)', s.withR) + line('Room sales without a receipt', s.withoutR) + line('VAT collected (15%, inside the sales with a receipt)', -s.vatIn || 0, 'minus') + line('Income without VAT', s.net, 'tot') + '</div>' +
+      (window.HMore ? HMore.apartNote(P.a, P.b) : '') + '<div class="card"><h3>Money out</h3>' + Object.keys(s.groups).sort((a, b) => s.groups[b] - s.groups[a]).map(g => line(esc(gname(g)), s.groups[g])).join('') + line('VAT paid on purchases with a receipt', -s.vatOut || 0, 'minus') + line('Costs without VAT', s.netSpent, 'tot') + '</div>' +
       '<div class="card"><h3>Result</h3>' + line(s.profit >= 0 ? 'Profit' : 'Loss', s.profit, 'tot ' + (s.profit >= 0 ? 'pos' : 'neg')) + line('VAT to pay for this period', s.vatDue) + '</div>' +
       '<div class="stack"><button class="btn ghost" data-a="fcost">Add a cost with a receipt</button></div>';
   } else if (v === 'vat') {
@@ -1840,7 +1848,7 @@ function costsDrills() {
       { title: 'A delivery arrives', setup() { this.q = it('Water bottles').qty; }, text() { return 'The supplier just delivered 48 water bottles.'; }, check() { return it('Water bottles').qty >= this.q + 48; }, hint: 'Tap “Received”, choose Water bottles, enter 48 and the supplier’s name.' },
       { title: 'Housekeeping needs soap', setup() { this.q = it('Soap').qty; if (this.q < 10) it('Soap').qty = this.q = 30; render(); }, text() { return 'Housekeeping asks for 10 pieces of soap for the rooms.'; }, check() { return it('Soap').qty <= this.q - 10; }, hint: 'Tap “Given out”, choose Soap, enter 10 and write Housekeeping.' },
       { title: 'Dirty linen', setup() { this.d = it('Towels').dirty; }, text() { return 'The cleaner brings 15 dirty towels from the rooms.'; }, check() { return it('Towels').dirty >= this.d + 15; }, hint: 'Open “Linen and laundry”, tap “Dirty linen collected” and enter 15 for towels.' },
-      { title: 'Laundry is back', setup() { const x = it('Bed sheets'); if (x.laundry < 6) { x.laundry = 6; render(); } this.l = x.laundry; }, text() { return 'The laundry returned 6 clean bed sheets.'; }, check() { return it('Bed sheets').laundry <= this.l - 6; }, hint: 'Open “Linen and laundry”, tap “Back from laundry” and enter 6 for bed sheets.' },
+      { title: 'Laundry is back', setup() { const x = it('Bed sheets, queen'); if (x.laundry < 6) { x.laundry = 6; render(); } this.l = x.laundry; }, text() { return 'The laundry returned 6 clean bed sheets.'; }, check() { return it('Bed sheets, queen').laundry <= this.l - 6; }, hint: 'Open “Linen and laundry”, tap “Back from laundry” and enter 6 for bed sheets.' },
       { title: 'Stock count', text() { return 'You counted the toilet paper in the store: there are exactly 37 rolls.'; }, check() { return it('Toilet paper').qty === 37; }, hint: 'Open “All items”, tap Toilet paper and type 37 in “Counted in the store today”.' }
     ];
   }
@@ -3052,7 +3060,9 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="site-admin.js"></script>
 <script src="plus.js"></script>
 <script src="plus2.js"></script>
+<script src="../shared/bar.js"></script>
 <script src="manage.js"></script>
+<script src="more.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>
