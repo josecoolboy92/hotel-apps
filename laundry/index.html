@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://eyfzimqzvvoijemoabdi.supabase.co; manifest-src 'self'; worker-src 'self'">
 <title>Laundry Manager</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -33,7 +33,8 @@ a{color:var(--ac)}
 .ib{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .ib svg{width:22px;height:22px}
 #bar{max-width:760px;margin:10px auto 0;padding:0 14px}
-main{max-width:760px;margin:0 auto;padding:12px 14px calc(96px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:12px 14px calc(96px + env(safe-area-inset-bottom) + var(--room,0px))}
+body.kb nav#nav{visibility:hidden}body.kb #toast{bottom:14px}
 h1{font:700 24px/1.15 "Barlow Semi Condensed",Barlow,sans-serif;margin:6px 0 12px}
 h2{font:700 19px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;margin:18px 0 8px}
 h3{font:600 16px/1.3 Barlow,sans-serif;margin:14px 0 6px}
@@ -178,6 +179,7 @@ html[lang=am] nav#nav button{font-size:10px}
 #sheet{position:fixed;inset:0;z-index:40;background:rgba(10,16,24,.55);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 #sheet[hidden]{display:none}
 #sheet .in{background:var(--card);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+#sheet .in.still{animation:none}
 @keyframes up{from{transform:translateY(40px)}to{transform:none}}
 #sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 #sheet .hd h2{flex:1;margin:0}
@@ -193,7 +195,17 @@ html[lang=am] nav#nav button{font-size:10px}
 .acc button{min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;padding:6px}
 .acc button[aria-pressed=true]{border-color:var(--ac);background:var(--ac2);color:var(--ac)}
 .kbd{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--bg);padding:1px 6px;border-radius:6px}
-.datee{display:block;font-size:12.5px;color:var(--sub);margin-top:4px;font-weight:500}
+.datee{display:block;font-size:13px;color:var(--sub);margin-top:6px;font-weight:500;line-height:1.35}.datee b{display:block;font-size:16px;color:var(--ink);font-weight:700}.datee span{display:block}
+.g2>.f:has(.dstep){grid-column:1/-1}
+.tk .duel{margin-top:5px;font-size:15px;font-weight:700}.tk .duel.late{color:var(--bad)}
+.tile small.due{white-space:normal;overflow:visible;font-size:13.5px;line-height:1.25;font-weight:700;color:var(--ink);margin:2px 0}.tile small.due.down{color:var(--bad)}
+/* names and items to tap while typing: one row under the box */
+.sug{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none;overscroll-behavior-x:contain}.sug::-webkit-scrollbar{display:none}
+.sug button{flex:0 0 auto;min-height:46px;max-width:210px;padding:4px 14px;border:1.5px solid var(--ac);border-radius:12px;background:var(--ac2);color:var(--ink);cursor:pointer;text-align:left;line-height:1.2;touch-action:manipulation}
+.sug b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sug small{display:block;font-size:12px;color:var(--sub)}
+.iitem>.sug{grid-column:1/-1;margin-top:0;min-width:0}
+.pmx{margin-top:8px}.pmx select{margin-top:8px}.seg.pm button{min-height:46px;font-size:14px}
+.panel .seg{background:var(--card)}.panel .seg button[aria-pressed=true],.seg.pm button[aria-pressed=true]{background:var(--ac);color:var(--on)}
 .iitem{display:grid;grid-template-columns:1fr 64px 86px 40px;gap:6px;margin-top:10px;align-items:center;padding-top:8px;border-top:1px dashed var(--line)}
 .iitem>[data-f=d]{grid-column:1/-1}
 .iitem>select[data-f=k]{min-width:0}

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.6.0';
+  const VERSION = '2.7.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -274,17 +274,27 @@
     if (saveFail) h += '<div class="note bad" style="margin:6px 0 0">' + esc(tr('This phone’s storage is full. Changes may not be kept.')) + '</div>';
     $('#bar').innerHTML = h;
   }
-  function render() {
+  /* What is typed or chosen in an open box (amount, how it was paid, pieces, note) survives a redraw of the same box. */
+  function keepPanel(draw) {
+    const old = {}; $$('.panel[data-pk]').forEach(p => { const v = old[p.dataset.pk] = {}; p.querySelectorAll('input[id],select[id]').forEach(x => { v[x.id] = x.value; }); });
+    draw();
+    $$('.panel[data-pk]').forEach(p => { const v = old[p.dataset.pk]; if (!v) return;
+      p.querySelectorAll('input[id],select[id]').forEach(x => { if (v[x.id] === undefined) return; x.value = v[x.id]; if (x.type === 'date') { const l = x.closest('label'), s = l && l.querySelector('[data-et-for]'); if (s) s.innerHTML = dateHtml(x.value); } });
+      p.querySelectorAll('[data-pmx]').forEach(x => pmPut(x.dataset.pmx, v[x.dataset.pmx + 'y'], v[x.dataset.pmx + 'b'])); });
+  }
+  let lastTab = null;
+  function render() { keepPanel(render0); }
+  function render0() {
     if (!AUTH) return renderLogin();
     $('#top').hidden = false; $('#nav').hidden = false;
     $('#who').textContent = (isAdmin() ? tr('Admin') : shopName(myStore())) + (AUTH.name && !isAdmin() && AUTH.name !== shopName(myStore()) ? ' · ' + AUTH.name : '');
     $('#langTxt').textContent = I18N.lang === 'am' ? 'EN' : 'አማ';
     renderNav(); renderBar(); pill();
     const V = { carpet: vCarpet, cust: vCust, new: vNew, list: vList, cal: vCal, stock: vStock, cash: vCash, prices: vPrices, more: vMore };
-    const app = $('#app'); app.innerHTML = '<div class="fade">' + (V[tab] || vNew)() + '</div>';
+    const app = $('#app'); app.innerHTML = '<div' + (lastTab === tab ? '' : ' class="fade"') + '>' + (V[tab] || vNew)() + '</div>'; lastTab = tab;
     if (tab === 'new') { updTotal(); noHint(); }
     if (tab === 'list') renderListBody();
-    renderSheet();
+    renderSheet0();
   }
   function softRender() {
     if (!AUTH) return;
@@ -296,14 +306,22 @@
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
   /* how far a date is from today, in words: today, tomorrow, in 3 days, yesterday, 2 days ago */
   const relDay = v => { if (!/^\d{4}-\d\d-\d\d$/.test(v || '')) return ''; const n = Math.round((Date.parse(v + 'T12:00') - Date.parse(today() + 'T12:00')) / 864e5);
-    return n === 0 ? tr('today') : n === 1 ? tr('tomorrow') : n === -1 ? tr('yesterday') : n > 1 ? tr('in') + ' ' + n + ' ' + tr('days') : -n + ' ' + tr('days ago'); };
-  const dateText = v => v ? D8.etText(v, true) + ' · ' + D8.euText(v, true) + ' · ' + relDay(v) : '';
+    return n === 0 ? tr('today') : n === 1 ? tr('tomorrow') : n === -1 ? tr('yesterday') : I18N.lang === 'am' ? 'ከ' + Math.abs(n) + ' ቀን ' + (n > 0 ? 'በኋላ' : 'በፊት') : n > 1 ? 'in ' + n + ' days' : -n + ' days ago'; };
+  const dateHtml = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? '<b>' + esc(D8.etText(v, true)) + ' · ' + esc(relDay(v)) + '</b><span>' + esc(D8.euText(v, true)) + '</span>' : '<b>—</b><span>&nbsp;</span>';
   /* a date box with ‹ › to move one day back or forward, so the default date can be changed without opening the calendar */
-  const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><span class="dstep"><button type="button" data-a="dstep" data-v="-1" aria-label="' + esc(tr('One day earlier')) + '">‹</button><input type="date" ' + attr + ' value="' + esc(val || '') + '"><button type="button" data-a="dstep" data-v="1" aria-label="' + esc(tr('One day later')) + '">›</button></span><span class="datee" data-et-for>' + esc(dateText(val)) + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
+  const dateField = (label, attr, val, help) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><span class="dstep"><button type="button" data-a="dstep" data-v="-1" aria-label="' + esc(tr('One day earlier')) + '">‹</button><input type="date" ' + attr + ' value="' + esc(val || '') + '"><button type="button" data-a="dstep" data-v="1" aria-label="' + esc(tr('One day later')) + '">›</button></span><span class="datee" data-et-for>' + dateHtml(val) + '</span>' + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
   const BANKS = ['CBE', 'BOA', 'Awash', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
   const PML = { cash: 'Cash in hand', tele: 'Telebirr', bank: 'Bank' };
-  const pmSel = (id, y, b) => '<div class="g2" style="margin-top:8px"><select id="' + id + 'y" data-pm aria-label="' + esc(tr('Payment method')) + '">' + Object.keys(PML).map(k => '<option value="' + k + '"' + ((y || 'cash') === k ? ' selected' : '') + '>' + esc(tr(PML[k])) + '</option>').join('') + '</select>' +
-    '<select id="' + id + 'b" aria-label="' + esc(tr('Which bank')) + '"' + (y === 'bank' ? '' : ' hidden') + '>' + BANKS.map(k => '<option' + ((b || 'CBE') === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>';
+  /* How it was paid: one tap for cash, Telebirr or CBE; the other banks open a list. The choice is kept when the screen is drawn again. */
+  const pmKey = (y, b) => y === 'tele' ? 'tele' : y === 'bank' ? ((b || 'CBE') === 'CBE' ? 'cbe' : 'bank') : 'cash';
+  const pmSel = (id, y, b) => { const k = pmKey(y, b); return '<div class="pmx" data-pmx="' + id + '"><div class="seg pm" role="group" aria-label="' + esc(tr('Payment method')) + '">' + [['cash', tr('Cash')], ['tele', tr('Telebirr')], ['cbe', 'CBE'], ['bank', tr('Other bank')]].map(o => '<button type="button" data-a="pm" data-v="' + o[0] + '" aria-pressed="' + (k === o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>' +
+    '<input type="hidden" id="' + id + 'y" value="' + esc(y || 'cash') + '"><select id="' + id + 'b" data-pmb aria-label="' + esc(tr('Which bank')) + '"' + (k === 'bank' ? '' : ' hidden') + '>' + BANKS.map(x => '<option' + ((b || 'CBE') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>'; };
+  function pmPut(id, y, b) {
+    const yi = $('#' + id + 'y'), bi = $('#' + id + 'b'); if (!yi || !bi) return;
+    yi.value = y || 'cash'; if (y === 'bank') bi.value = b || 'CBE'; const k = pmKey(yi.value, bi.value); bi.hidden = k !== 'bank';
+    yi.parentNode.querySelectorAll('[data-a=pm]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === k)));
+    const o = id === 'fp' ? F : id === 'cpf' ? CP.form : null; if (o) { o.py = yi.value; o.pb = y === 'bank' ? bi.value : ''; }
+  }
   const pmRead = id => { const y = ($('#' + id + 'y') || {}).value || 'cash', b = ($('#' + id + 'b') || {}).value || ''; return y === 'bank' && b ? { y, b } : { y }; };
   const pmTxt = t => [...new Set((t.pay || []).map(p => tr(PML[p.y] || PML.cash) + (p.y === 'bank' && p.b ? ' ' + p.b : '')))].join(', ');
   /* Every payment is money received. A payment with no method counts as cash in hand; each bank is listed on its own. */
@@ -333,12 +351,12 @@
     if (F.kind === 'open' && !ed) h += '<label class="f"><span class="l">' + esc(tr('Where are they now?')) + '</span><select data-k="st"><option value="wash"' + (F.st !== 'ready' ? ' selected' : '') + '>' + esc(tr('At wash')) + '</option><option value="ready"' + (F.st === 'ready' ? ' selected' : '') + '>' + esc(tr('Ready in the shop')) + '</option></select></label>';
     if (myStore() == null) h += '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-k="s"' + (ed ? ' disabled' : ''), F.s) + '</label>';
     h += '<label class="f"><span class="l">' + esc(tr('Ticket number')) + '</span><input id="fno" data-k="no" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="1234" value="' + esc(F.no) + '"><div class="hint" id="noHint" aria-live="polite"></div></label>';
-    h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-k="c" autocomplete="off" maxlength="60" list="cnl" value="' + esc(F.c) + '"></label>' +
-      '<label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-k="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="09…" value="' + esc(F.ph) + '"></label></div><div class="hint info" id="phHint">' + (ph && !ed ? esc(tr('Returning customer')) + ': <b>' + esc(ph.last.c || '—') + '</b> · ' + ph.M.length + ' ' + esc(tr('tickets')) : '') + '</div>' + (ed ? '' : '<datalist id="cnl">' + book().slice().sort((a, b) => b.last - a.last).slice(0, 400).filter(c => c.name).map(c => '<option value="' + esc(c.name) + '">' + (c.ph ? esc(c.ph) : '') + '</option>').join('') + '</datalist>');
+    h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-k="c" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60" value="' + esc(F.c) + '"></label>' +
+      '<label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-k="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="09…" value="' + esc(F.ph) + '"></label></div><div class="sug" id="cnSug" hidden></div><div class="hint info" id="phHint">' + (ph && !ed ? esc(tr('Returning customer')) + ': <b>' + esc(ph.last.c || '—') + '</b> · ' + ph.M.length + ' ' + esc(tr('tickets')) : '') + '</div>';
     h += '<h3>' + esc(tr('Clothes')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('How to enter the clothes')) + '"><button type="button" data-a="mode" data-v="count" aria-pressed="' + (F.mode === 'count') + '">' + esc(tr('Total only')) + '</button><button type="button" data-a="mode" data-v="items" aria-pressed="' + (F.mode === 'items') + '">' + esc(tr('Item by item')) + '</button></div>';
     if (F.mode === 'count') h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Number of clothes')) + '</span><input data-k="bq" inputmode="numeric" autocomplete="off" value="' + esc(F.bq) + '"></label><label class="f"><span class="l">' + esc(tr('Total price')) + '</span><input data-k="ba" inputmode="decimal" autocomplete="off" value="' + esc(F.ba) + '"></label></div>';
     else {
-      h += '<datalist id="prl">' + PR.map(p => '<option value="' + esc(p.name) + '">').join('') + '</datalist>' + F.it.map((x, i) => '<div class="iitem"><input data-i="' + i + '" data-f="d" list="prl" autocomplete="off" placeholder="' + esc(tr('Shirt, suit…')) + '" aria-label="' + esc(tr('Item')) + '" value="' + esc(x.d) + '"><select data-i="' + i + '" data-f="k" aria-label="' + esc(tr('Service')) + '">' + Object.keys(SVC).map(k => '<option value="' + k + '"' + ((x.k || 'w') === k ? ' selected' : '') + '>' + esc(svcName(k)) + '</option>').join('') + '</select><input data-i="' + i + '" data-f="q" inputmode="numeric" aria-label="' + esc(tr('How many')) + '" value="' + esc(x.q) + '"><input data-i="' + i + '" data-f="p" inputmode="decimal" aria-label="' + esc(tr('Price each')) + '" placeholder="' + esc(tr('Price')) + '" value="' + esc(x.p) + '"><button type="button" data-a="rmrow" data-i="' + i + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>').join('') +
+      h += F.it.map((x, i) => '<div class="iitem"><input data-i="' + i + '" data-f="d" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" placeholder="' + esc(tr('Shirt, suit…')) + '" aria-label="' + esc(tr('Item')) + '" value="' + esc(x.d) + '"><div class="sug" id="itSug' + i + '" hidden></div><select data-i="' + i + '" data-f="k" aria-label="' + esc(tr('Service')) + '">' + Object.keys(SVC).map(k => '<option value="' + k + '"' + ((x.k || 'w') === k ? ' selected' : '') + '>' + esc(svcName(k)) + '</option>').join('') + '</select><input data-i="' + i + '" data-f="q" inputmode="numeric" aria-label="' + esc(tr('How many')) + '" value="' + esc(x.q) + '"><input data-i="' + i + '" data-f="p" inputmode="decimal" aria-label="' + esc(tr('Price each')) + '" placeholder="' + esc(tr('Price')) + '" value="' + esc(x.p) + '"><button type="button" data-a="rmrow" data-i="' + i + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>').join('') +
         '<button class="btn ghost sm" type="button" data-a="addrow" style="margin-top:8px">+ ' + esc(tr('Add item')) + '</button>' + (PR.length ? '' : '<p class="sub">' + esc(tr('Tip: add your prices in the Prices tab, then the price fills in by itself.')) + '</p>');
     }
     h += '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
@@ -502,7 +520,7 @@
   function whenHtml(key) {
     const w = WH[key];
     if (!w || !w.edit) return '<div class="when">🕒 <span class="grow">' + esc(tr('Time of this move')) + ': <b>' + (w ? esc(whenLabel(whenRead(key).err ? { t: Date.now() } : whenRead(key))) : esc(tr('now')) + ' · ' + esc(short(today())) + ' ' + hhmm(Date.now())) + '</b></span><button type="button" class="btn ghost sm" data-a="wedit" data-k="' + esc(key) + '">' + esc(tr('Change')) + '</button></div>';
-    return '<div class="when open"><div class="g2"><label class="f"><span class="l">' + esc(tr('Day')) + '</span><input type="date" data-w="d" data-k="' + esc(key) + '" value="' + esc(w.d) + '" max="' + today() + '"><span class="datee" data-et-for>' + esc(D8.etText(w.d, true)) + '</span></label>' +
+    return '<div class="when open"><div class="g2">' + dateField('Day', 'data-w="d" data-k="' + esc(key) + '" max="' + today() + '"', w.d) +
       '<label class="f"><span class="l">' + esc(tr('Time')) + '</span><select data-w="mode" data-k="' + esc(key) + '"><option value="exact"' + (w.mode !== 'range' ? ' selected' : '') + '>' + esc(tr('Exact time')) + '</option><option value="range"' + (w.mode === 'range' ? ' selected' : '') + '>' + esc(tr('Not sure: a time range')) + '</option></select></label></div>' +
       (w.mode === 'range' ? '<div class="g2"><label class="f"><span class="l">' + esc(tr('From')) + '</span><input type="time" data-w="a" data-k="' + esc(key) + '" value="' + esc(w.a) + '"></label><label class="f"><span class="l">' + esc(tr('To')) + '</span><input type="time" data-w="b" data-k="' + esc(key) + '" value="' + esc(w.b) + '"></label></div>'
         : '<label class="f"><span class="l">' + esc(tr('Exact time')) + '</span><input type="time" data-w="t" data-k="' + esc(key) + '" value="' + esc(w.t) + '"></label>') +
@@ -545,10 +563,11 @@
     }
     const items = t.bulk ? pcs(t) + ' ' + tr('clothes (total)') : (t.it || []).map(i => i.q + '× ' + i.d + (i.k && i.k !== 'w' ? ' (' + svcName(i.k) + ')' : '')).join(', ');
     let panel = '';
-    if (open) panel = '<div class="panel">' + panelHtml(t) + '</div>';
+    if (open) panel = '<div class="panel" data-pk="' + esc(t.id + ':' + L.panel) + '">' + panelHtml(t) + '</div>';
     return '<article class="tk ' + s + '" id="t-' + esc(t.id) + '"><div class="hd"><div class="grow"><span class="no">#' + esc(t.no) + '</span> ' + (t.star ? '⭐ ' : '') + (t.sv ? '<span class="tag xp">' + (t.sv === 'same' ? '⚡ ' + esc(tr('Same day')) : '🌅 ' + esc(tr('Next morning'))) + '</span> ' : '') + (myStore() == null ? '<span class="sub">· ' + esc(shopName(t.s)) + '</span>' : '') + '</div><span class="tag t-' + s + '">' + esc(tr(LB[s])) + '</span></div>' +
       '<div class="meta">' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.ph ? ' · <a href="tel:' + esc(String(t.ph).replace(/[^\d+]/g, '')) + '">' + esc(t.ph) + '</a>' : '') + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + ' · ' + esc(tr('in')) + ' ' + esc(short(ymdOf(t.tin))) +
-      (dk && !t.tout ? ' · <span' + (late ? ' style="color:var(--bad);font-weight:600"' : '') + '>' + esc(tr('due')) + ' ' + esc(both(dk)) + '</span>' : '') + (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.part && !t.twash ? ' · <b style="color:#B45309">' + t.part.back + '/' + t.part.of + ' ' + esc(tr('pcs back')) + ' · ' + esc(tr('rest due')) + ' ' + esc(short(t.part.due)) + '</b>' : '') + (t.rw ? ' · <b style="color:var(--ac)">' + (t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + esc(tr('pcs back for rewash')) : esc(tr('all back for rewash'))) + '</b>' + (t.rw.note ? ' · ' + U(t.rw.note) : '') : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
+      (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.part && !t.twash ? ' · <b style="color:#B45309">' + t.part.back + '/' + t.part.of + ' ' + esc(tr('pcs back')) + ' · ' + esc(tr('rest due')) + ' ' + esc(short(t.part.due)) + '</b>' : '') + (t.rw ? ' · <b style="color:var(--ac)">' + (t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + esc(tr('pcs back for rewash')) : esc(tr('all back for rewash'))) + '</b>' + (t.rw.note ? ' · ' + U(t.rw.note) : '') : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
+      (dk && !t.tout && s !== 'void' ? '<div class="duel' + (late ? ' late' : '') + '">📅 ' + esc(tr('due')) + ' ' + esc(both(dk)) + ' · ' + esc(relDay(dk)) + '</div>' : '') +
       '<div class="its">' + (t.bulk ? esc(items) : U(items)) + '</div>' + (t.nt ? '<div class="ntx">📝 ' + U(t.nt) + '</div>' : '') + (isOld(t) ? '<div class="note bad" style="margin:6px 0 0">⏳ ' + esc(tr('Waiting more than 4 months')) + ' (' + Math.floor((Date.now() - readyAt(t)) / 864e5) + ' ' + esc(tr('days')) + ')' + (t.pen ? '' : ' · ' + esc(tr('penalty can be added'))) + '</div>' : '') +
       '<div class="money"><b>' + esc(money(tot(t))) + '</b>' + (t.xp ? '<span class="sub">(' + esc(tr('incl. express')) + ' ' + esc(money(t.xp)) + ')</span>' : '') + (t.pen ? '<span class="sub">(' + esc(tr('incl. penalty')) + ' ' + esc(money(t.pen.a)) + ')</span>' : '') + (paid(t) ? '<span class="sub">· ' + esc(tr('paid')) + ' ' + esc(money(paid(t))) + (pmTxt(t) ? ' (' + esc(pmTxt(t)) + ')' : '') + '</span>' : '') +
       '<span class="paid-' + pst(t) + '">' + (pst(t) === 'full' ? '✓ ' + esc(tr('Paid')) : esc(tr(pst(t) === 'part' ? 'Owes' : 'Not paid')) + ' ' + esc(money(b))) + '</span></div>' +
@@ -572,14 +591,14 @@
     const now = Date.now(), c = JSON.parse(JSON.stringify(t));
     const done = (msg) => { saveTicket(c); L.open = null; L.panel = ''; if (sheet && sheet.k === 'tk') sheet = null; if (msg) toast(msg); render(); };
     const W = whenRead(t.id);
-    if (['washed', 'sentgo', 'partgo', 'outgo', 'rwgo'].indexOf(a) >= 0 && W.err) return toast(W.err);
+    if (['washed', 'sentgo', 'partgo', 'outgo', 'colgo', 'rwgo'].indexOf(a) >= 0 && W.err) return toast(W.err);
     const fin = msg => { delete WH[t.id]; done(msg); };
     if (a === 'washed' || a === 'sentgo') { const r = moveTicket(a === 'washed' ? 'back' : 'sent', t, W); if (typeof r === 'string') return toast(r); Object.keys(c).forEach(k => delete c[k]); Object.assign(c, r); return fin(tr(a === 'washed' ? 'Ready in the shop' : 'Sent to the wash hub') + ' · ' + whenLabel(W)); }
     if (a === 'partgo') { const n = Math.round(num($('#pq').value)), all = pcs(c), d = $('#pdate').value; if (!(n >= 1 && n < all)) return toast(tr('Pieces back must be at least 1 and fewer than') + ' ' + all + '. ' + tr('If all are back, use All back from wash.'), 4500); if (!d) return toast(tr('Pick a date.'));
       c.part = { back: n, of: all, due: d, t: W.t, note: $('#prsn').value.trim().slice(0, 120), by: AUTH.name }; if (W.r) c.part.r = W.r; lg(c, 'partly back from wash', n + '/' + all + ' · ' + whenLabel(W) + ' · ' + tr('rest') + ' ' + d); return fin(tr('Partly back') + ': ' + n + '/' + all + ' · ' + tr('rest due') + ' ' + both(d)); }
     if (a === 'unwash') { c.twash = null; lg(c, 'back to wash'); return done(); }
     if (a === 'outgo') { const x = num($('#pamt').value); if (!(x >= 0) || x > bal(c) + 0.005) return toast(tr('The amount must be between 0 and what is owed.')); if (W.t < (c.twash || c.tin) - 60000) return toast(tr('The time is before the clothes were back.')); if (x) c.pay.push(Object.assign({ t: W.t, a: r2(x), k: 'pick', by: AUTH.name }, pmRead('pp'))); c.tout = W.t; if (W.r) c.toutR = W.r; else delete c.toutR; lg(c, 'handed over', (x ? money(x) + ' · ' : '') + whenLabel(W)); return fin(tr('Handed over') + (x ? ' · ' + money(x) : '')); }
-    if (a === 'colgo') { const x = num($('#pamt').value); if (!(x > 0) || x > bal(c) + 0.005) return toast(tr('The amount must be above 0 and not more than what is owed.')); c.pay.push(Object.assign({ t: now, a: r2(x), k: c.tout ? 'late' : 'pre', by: AUTH.name }, pmRead('pp'))); lg(c, 'payment', money(x)); return done(tr('Payment recorded') + ' · ' + money(x)); }
+    if (a === 'colgo') { const x = num($('#pamt').value); if (!(x > 0) || x > bal(c) + 0.005) return toast(tr('The amount must be above 0 and not more than what is owed.')); if (W.t < c.tin - 60000) return toast(tr('The time is before the clothes were received.')); const pm = pmRead('pp'); c.pay.push(Object.assign({ t: W.t, a: r2(x), k: c.tout ? 'late' : 'pre', by: AUTH.name }, pm)); lg(c, 'payment', money(x) + ' · ' + methodName(methodOf(pm)) + ' · ' + whenLabel(W)); return fin(tr('Payment recorded') + ' · ' + money(x)); }
     if (a === 'dategoo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); return done(tr('New date') + ': ' + both(d)); }
     if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout, t: W.t }; if (W.r) c.rw.r = W.r; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; delete c.toutR; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' · ' : '') + whenLabel(W) + (c.rw.note ? ' · ' + c.rw.note : '')); return fin(tr('Back for rewash')); }
     if (a === 'undoout') { if (c.rw) return; c.tout = null; const i = (c.pay || []).map(p => p.k).lastIndexOf('pick'); if (i >= 0) { lg(c, 'undo handover, payment removed', money(c.pay[i].a)); c.pay.splice(i, 1); } else lg(c, 'undo handover'); return done(); }
@@ -772,9 +791,10 @@
   const svIcon = t => (t.star ? '⭐' : '') + (t.sv === 'same' ? '⚡' : t.sv === 'next' ? '🌅' : '');
   function tile(t, k) {
     const b = bal(t), td = today(), due = k === 'part' ? t.part.due : dueOf(t), late = k === 'ready' ? daysIn(t) >= 7 : due && due < td;
-    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + tr('rest') + ' ' + short(due) : (k === 'rewash' && t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') + ' · ' : '') + (k === 'wash' ? (t.tsent ? tr('sent') + ' ' + hhmm(t.tsent) + ' · ' : tr('in the shop') + ' · ') : '') + tr('due') + ' ' + (due ? short(due) : '—');
+    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') : k === 'rewash' ? (t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') : '') : t.tsent ? tr('sent') + ' ' + short(ymdOf(t.tsent)) + ' ' + hhmm(t.tsent) : tr('not sent yet');
+    const dl = due ? '<small class="due' + (due < td ? ' down' : '') + '">📅 ' + esc(short(due)) + ' · ' + esc(relDay(due)) + '</small>' : '';
     const selm = STK.selOn != null && STK.selOn === t.s, on = selm && STK.sel[t.id];
-    return '<button type="button" class="tile ' + k + (late ? ' late' : '') + (on ? ' sel' : '') + '" data-a="' + (selm ? 'stkpick' : 'stk') + '" data-id="' + esc(t.id) + '"' + (selm ? ' aria-pressed="' + !!on + '"' : '') + '>' + (selm ? '<i class="tick">' + (on ? '✓' : '') + '</i>' : '') + '<b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small><small' + (late ? ' class="down"' : '') + '>' + esc(line) + '</small>' + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
+    return '<button type="button" class="tile ' + k + (late ? ' late' : '') + (on ? ' sel' : '') + '" data-a="' + (selm ? 'stkpick' : 'stk') + '" data-id="' + esc(t.id) + '"' + (selm ? ' aria-pressed="' + !!on + '"' : '') + '>' + (selm ? '<i class="tick">' + (on ? '✓' : '') + '</i>' : '') + '<b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small>' + dl + (line ? '<small' + (late && k === 'ready' ? ' class="down"' : '') + '>' + esc(line) + '</small>' : '') + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
   }
   function vStock() {
     const adm = myStore() == null, shops = shopIdx().filter(i => SFILT === 'all' || i === +SFILT);
@@ -1384,7 +1404,7 @@
       if (s !== 'booked' && s !== 'in') acts += '<button type="button" class="btn ghost sm" data-a="cpback" data-id="' + esc(o.id) + '">' + esc(tr('Step back')) + '</button>';
       acts += '<button type="button" class="btn ghost sm" data-a="cpvoid" data-id="' + esc(o.id) + '">' + esc(tr('Cancel order')) + '</button>';
     } else acts += '<button type="button" class="btn ghost sm" data-a="cpunvoid" data-id="' + esc(o.id) + '">' + esc(tr('Restore')) + '</button>';
-    const panel = open ? '<div class="panel"><label class="f"><span class="l">' + esc(tr('Amount')) + '</span><input id="cpamt" inputmode="decimal" value="' + (b > 0 ? b : 0) + '"></label>' + pmSel('cpp', '', '') + '<div class="row" style="margin-top:10px"><button type="button" class="btn ok sm" data-a="cppaygo" data-id="' + esc(o.id) + '">' + esc(tr('Confirm payment')) + '</button><button type="button" class="btn ghost sm" data-a="cppayx">' + esc(tr('Cancel')) + '</button></div></div>' : '';
+    const panel = open ? '<div class="panel" data-pk="cp:' + esc(o.id) + '"><label class="f"><span class="l">' + esc(tr('Amount')) + '</span><input id="cpamt" inputmode="decimal" value="' + (b > 0 ? b : 0) + '"></label>' + pmSel('cpp', '', '') + '<div class="row" style="margin-top:10px"><button type="button" class="btn ok sm" data-a="cppaygo" data-id="' + esc(o.id) + '">' + esc(tr('Confirm payment')) + '</button><button type="button" class="btn ghost sm" data-a="cppayx">' + esc(tr('Cancel')) + '</button></div></div>' : '';
     const steps = ['booked', 'in', 'wash', 'dry', 'ready'].concat(o.del && o.del.home ? ['out', 'done'] : ['done']).filter(k => k !== 'booked' || (o.pick && o.pick.home));
     return '<article class="tk cp ' + (s === 'done' ? 'out' : s === 'void' ? 'void' : s === 'ready' ? 'ready' : 'wash') + '"><div class="hd"><div class="grow"><span class="no">C' + esc(o.no) + '</span> ' + U(o.c || tr('No name')) + '</div><span class="tag t-' + (s === 'done' ? 'out' : s === 'void' ? 'void' : s === 'ready' || s === 'out' ? 'ready' : 'wash') + '">' + esc(tr(s === 'void' ? 'Cancelled' : s === 'done' ? cpDoneLabel(o) : CPS[s])) + '</span></div>' +
       (s !== 'void' ? '<div class="cpsteps">' + steps.map(k => '<i class="' + (steps.indexOf(k) < steps.indexOf(s) ? 'ok' : k === s ? 'now' : '') + '" title="' + esc(tr(k === 'done' ? cpDoneLabel(o) : CPS[k])) + '"></i>').join('') + '</div>' : '') +
@@ -1401,7 +1421,7 @@
     const F2 = CP.form, ed = !!F2.id, rate = num(F2.rate) || 0;
     const ln = F2.lines.map((l, i) => '<div class="cpline"><input data-cl="' + i + '" data-cf2="d" maxlength="40" placeholder="' + esc(tr('Carpet (e.g. living room, red)')) + '" aria-label="' + esc(tr('Carpet')) + '" value="' + esc(l.d) + '"><input data-cl="' + i + '" data-cf2="w" inputmode="decimal" placeholder="' + esc(tr('Width m')) + '" aria-label="' + esc(tr('Width m')) + '" value="' + esc(l.w) + '"><input data-cl="' + i + '" data-cf2="l" inputmode="decimal" placeholder="' + esc(tr('Length m')) + '" aria-label="' + esc(tr('Length m')) + '" value="' + esc(l.l) + '"><input data-cl="' + i + '" data-cf2="a" inputmode="decimal" placeholder="' + esc(tr('Price')) + '" aria-label="' + esc(tr('Price')) + '" value="' + esc(l.a) + '"><button type="button" data-a="cprm" data-v="' + i + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></div>').join('');
     return '<h1>🧶 ' + esc(tr(ed ? 'Edit carpet order' : 'New carpet order')) + (ed ? ' C' + esc(F2.no) : '') + '</h1><div class="card">' +
-      '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-cp="c" maxlength="60" autocomplete="off" value="' + esc(F2.c) + '"></label><label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-cp="ph" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="09…" value="' + esc(F2.ph) + '"></label></div>' +
+      '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-cp="c" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="next" value="' + esc(F2.c) + '"></label><label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-cp="ph" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="09…" value="' + esc(F2.ph) + '"></label></div><div class="sug" id="cpSug" hidden></div>' +
       '<label class="f"><span class="l">' + esc(tr('Address (area, street, house)')) + '</span><input data-cp="addr" maxlength="120" autocomplete="off" value="' + esc(F2.addr) + '"></label>' +
       '<label class="f"><span class="l">' + esc(tr('Directions for the driver (optional)')) + '</span><input data-cp="loc" maxlength="120" autocomplete="off" placeholder="' + esc(tr('e.g. behind the school, blue gate')) + '" value="' + esc(F2.loc) + '"></label>' +
       '<h3>⬆ ' + esc(tr('Pickup')) + '</h3><div class="seg" role="group"><button type="button" data-a="cpo" data-k="pickHome" data-v="1" aria-pressed="' + !!F2.pickHome + '">' + esc(tr('We pick up from home')) + '</button><button type="button" data-a="cpo" data-k="pickHome" data-v="" aria-pressed="' + !F2.pickHome + '">' + esc(tr('Customer brings it')) + '</button></div>' +
@@ -1515,9 +1535,11 @@
   async function tgState() { const e = $('#tgstate'); if (!e) return; try { const r = await rpc('lx_tg_status', { p_user: AUTH.user, p_pin: AUTH.pin }); e.textContent = r && r.ok ? (r.linked ? '✅ ' + tr('Linked. Reports are on.') : r.token ? tr('Token saved. Send the bot a message, then tap Link.') : tr('Not set up.')) : tr('Could not check (no internet?).'); } catch (x) { e.textContent = tr('Could not check (no internet?).'); } }
 
   /* ---------- Sheet (search, message) ---------- */
-  function renderSheet() {
+  let lastSheet = '';
+  function renderSheet() { keepPanel(renderSheet0); }
+  function renderSheet0() {
     const el = $('#sheet');
-    if (!sheet) { el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; return; }
+    if (!sheet) { lastSheet = ''; el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; return; }
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
     if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
@@ -1528,7 +1550,8 @@
     if (sheet.k === 'chk') { if (!CHK) { sheet = null; return renderSheet(); } h = chkSheet(); }
     if (sheet.k === 'chkview') { const r = (CHKS() || []).find(x => x.id === sheet.id); if (!r) { sheet = null; return renderSheet(); } h = chkView(r); }
     if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '"><div id="gres"></div>';
-    el.innerHTML = '<div class="in" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; document.body.style.overflow = 'hidden';
+    const sk = sheet.k + ':' + (sheet.id || sheet.v || ''), same = sk === lastSheet, sy = same && el.firstElementChild ? el.firstElementChild.scrollTop : 0; lastSheet = sk;
+    el.innerHTML = '<div class="in' + (same ? ' still' : '') + '" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; if (sy) el.firstElementChild.scrollTop = sy; document.body.style.overflow = 'hidden';
     if (sheet.k === 'search') { const i = $('#gq'); i.focus(); gsearch(); }
   }
   function gsearch() {
@@ -1564,18 +1587,70 @@
     Sync.run();
   }
 
+  /* ---------------- names and items to tap while typing ----------------
+     One low row right under the box, inside the page: it never covers the box or the keyboard. */
+  function sugShow(id, html) { const e = $('#' + id); if (!e) return; e.innerHTML = html; e.hidden = !html; e.scrollLeft = 0; if (html) kbSee(); }
+  function sugNames(id, q) {
+    const n = nmNorm(q); if (!n) return sugShow(id, '');
+    const R = book().filter(c => c.name && nmNorm(c.name) !== '' && nmNorm(c.name).split(' ').some((w, i, W) => W.slice(i).join(' ').indexOf(n) === 0)).sort((a, b) => b.last - a.last);
+    if (R.length === 1 && nmNorm(R[0].name) === n) return sugShow(id, '');
+    sugShow(id, R.slice(0, 8).map(c => '<button type="button" data-a="sugname" data-v="' + esc(c.key) + '" data-to="' + id + '"><b>' + U(c.name) + '</b>' + (c.ph ? '<small>' + esc(c.ph) + '</small>' : '') + '</button>').join(''));
+  }
+  function sugItems(i, q) {
+    const n = String(q || '').trim().toLowerCase(), R = PR.filter(p => !n || p.name.toLowerCase().split(/\s+/).some(w => w.indexOf(n) === 0) || p.name.toLowerCase().indexOf(n) === 0);
+    if (R.length === 1 && R[0].name.toLowerCase() === n) return sugShow('itSug' + i, '');
+    sugShow('itSug' + i, R.slice(0, 14).map(p => { const v = priceOf(p.name, F.it[i].k); return '<button type="button" data-a="sugitem" data-v="' + esc(p.name) + '" data-i="' + i + '"><b>' + esc(p.name) + '</b>' + (v != null ? '<small>' + esc(money(v)) + '</small>' : '') + '</button>'; }).join(''));
+  }
+  // tapping a choice keeps the keyboard open
+  document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.sug')) e.preventDefault(); });
+  document.addEventListener('focusin', e => {
+    const t = e.target, d = t.dataset || {};
+    if (d.f === 'd' && F.it[+d.i]) { $$('[id^=itSug]').forEach(x => { if (x.id !== 'itSug' + d.i) x.hidden = true; }); sugItems(+d.i, t.value); }
+    // a number that is already filled in is replaced by what is typed (typing 2 over 1 gives 2, not 12)
+    if (d.f === 'q' || ['pamt', 'cpamt', 'pq'].indexOf(t.id) >= 0) setTimeout(() => { try { t.select(); } catch (x) { /* not a text box */ } }, 0);
+  });
+
+  /* ---------------- the phone's keyboard ----------------
+     While it is open the bottom menu is put away, so there is more room to see the form. When it closes the screen gets
+     taller; near the end of a page the browser would then pull everything down. Spare room at the end of the page stops
+     that jump, and it goes away again as the page is scrolled up. */
+  const KB = { base: {}, open: false, room: 0, tm: 0 };
+  const vh = () => Math.round(window.visualViewport ? window.visualViewport.height * window.visualViewport.scale : window.innerHeight);
+  const typing = () => { const f = document.activeElement; return !!f && (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && !/^(date|time|checkbox|radio|file|hidden|button)$/.test(f.type))); };
+  function kbRoom(px) { KB.room = Math.max(0, Math.round(px)); document.documentElement.style.setProperty('--room', KB.room + 'px'); }
+  function kbCheck() {
+    const w = window.innerWidth, h = vh(); if (!KB.base[w] || h > KB.base[w]) KB.base[w] = h;
+    const k = KB.base[w] - h, open = k > 140 && (typing() || KB.open);
+    if (open) { KB.open = true; document.body.classList.add('kb'); if (KB.room < k) kbRoom(k); clearTimeout(KB.see); KB.see = setTimeout(kbSee, 60); }
+    else if (KB.open) { KB.open = false; document.body.classList.remove('kb'); kbTrim(); }
+  }
+  // the box being typed in, and the row of choices under it, stay above the keyboard
+  function kbSee() {
+    if (!KB.open || !typing()) return; const f = document.activeElement; if (!f.closest('#app')) return;
+    const g = $$('.sug').find(x => !x.hidden), r = f.getBoundingClientRect(), top = ($('#top').getBoundingClientRect().bottom || 0) + 8;
+    const end = Math.max(r.bottom, g ? g.getBoundingClientRect().bottom : 0) + 10, over = end - window.innerHeight;
+    if (over > 0) window.scrollBy(0, Math.min(over, r.top - top)); else if (r.top < top) window.scrollBy(0, r.top - top);
+  }
+  // keep only the spare room that is still on the screen
+  function kbTrim() { if (KB.open || !KB.room) return; const need = window.scrollY + window.innerHeight - (document.documentElement.scrollHeight - KB.room); if (need < KB.room) kbRoom(need); }
+  window.addEventListener('resize', kbCheck);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', kbCheck);
+  window.addEventListener('scroll', () => { clearTimeout(KB.tm); KB.tm = setTimeout(kbTrim, 120); }, { passive: true });
+  kbCheck();
+
   /* ---------------- events ---------------- */
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
-    if (d.k) { F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
+    if (d.k && !d.w) { F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
       if (d.k === 'ph') { const r = phInfo(t.value), hh = $('#phHint'); if (hh) hh.innerHTML = r && !F.eid ? esc(tr('Returning customer')) + ': <b>' + esc(r.last.c || '—') + '</b> · ' + r.M.length + ' ' + esc(tr('tickets')) : ''; if (r && r.last.c && !F.c.trim()) { F.c = r.last.c; const ci = $('[data-k=c]'); if (ci) ci.value = F.c; } }
+      if (d.k === 'c') sugNames('cnSug', t.value);
       if (d.k === 'c' && !F.eid && phNorm(F.ph).length < 7) { const n = nmNorm(t.value), hh = $('#phHint'), c = n ? book().find(x => nmNorm(x.name) === n) : null;
         if (hh) hh.innerHTML = c ? esc(tr('Returning customer')) + ': <b>' + esc(c.name) + '</b> · ' + c.n + ' ' + esc(tr('tickets')) + (c.ph ? '' : ' · ' + esc(tr('matched by name'))) + (c.owed > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(c.owed)) + '</b>' : '') : '';
         if (c && c.ph && !F.ph.trim()) { F.ph = c.ph; const pi = $('[data-k=ph]'); if (pi) pi.value = F.ph; } }
       updTotal(); }
-    else if (d.f) { const i = +d.i; F.it[i][d.f] = t.value; if (d.f === 'd' || d.f === 'k') { const p = priceOf(F.it[i].d, F.it[i].k), known = PR.some(x => x.name.toLowerCase() === String(F.it[i].d || '').trim().toLowerCase()); if (p != null || (known && d.f === 'k')) { F.it[i].p = p == null ? '' : p; const pi = $('[data-i="' + i + '"][data-f=p]'); if (pi) pi.value = F.it[i].p; } if (known && p == null) toast(tr('No price for this service. Type the price.')); } updTotal(); }
+    else if (d.f) { const i = +d.i; F.it[i][d.f] = t.value; if (d.f === 'd') sugItems(i, t.value); if (d.f === 'd' || d.f === 'k') { const p = priceOf(F.it[i].d, F.it[i].k), known = PR.some(x => x.name.toLowerCase() === String(F.it[i].d || '').trim().toLowerCase()); if (p != null || (known && d.f === 'k')) { F.it[i].p = p == null ? '' : p; const pi = $('[data-i="' + i + '"][data-f=p]'); if (pi) pi.value = F.it[i].p; } if (known && p == null) toast(tr('No price for this service. Type the price.')); } updTotal(); }
     else if (t.id === 'lq') { L.q = t.value; renderListBody(); }
-    else if (d.cp && CP.form) { CP.form[d.cp] = t.value; if (d.cp === 'rate') CP.form.lines.forEach((_, i) => cpLineAuto(i)); const e2 = $('#cptot'); if (e2) e2.textContent = cpFormTotText(); }
+    else if (d.cp && CP.form) { CP.form[d.cp] = t.value; if (d.cp === 'c') sugNames('cpSug', t.value); if (d.cp === 'rate') CP.form.lines.forEach((_, i) => cpLineAuto(i)); const e2 = $('#cptot'); if (e2) e2.textContent = cpFormTotText(); }
     else if (d.cf2 && CP.form) { const i = +d.cl, l = CP.form.lines[i]; if (!l) return; l[d.cf2] = t.value; if (d.cf2 === 'a') l.man = t.value.trim() !== ''; if (d.cf2 === 'w' || d.cf2 === 'l') cpLineAuto(i); const e2 = $('#cptot'); if (e2) e2.textContent = cpFormTotText(); }
     else if (t.id === 'cpq') { CP.q = t.value; const e2 = $('#cplist'); if (e2) e2.innerHTML = cpRows(); }
     else if (t.id === 'cq') { CB.q = t.value; CB.n = 60; const B = $('#clist'); if (B) B.innerHTML = custRows(custList()); }
@@ -1583,8 +1658,8 @@
     else if (d.l) { L[d.l] = t.value; renderListBody(); }
     else if (t.id === 'mtxt') { const v = t.value, ph = intlPhone((T.find(x => x.id === sheet.id) || CPT.find(x => x.id === sheet.id) || {}).ph); $('#mSms').href = 'sms:+' + ph + '?body=' + encodeURIComponent(v); $('#mWa').href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(v); $('#mTg').href = 'https://t.me/share/url?url=%20&text=' + encodeURIComponent(v); }
     if (d.w) { const w = WH[d.k] = WH[d.k] || { edit: 1 }; w[d.w] = t.value; if (d.w === 'mode') { if (sheet && sheet.k === 'tk') renderSheet(); else render(); return; } }
-    if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.textContent = dateText(t.value); }
-    if (d.pm !== undefined) { const b = $('#' + t.id.slice(0, -1) + 'b'); if (b) b.hidden = t.value !== 'bank'; }
+    if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.innerHTML = dateHtml(t.value); }
+    if (d.pmb !== undefined) { const x = t.closest('[data-pmx]'); if (x) pmPut(x.dataset.pmx, 'bank', t.value); }
   });
   document.addEventListener('change', e => {
     const t = e.target;
@@ -1614,7 +1689,12 @@
       case 'star': F.star = !F.star; return render();
       case 'addrow': F.it.push({ d: '', q: 1, p: '', k: (F.it[F.it.length - 1] || {}).k || 'w' }); render(); { const r = $$('[data-f=d]'); if (r.length) r[r.length - 1].focus(); } return;
       case 'rmrow': F.it.splice(+b.dataset.i, 1); if (!F.it.length) F.it.push({ d: '', q: 1, p: '' }); return render();
-      case 'dstep': { const inp = b.parentNode.querySelector('input[type=date]'); if (!inp) return; const base = /^\d{4}-\d\d-\d\d$/.test(inp.value) ? inp.value : today(); inp.value = addDays(base, +v); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); return; }
+      case 'dstep': { const inp = b.parentNode.querySelector('input[type=date]'); if (!inp) return; const base = /^\d{4}-\d\d-\d\d$/.test(inp.value) ? inp.value : today(); const nx = addDays(base, +v); if ((inp.max && nx > inp.max) || (inp.min && nx < inp.min)) return; inp.value = nx; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); return; }
+      case 'sugname': { const c = book().find(x => x.key === v); if (!c) return; const cp = b.dataset.to === 'cpSug', o = cp ? CP.form : F, at = cp ? 'data-cp' : 'data-k'; if (!o) return;
+        const ci = $('[' + at + '=c]'), pi = $('[' + at + '=ph]'); sugShow(b.dataset.to, ''); if (c.ph) { o.ph = c.ph; if (pi) pi.value = c.ph; } o.c = c.name; if (ci) { ci.value = c.name; ci.dispatchEvent(new Event('input', { bubbles: true })); } sugShow(b.dataset.to, '');
+        const nx = !c.ph ? pi : cp ? $('[data-cp=addr]') : F.mode === 'count' ? $('[data-k=bq]') : $('[data-f=d]'); if (nx) nx.focus(); return; }
+      case 'sugitem': { const i = +b.dataset.i, di = $('[data-i="' + i + '"][data-f=d]'); if (!di) return; di.value = v; di.dispatchEvent(new Event('input', { bubbles: true })); sugShow('itSug' + i, ''); const q = $('[data-i="' + i + '"][data-f=q]'); if (q) q.focus(); return; }
+      case 'pm': { const id = b.closest('[data-pmx]').dataset.pmx, bi = $('#' + id + 'b'); return pmPut(id, v === 'cash' || v === 'tele' ? v : 'bank', v === 'cbe' ? 'CBE' : v === 'bank' ? (bi && bi.value !== 'CBE' ? bi.value : 'BOA') : ''); }
       case 'save': return saveTicketForm();
       case 'prset': PREF.noPrint = v === 'off'; LS.set('lx_pref', PREF); toast(tr('Saved')); return render();
       case 'rcscan': RCFOR = 'form'; rcInput.click(); return;

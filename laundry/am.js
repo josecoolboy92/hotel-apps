@@ -583,3 +583,4 @@ Object.assign(window.AM_DICT, {
 "Late from wash: the date has passed and they are not ready": "ከእጥበት የዘገዩ፦ ቀኑ አልፏል፣ ገና ዝግጁ አይደሉም",
 "Ready, the customer has not come (date passed)": "ዝግጁ፣ ደንበኛው አልመጣም (ቀኑ አልፏል)"
 });
+Object.assign(window.AM_DICT, { "Other bank": "ሌላ ባንክ", "not sent yet": "ገና አልተላከም" });
