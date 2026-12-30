@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.9.0';
+  const VERSION = '3.0.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,6 +20,7 @@
   /* ---------------- icons ---------------- */
   const I = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   const IC = {
+    wash: I('<rect x="3" y="2" width="18" height="20" rx="2.5"/><circle cx="12" cy="13" r="5"/><path d="M7 6h.01M11 6h6M8 13.5c1.3-1.2 2.7 1.2 4 0s2.7-1.2 4 0"/>'),
     new: I('<path d="M12 5v14M5 12h14"/>'), list: I('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
     cal: I('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'), stock: I('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
     cash: I('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'), price: I('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
@@ -31,7 +32,7 @@
   let AUTH = LS.get('lx_auth', null);
   let DB = LS.get('lx_db', null) || { rows: {}, last: 0, dirty: {}, owner: null };
   if (!DB.rows) DB = { rows: {}, last: 0, dirty: {}, owner: null };
-  let T = [], EXP = [], PR = [], CST = [], CPT = [], GAPS = {}, SET = {}, DK = null, GC = null, BOOK = null; // GC: missing numbers, worked out once per change
+  let T = [], EXP = [], PR = [], CST = [], CPT = [], GAPS = {}, WSH = {}, TRIP = [], MSG = [], NEED = [], THC = null, USU = null, HUBT = false, SET = {}, DK = null, GC = null, BOOK = null; // GC: missing numbers, worked out once per change
   const SET0 = { stores: Array.from({ length: 8 }, (_, i) => 'Shop ' + (i + 1)), n: 8, cur: 'birr', dd: 2, gapDays: 2, oldDays: 120, hub: 'Wash hub' };
   const HUB = 19; // the central washing place: its expenses and monthly costs are kept under this number
   let PREF = Object.assign({ cal: 'eu', msgLang: 'am' }, LS.get('lx_pref', {}));
@@ -39,16 +40,16 @@
   let saveFail = false;
   function persist() { saveFail = !LS.set('lx_db', DB); }
   function rebuild() {
-    const R = DB.rows; T = []; EXP = []; PR = []; CST = []; CPT = []; GAPS = {}; let s = null;
+    const R = DB.rows; T = []; EXP = []; PR = []; CST = []; CPT = []; GAPS = {}; WSH = {}; TRIP = []; MSG = []; NEED = []; let s = null;
     for (const k in R) { const r = R[k]; if (r.deleted) continue;
       if (r.kind === 'ticket') T.push(r.data); else if (r.kind === 'expense') EXP.push(r.data); else if (r.kind === 'price') PR.push(r.data);
-      else if (r.kind === 'gap') GAPS[r.id] = r.data; else if (r.kind === 'cost') CST.push(r.data); else if (r.kind === 'carpet') CPT.push(r.data); else if (r.kind === 'setting' && r.id === 'main') s = r.data; }
+      else if (r.kind === 'gap') GAPS[r.id] = r.data; else if (r.kind === 'cost') CST.push(r.data); else if (r.kind === 'carpet') CPT.push(r.data); else if (r.kind === 'wash') WSH[r.id] = r.data; else if (r.kind === 'trip') TRIP.push(r.data); else if (r.kind === 'wmsg') MSG.push(r.data); else if (r.kind === 'need') NEED.push(r.data); else if (r.kind === 'setting' && r.id === 'main') s = r.data; }
     SET = Object.assign({}, SET0, s || {});
     if (!Array.isArray(SET.stores) || !SET.stores.length) SET.stores = SET0.stores.slice();
     SET.stores = SET0.stores.map((d, i) => (typeof SET.stores[i] === 'string' && SET.stores[i].trim()) ? SET.stores[i].trim().slice(0, 40) : d);
     SET.n = Math.max(1, Math.min(8, Math.round(num(SET.n)) || 8));
     SET.hub = typeof SET.hub === 'string' && SET.hub.trim() ? SET.hub.trim().slice(0, 40) : 'Wash hub';
-    PR.sort((a, b) => a.name.localeCompare(b.name)); DK = null; GC = null; BOOK = null;
+    PR.sort((a, b) => a.name.localeCompare(b.name)); DK = null; GC = null; BOOK = null; THC = null; USU = null; HUBT = T.some(t => t.s === HUB);
   }
   rebuild();
   let lastU = 0;
@@ -63,7 +64,7 @@
   const saveTicket = t => put('ticket', t.id, t, t.s);
   const isAdmin = () => AUTH && AUTH.role === 'admin';
   const myStore = () => (AUTH && AUTH.role === 'shop' ? AUTH.store : null);
-  const shopIdx = () => Array.from({ length: SET.n }, (_, i) => i).filter(i => myStore() == null || i === myStore());
+  const shopIdx = () => Array.from({ length: SET.n }, (_, i) => i).filter(i => myStore() == null || i === myStore()).concat(myStore() == null && (SET.washNew || HUBT) ? [HUB] : []); // the wash is one more place once it has walk-in tickets
   const shopName = i => i === HUB ? SET.hub : (SET.stores[i] || 'Shop ' + (i + 1));
   const money = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + (SET.cur ? ' ' + SET.cur : '');
 
@@ -235,17 +236,19 @@
 
   /* ---------------- UI state ---------------- */
   let tab = 'new', sheet = null;
-  const blank = () => ({ s: myStore() != null ? myStore() : 0, no: '', noAuto: true, c: '', ph: '', mode: PREF.mode || 'count', bq: '', ba: '', it: [{ d: '', q: 1, p: '', k: 'w' }], sv: '', star: false, nt: '', pre: '', py: '', pb: '', due: addDays(today(), SET.dd), kind: 'new', st: 'wash' });
+  const blank = () => ({ s: myStore() != null ? myStore() : AUTH && AUTH.role === 'wash' ? HUB : 0, no: '', noAuto: true, c: '', ph: '', mode: PREF.mode || 'count', bq: '', ba: '', it: [{ d: '', q: 1, p: '', k: 'w' }], sv: '', star: false, nt: '', pre: '', py: '', pb: '', due: addDays(today(), SET.dd), kind: 'new', st: 'wash' });
   let F = blank();
   const L = { q: '', st: 'active', s: 'all', d1: '', d2: '', pay: '', sp: '', open: null, panel: '', more: false };
   let CM = { k: null, sel: today() }, CASH = { k: null }, SFILT = String(PREF.stkShop == null ? 'all' : PREF.stkShop);
 
   /* ---------------- rendering ---------------- */
   function toast(s, ms) { const e = $('#toast'); e.textContent = s; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), ms || 2600); }
-  const TABS = () => [['new', 'New', IC.new], ['list', 'Tickets', IC.list], ['cal', 'Calendar', IC.cal], ['stock', 'Stock', IC.stock], ['cash', 'Cash', IC.cash], isAdmin() ? ['carpet', 'Carpets', IC.rug] : ['prices', 'Prices', IC.price], ['more', 'More', IC.more]];
+  const TABS = () => isWash() ? [['wash', 'Clothes', IC.wash]].concat(SET.washNew ? [['walk', 'Walk-ins', IC.new]] : [], [['wmsg', 'Messages', IC.msg], ['wneed', 'Stock', IC.stock], ['more', 'More', IC.more]]) : [['new', 'New', IC.new], ['list', 'Tickets', IC.list], ['cal', 'Calendar', IC.cal], ['stock', 'Stock', IC.stock]].concat(washOn() ? [['wash', 'Wash', IC.wash]] : [], [['cash', 'Cash', IC.cash], isAdmin() ? ['carpet', 'Carpets', IC.rug] : ['prices', 'Prices', IC.price], ['more', 'More', IC.more]]);
   function navBadges() {
+    if (isWash()) { const o = {}, n = wLive().filter(t => wst(t) === 'sent').length, u = wUnread(), r = wNeedN(); if (n) o.wash = n; if (u) o.wmsg = u; if (r) o.wneed = r; return o; }
     const g = allGaps(), b = {};
     const qr = Object.keys(GAPS).filter(k => /^q-/.test(k) && !GAPS[k].ok).map(k => GAPS[k]), gapN = isAdmin() ? g.filter(x => x.st === 'waiting').length + qr.filter(x => x.reason && !(x.rej && x.rej.t > x.t)).length : g.filter(x => x.st === 'open' || x.st === 'rejected').length + qr.filter(x => x.rej && !(x.reason && x.t > x.rej.t)).length;
+    if (washOn()) { const n = wUnread() + (isAdmin() ? wNeedN() : 0); if (n) b.wash = n; }
     const oldN = live().filter(t => isOld(t) && !t.pen).length;
     if (gapN + (isAdmin() ? oldN : 0)) b.stock = gapN + (isAdmin() ? oldN : 0);
     const oldP = PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length; if (isAdmin() && oldP) b.more = oldP;
@@ -254,11 +257,11 @@
   }
   function renderNav() {
     const b = navBadges();
-    $('#navIn').innerHTML = TABS().map(x => '<button type="button" data-tab="' + x[0] + '"' + (tab === x[0] || (tab === 'cust' && x[0] === 'list') || (tab === 'prices' && x[0] === 'more' && isAdmin()) ? ' aria-current="page"' : '') + '>' + x[2] + '<span>' + esc(I18N.lang === 'am' && x[0] === 'cal' ? 'ቀናት' : x[1]) + '</span>' + (b[x[0]] ? '<span class="badge">' + b[x[0]] + '</span>' : '') + '</button>').join('');
+    $('#navIn').innerHTML = TABS().map(x => '<button type="button" data-tab="' + x[0] + '"' + (tab === x[0] || (tab === 'new' && x[0] === 'walk') || (tab === 'cust' && x[0] === 'list') || (tab === 'prices' && x[0] === 'more' && isAdmin()) ? ' aria-current="page"' : '') + '>' + x[2] + '<span>' + esc(I18N.lang === 'am' && x[0] === 'cal' ? 'ቀናት' : x[1]) + '</span>' + (b[x[0]] ? '<span class="badge">' + b[x[0]] + '</span>' : '') + '</button>').join('');
   }
   let BAR_OPEN = false;
   function renderBar() {
-    if (!AUTH) { $('#bar').innerHTML = ''; return; }
+    if (!AUTH || isWash()) { $('#bar').innerHTML = saveFail ? '<div class="note bad">' + esc(tr('This phone’s storage is full. Changes may not be kept.')) + '</div>' : ''; return; }
     const td = today(), A = live().filter(t => !t.tout && dueOf(t)), P = A.filter(t => dueOf(t) === td), O = A.filter(t => dueOf(t) < td).sort((x, y) => dueOf(x) < dueOf(y) ? -1 : 1);
     const PR_ = P.filter(t => stt(t) === 'ready'), PW = P.filter(t => stt(t) !== 'ready'), RB = live().filter(t => stt(t) === 'part' && t.part.due <= td).sort((x, y) => x.part.due < y.part.due ? -1 : 1);
     const g = allGaps(), mine = g.filter(x => x.st === 'open' || x.st === 'rejected');
@@ -286,14 +289,15 @@
   }
   let lastTab = null;
   function render() { keepPanel(render0); }
-  const calNow = () => { window.CAL_FIRST = tab === 'stock' ? 'et' : PREF.cal; }; // Stock always shows the Ethiopian date first
+  const calNow = () => { window.CAL_FIRST = ['stock', 'wash', 'wmsg', 'wneed', 'walk'].indexOf(tab) >= 0 ? 'et' : PREF.cal; }; // Stock always shows the Ethiopian date first
   function render0() {
-    calNow(); if (!AUTH) return renderLogin();
+    if (AUTH && !TABS().some(x => x[0] === tab) && (isWash() || tab === 'wash') && !(isWash() && tab === 'new' && SET.washNew)) tab = isWash() ? (['list', 'cust', 'cal'].indexOf(tab) >= 0 && SET.washNew ? 'walk' : 'wash') : 'new';
+    calNow(); if (!AUTH) return renderLogin(); $('#srchBtn').hidden = isWash();
     $('#top').hidden = false; $('#nav').hidden = false;
-    $('#who').textContent = (isAdmin() ? tr('Admin') : shopName(myStore())) + (AUTH.name && !isAdmin() && AUTH.name !== shopName(myStore()) ? ' · ' + AUTH.name : '');
+    $('#who').textContent = isWash() ? meName() : (isAdmin() ? tr('Admin') : shopName(myStore())) + (AUTH.name && !isAdmin() && AUTH.name !== shopName(myStore()) ? ' · ' + AUTH.name : '');
     $('#langTxt').textContent = I18N.lang === 'am' ? 'EN' : 'አማ';
     renderNav(); renderBar(); pill();
-    const V = { carpet: vCarpet, cust: vCust, new: vNew, list: vList, cal: vCal, stock: vStock, cash: vCash, prices: vPrices, more: vMore };
+    const V = { wash: vWash, wmsg: vMsgs, wneed: vNeeds, walk: vWalk, carpet: vCarpet, cust: vCust, new: vNew, list: vList, cal: vCal, stock: vStock, cash: vCash, prices: vPrices, more: vMore };
     const app = $('#app'); app.innerHTML = '<div' + (lastTab === tab ? '' : ' class="fade"') + '>' + (V[tab] || vNew)() + '</div>'; lastTab = tab; { const on = $('.shtabs [aria-selected=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2; }
     if (tab === 'new') { updTotal(); noHint(); }
     if (tab === 'list') renderListBody();
@@ -302,8 +306,9 @@
   function softRender() {
     if (!AUTH) return;
     renderNav(); renderBar();
+    if (sheet && sheet.k === 'wth' && !WD.x && !WD.im.length) { READ[sheet.id] = Date.now(); renderSheet(); }
     const f = document.activeElement;
-    if (sheet || tab === 'new' || L.open || (f && f.closest && f.closest('#app') && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName))) { if (tab === 'new') noHint(); return; }
+    if (sheet || tab === 'new' || L.open || (f && f.closest && f.closest('#app') && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) || (tab === 'wneed' && WD.rq)) { if (tab === 'new') noHint(); return; }
     if (tab === 'list') renderListBody(); else render();
   }
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
@@ -350,9 +355,9 @@
     if (F.noAuto && !F.eid) F.no = nextNo(F.s);
     const ed = !!F.eid;
     let h = '<h1>' + esc(tr(ed ? 'Edit ticket' : 'Receive clothes')) + '</h1><div class="card">';
-    if (!ed) h += '<div class="seg" role="group" aria-label="' + esc(tr('Entry type')) + '"><button type="button" data-a="kind" data-v="new" aria-pressed="' + (F.kind !== 'open') + '">' + esc(tr('New clothes')) + '</button><button type="button" data-a="kind" data-v="open" aria-pressed="' + (F.kind === 'open') + '">' + esc(tr('Already in the shop')) + '</button></div>';
+    if (!ed && !isWash()) h += '<div class="seg" role="group" aria-label="' + esc(tr('Entry type')) + '"><button type="button" data-a="kind" data-v="new" aria-pressed="' + (F.kind !== 'open') + '">' + esc(tr('New clothes')) + '</button><button type="button" data-a="kind" data-v="open" aria-pressed="' + (F.kind === 'open') + '">' + esc(tr('Already in the shop')) + '</button></div>';
     if (F.kind === 'open' && !ed) h += '<label class="f"><span class="l">' + esc(tr('Where are they now?')) + '</span><select data-k="st"><option value="wash"' + (F.st !== 'ready' ? ' selected' : '') + '>' + esc(tr('At wash')) + '</option><option value="ready"' + (F.st === 'ready' ? ' selected' : '') + '>' + esc(tr('Ready in the shop')) + '</option></select></label>';
-    if (myStore() == null) h += '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-k="s"' + (ed ? ' disabled' : ''), F.s) + '</label>';
+    if (myStore() == null && !isWash()) h += '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-k="s"' + (ed ? ' disabled' : ''), F.s) + '</label>';
     h += '<label class="f"><span class="l">' + esc(tr('Ticket number')) + '</span><input id="fno" data-k="no" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="1234" value="' + esc(F.no) + '"><div class="hint" id="noHint" aria-live="polite"></div></label>';
     h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-k="c" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60" value="' + esc(F.c) + '"></label>' +
       '<label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-k="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="09…" value="' + esc(F.ph) + '"></label></div><div class="sug" id="cnSug" hidden></div><div class="hint info" id="phHint">' + custHint() + '</div>';
@@ -365,7 +370,7 @@
     if (!ed) h += '<label class="f"><span class="l">' + esc(tr(F.kind === 'open' ? 'Already paid (optional)' : 'Paid now (optional)')) + '</span><input data-k="pre" inputmode="decimal" autocomplete="off" value="' + esc(F.pre) + '"></label>' + pmSel('fp', F.py, F.pb);
     h += '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
       '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><textarea data-k="nt" maxlength="200" rows="2" placeholder="' + esc(tr('e.g. delicate silk, stain on collar')) + '">' + esc(F.nt) + '</textarea></label>' +
-      '<div class="rcbox">' + (F.rc ? '<img class="rcthumb" alt="' + esc(tr('Paper receipt')) + '" src="data:image/jpeg;base64,' + F.rc.th + '"><span class="grow sub">🧾 ' + esc(tr('Receipt scanned')) + ' · ' + F.rc.kb + ' KB</span><button type="button" class="btn ghost sm" data-a="rcrm">' + esc(tr('Remove')) + '</button>' : '<button type="button" class="btn ghost wide" data-a="rcscan">📷 ' + esc(tr(ed ? 'Scan the paper receipt' : 'Scan the paper receipt (optional)')) + '</button>') + '</div>';
+      (isWash() ? '' : '<div class="rcbox">' + (F.rc ? '<img class="rcthumb" alt="' + esc(tr('Paper receipt')) + '" src="data:image/jpeg;base64,' + F.rc.th + '"><span class="grow sub">🧾 ' + esc(tr('Receipt scanned')) + ' · ' + F.rc.kb + ' KB</span><button type="button" class="btn ghost sm" data-a="rcrm">' + esc(tr('Remove')) + '</button>' : '<button type="button" class="btn ghost wide" data-a="rcscan">📷 ' + esc(tr(ed ? 'Scan the paper receipt' : 'Scan the paper receipt (optional)')) + '</button>') + '</div>');
     h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + (xpPct(o[0]) ? ' <small>+' + xpPct(o[0]) + '%</small>' : '') + '</button>').join('') + '</div>' +
       dateField('Delivery date', 'data-k="due"', F.due, '', 1);
     h += '<p class="big-total" id="ftot"></p><button class="btn wide" type="button" data-a="save">' + esc(tr(ed ? 'Save changes' : 'Save ticket')) + '</button>' + (ed || PREF.noPrint ? '' : '<button class="btn ghost wide" type="button" data-a="saveprint">🖨 ' + esc(tr('Save and print')) + '</button>') + (ed ? '<button class="btn ghost wide" type="button" data-a="canedit">' + esc(tr('Cancel')) + '</button>' : '') + '</div>';
@@ -413,7 +418,7 @@
     if (F.kind === 'open') { t.op = true; if (F.st === 'ready') t.twash = now; }
     if (F.rc) { t.rc = F.rc; rcLink(F.rc.id, t); }
     if (pre) t.pay.push(Object.assign({ t: now, a: r2(pre), k: F.kind === 'open' ? 'open' : 'pre', by: AUTH.name }, pmRead('fp')));
-    lg(t, 'received'); saveTicket(t);
+    lg(t, 'received'); saveTicket(t); if (isWash() || (tab === 'new' && F.s === HUB)) { tab = isWash() ? 'walk' : 'wash'; WZ.sec = 'walk'; }
     const keep = { s: F.s, kind: F.kind, mode: F.mode }; F = Object.assign(blank(), keep); PREF.mode = F.mode; LS.set('lx_pref', PREF);
     toast(tr('Ticket saved') + ' · #' + no); if (andPrint) sheet = { k: 'print', id: t.id }; render(); window.scrollTo(0, 0);
   }
@@ -443,7 +448,7 @@
   /* The same person in other shops (same phone and same name). The admin's phone has every shop; a shop's phone asks the server. */
   const ELSE = {};
   function elsewhere(name, phone, shop) {
-    const n = nmNorm(name), p = phNorm(phone); if (!n || p.length < 9) return [];
+    const n = nmNorm(name), p = phNorm(phone); if (!n || p.length < 9 || isWash()) return [];
     const group = L0 => { const G = {}; L0.forEach(t => { const g = G[t.s] = G[t.s] || { s: t.s, n: 0, open: 0, owed: 0 }; g.n++; if (!t.tout) g.open++; g.owed += Math.max(0, bal(t)); }); return Object.values(G); };
     if (myStore() == null) return group(T.filter(t => !t.vd && t.s !== shop && phNorm(t.ph) === p && nmNorm(t.c) === n));
     const k = p + '|' + n, e = ELSE[k]; if (e && Date.now() - e.t < 3e5) return e.v;
@@ -587,7 +592,7 @@
   function card(t) {
     const s = stt(t), b = bal(t), dk = dueOf(t), late = dk && !t.tout && dk < today(), open = L.open === t.id;
     let acts = '';
-    if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + (t.tsent ? '' : btn('ghost', 'sentgo', 'Sent to the wash hub', t)) + btn('ghost', 'p-date', 'New date', t);
+    if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + (t.tsent || t.s === HUB ? '' : btn('ghost', 'sentgo', 'Sent to the wash hub', t)) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'part') acts += btn('ok', 'washed', 'The rest is back', t) + btn('ghost', 'p-part', 'Change what is back', t) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'rewash') acts += btn('ok', 'washed', 'Back from rewash', t) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'ready') acts += btn('ok', 'p-out', 'Hand over', t) + btn('ghost', 'p-date', 'New date', t) + btn('ghost', 'unwash', 'Back to wash', t);
@@ -596,7 +601,7 @@
     if (s !== 'void') {
       if (b > 0 && s !== 'out') acts += btn('ghost', 'p-col', 'Take payment', t);
       if (t.ph) acts += '<button type="button" class="btn sm ghost" data-a="msg" data-id="' + esc(t.id) + '">' + IC.msg + esc(tr('Message')) + '</button>';
-      acts += t.rc ? '<button type="button" class="btn sm ghost" data-a="rcview" data-id="' + esc(t.id) + '">🧾 ' + esc(tr('Receipt')) + '</button>' : '<button type="button" class="btn sm ghost" data-a="rcadd" data-id="' + esc(t.id) + '">📷 ' + esc(tr('Scan receipt')) + '</button>';
+      if (!isWash()) acts += t.rc ? '<button type="button" class="btn sm ghost" data-a="rcview" data-id="' + esc(t.id) + '">🧾 ' + esc(tr('Receipt')) + '</button>' : '<button type="button" class="btn sm ghost" data-a="rcadd" data-id="' + esc(t.id) + '">📷 ' + esc(tr('Scan receipt')) + '</button>';
       if (!PREF.noPrint) acts += '<button type="button" class="btn sm ghost" data-a="print" data-id="' + esc(t.id) + '">🖨 ' + esc(tr('Print')) + '</button>';
       acts += btn('ghost', 'edit', 'Edit', t);
       if (isAdmin() && (t.pay || []).length) acts += btn('ghost', 'p-pay', 'Payments', t);
@@ -614,7 +619,7 @@
       '<div class="money"><b>' + esc(money(tot(t))) + '</b>' + (t.xp ? '<span class="sub">(' + esc(tr('incl. express')) + ' ' + esc(money(t.xp)) + ')</span>' : '') + (t.pen ? '<span class="sub">(' + esc(tr('incl. penalty')) + ' ' + esc(money(t.pen.a)) + ')</span>' : '') + (paid(t) ? '<span class="sub">· ' + esc(tr('paid')) + ' ' + esc(money(paid(t))) + (pmTxt(t) ? ' (' + esc(pmTxt(t)) + ')' : '') + '</span>' : '') +
       '<span class="paid-' + pst(t) + '">' + (pst(t) === 'full' ? '✓ ' + esc(tr('Paid')) : esc(tr(pst(t) === 'part' ? 'Owes' : 'Not paid')) + ' ' + esc(money(b))) + '</span></div>' +
       (Array.isArray(t.lg) && t.lg.length ? '<details><summary>' + esc(tr('History')) + '</summary>' + t.lg.slice().reverse().map(e => '<div>' + esc(short(ymdOf(e.t))) + ' ' + D8.time(e.t) + ' · ' + esc(tr(e.a)) + (e.v ? ' · ' + (/^\d{4}-\d\d-\d\d$/.test(e.v) ? esc(short(e.v)) : U(e.v)) : '') + (e.by ? ' · ' + esc(tr(e.by)) : '') + '</div>').join('') + '</details>' : '') +
-      movesLine(t) + (['wash', 'part', 'rewash', 'ready', 'out'].indexOf(s) >= 0 ? whenHtml(t.id) : '') + panel + (open ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
+      movesLine(t) + washLine(t) + (['wash', 'part', 'rewash', 'ready', 'out'].indexOf(s) >= 0 ? whenHtml(t.id) : '') + panel + (open ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
   }
   function panelHtml(t) {
     const b = bal(t), p = L.panel, cx = '<button type="button" class="btn ghost sm" data-a="pcancel">' + esc(tr('Cancel')) + '</button>';
@@ -834,7 +839,7 @@
   const usesSent = i => T.some(t => t.s === i && t.tsent && Date.now() - t.tsent < 45 * 864e5); // only shops that record sending are asked about it
   function tile(t, k) {
     const b = bal(t), td = today(), due = k === 'part' ? t.part.due : dueOf(t), late = k === 'ready' ? daysIn(t) >= 7 : due && due < td;
-    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') : k === 'rewash' ? (t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') : '') : t.tsent ? tr('sent') + ' ' + short(ymdOf(t.tsent)) + ' ' + hhmm(t.tsent) : usesSent(t.s) ? tr('not sent yet') : '';
+    const line = k === 'ready' ? (daysIn(t) > 0 ? daysIn(t) + ' ' + tr('days in the shop') : tr('in the shop today')) : k === 'part' ? t.part.back + '/' + t.part.of + ' ' + tr('back') : k === 'rewash' ? (t.rw && t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + tr('pcs') : '') : SET.wash && WSH[wid(t)] ? tr(WL[wst(t)]) : t.tsent ? tr('sent') + ' ' + short(ymdOf(t.tsent)) + ' ' + hhmm(t.tsent) : usesSent(t.s) ? tr('not sent yet') : '';
     const dl = due ? '<small class="due' + (due < td ? ' down' : '') + '">📅 ' + esc(D8.etText(due)) + ' · ' + esc(relDay(due)) + '</small>' : '';
     const selm = STK.selOn != null && STK.selOn === t.s, on = selm && STK.sel[t.id];
     return '<button type="button" class="tile ' + k + (late ? ' late' : '') + (on ? ' sel' : '') + '" data-a="' + (selm ? 'stkpick' : 'stk') + '" data-id="' + esc(t.id) + '"' + (selm ? ' aria-pressed="' + !!on + '"' : '') + '>' + (selm ? '<i class="tick">' + (on ? '✓' : '') + '</i>' : '') + '<b>' + svIcon(t) + esc(t.no) + '</b><small>' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '</small>' + dl + (line ? '<small' + (late && k === 'ready' ? ' class="down"' : '') + '>' + esc(line) + '</small>' : '') + (b > 0 ? '<small class="down">' + esc(tr('owes')) + ' ' + esc(money(b)) + '</small>' : '') + '</button>';
@@ -986,6 +991,288 @@
     return h;
   }
 
+  /* ---------- Wash ----------
+     An optional tab, switched on in settings. The driver ticks what is picked up and what is brought back; the wash ticks what
+     it received, washed and loaded, reports problems with photos, and tells the admin what is running low.
+     The steps at the wash are kept in their own rows ("wash"), so the wash never changes a ticket and never sees money. */
+  const isWash = () => !!AUTH && AUTH.role === 'wash';
+  const washOn = () => !!AUTH && (isWash() || (!!SET.wash && (isAdmin() || !!SET.washShop)));
+  const canTick = () => isWash() || isAdmin();
+  const WZ = { sec: 'pick', st: 'sent', s: 'all', off: {}, on: {}, more: {}, q: '', ms: 'open', day: null };
+  const meName = () => AUTH.name + (isWash() && PREF.wname ? ' · ' + PREF.wname : '');
+  const sentAt = t => t.rw ? t.rw.sent : t.tsent;
+  const wid = t => t.id + '.' + (t.rwn || 0);
+  const wq = t => t.rw ? (num(t.rw.q) || pcs(t)) : t.part && !t.twash ? Math.max(0, t.part.of - t.part.back) : pcs(t); // pieces that are (or go) at the wash
+  const WL = { shop: 'still in the shop', sent: 'picked up', got: 'received at the wash', washed: 'washed', load: 'loaded for delivery' };
+  const wAfter = (t, x) => x && (stt(t) !== 'part' || x[0] > (t.part.t || 0)) ? x : null; // when the rest is still there, only what happened since counts
+  function wst(t) {
+    const s = stt(t); if (['wash', 'part', 'rewash'].indexOf(s) < 0) return null; const w = WSH[wid(t)] || {};
+    return wAfter(t, w.l) ? 'load' : wAfter(t, w.w) ? 'washed' : w.g || s === 'part' || t.s === HUB ? 'got' : sentAt(t) ? 'sent' : 'shop';
+  }
+  const wLate = t => { const d = stt(t) === 'part' ? t.part.due : dueOf(t); return d && d <= today(); };
+  const wSort = (a, b) => { const d = t => (stt(t) === 'part' ? t.part.due : dueOf(t)) || '9'; return d(a) < d(b) ? -1 : d(a) > d(b) ? 1 : priOf(b) - priOf(a) || nv(a.no) - nv(b.no); };
+  const wItems = t => t.bulk || !(t.it || []).length ? wq(t) + ' ' + tr('clothes') : (t.it || []).map(i => i.q + '× ' + i.d + (i.k && i.k !== 'w' ? ' (' + svcName(i.k) + ')' : '')).join(', ');
+  /* one step at the wash: g received, w washed, l loaded, u undo the last step */
+  function wStep(t, k, q) {
+    const id = wid(t), o = JSON.parse(JSON.stringify(WSH[id] || {})), now = Date.now(), by = meName(), n = q == null ? wq(t) : q; o.tid = t.id; o.no = t.no;
+    if (k === 'u') { const x = wAfter(t, o.l) ? 'l' : wAfter(t, o.w) ? 'w' : 'g'; delete o[x]; }
+    else { if (!o.g || k === 'g') o.g = [now, by, n]; if (k === 'w' || (k === 'l' && !wAfter(t, o.w))) o.w = [now, by, n]; if (k === 'l') o.l = [now, by, n]; }
+    o.lg = (o.lg || []).concat([[now, by, k, n]]).slice(-24); return ['wash', id, o, t.s];
+  }
+  /* a step on a ticket; a walk-in ticket of the wash itself is ready for the customer as soon as it is washed */
+  function wSteps(t, k, q) { const R = [wStep(t, k, q)]; if (t.s === HUB && (k === 'w' || k === 'l')) { const c = moveTicket('back', t, { t: Date.now() }); if (typeof c !== 'string') R.push(['ticket', c.id, c, c.s]); } return R; }
+  const wLive = () => live().filter(t => wst(t));
+  const wShops = (cnt, any, noHub) => myStore() != null ? '' : '<div class="shtabs" role="tablist" aria-label="' + esc(tr('Shop')) + '">' + (any ? [['all', tr('All shops')]] : []).concat(shopIdx().filter(i => !noHub || i !== HUB).map(i => [String(i), shopName(i)])).map(x => { const n = x[0] === 'all' ? 0 : cnt[x[0]] || 0; return '<button type="button" role="tab" data-a="wshop" data-v="' + x[0] + '" aria-selected="' + (WZ.s === x[0]) + '">' + esc(x[1]) + (n ? '<i class="cn">' + n + '</i>' : '') + '</button>'; }).join('') + '</div>';
+  const wCount = f => { const c = {}; wLive().forEach(t => { if (f(wst(t))) c[t.s] = (c[t.s] || 0) + 1; }); return c; };
+  function vWash() {
+    if (!washOn()) return '<h1>' + esc(tr('Wash')) + '</h1><p class="sub">' + esc(tr('This tab is off. The admin can switch it on in More.')) + '</p>';
+    const S = isWash() ? [['at', 'Clothes'], ['log', 'Day log']] : [['pick', 'Pick up'], ['at', 'At the wash'], ['back', 'Bring back'], ['msg', 'Messages']].concat(isAdmin() ? [['need', 'Stock and requests']] : [], SET.washNew || HUBT ? [['walk', 'Walk-ins']] : [], [['log', 'Day log']]);
+    if (!S.some(x => x[0] === WZ.sec)) WZ.sec = S[0][0];
+    const B = { msg: wUnread(), need: wNeedN() };
+    let h = '<h1>🫧 ' + esc(isWash() ? SET.hub : tr('Wash')) + '</h1><div class="chips" role="group" aria-label="' + esc(tr('Wash')) + '">' + S.map(x => '<button type="button" data-a="wsec" data-v="' + x[0] + '" aria-pressed="' + (WZ.sec === x[0]) + '">' + esc(tr(x[1])) + (B[x[0]] ? ' · ' + B[x[0]] : '') + '</button>').join('') + '</div>';
+    return h + ({ pick: vPick, at: vAt, back: vBack, msg: vMsgs, need: vNeeds, walk: vWalk, log: vLog }[WZ.sec])();
+  }
+  const wBadges = t => { const m = threads().filter(x => x.root.tid === t.id && !x.done).length, d = stt(t) === 'part' ? t.part.due : dueOf(t); return (d ? '<span class="' + (wLate(t) ? 'down' : '') + '">📅 ' + esc(D8.etText(d)) + ' · ' + esc(relDay(d)) + '</span>' : '') + (t.sv ? ' · <b>' + (t.sv === 'same' ? '⚡ ' + esc(tr('Same day')) : '🌅 ' + esc(tr('Next morning'))) + '</b>' : '') + (t.star ? ' · ⭐ <b>' + esc(tr('Special attention')) + '</b>' : '') + (m ? ' · 💬 ' + m : '') + (canTick() && priceChk(t).low ? ' · <b class="down">💰 ' + esc(tr('low price')) + '</b>' : ''); };
+  const wBody = (t, x) => '<button type="button" class="qb" data-a="wopen" data-id="' + esc(t.id) + '"><span><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + ' · <b>' + wq(t) + ' ' + esc(tr('pcs')) + '</b></span><small>' + wBadges(t) + '</small>' + (t.bulk ? '' : '<small>' + U(wItems(t)) + '</small>') + (t.rw ? '<small class="ask">🔁 ' + esc(tr('Wash again')) + (t.rw.note ? ': ' + U(t.rw.note) : '') + '</small>' : '') + (t.nt ? '<small class="ask">📝 ' + U(t.nt) + '</small>' : '') + (x || '') + '</button>';
+  const wPcs = L0 => L0.length + ' ' + tr(L0.length === 1 ? 'ticket' : 'tickets') + ' · ' + sum(L0, wq) + ' ' + tr('pcs');
+  const tick = (on, id, a) => '<button type="button" class="qt' + (on ? ' on' : '') + '" data-a="' + a + '" data-id="' + esc(id) + '" aria-pressed="' + on + '" aria-label="#' + esc((T.find(t => t.id === id) || {}).no || '') + '">' + (on ? '✓' : '') + '</button>';
+  /* shops to choose from, with what waits in each */
+  const wPickShop = (f, none) => { const c = {}; wLive().forEach(t => { if (f(wst(t))) (c[t.s] = c[t.s] || []).push(t); }); return shopIdx().filter(i => i !== HUB).map(i => '<button type="button" class="card qshop" data-a="wshop" data-v="' + i + '"><span class="row"><b class="grow">' + esc(shopName(i)) + '</b><span class="' + (c[i] ? '' : 'sub') + '">' + esc(c[i] ? wPcs(c[i]) : tr(none)) + '</span></span></button>').join(''); };
+  const tripList = (d, i) => { const L0 = TRIP.filter(x => x.d === d && x.s === i).sort((a, b) => b.t - a.t).slice(0, 20); return L0.length ? '<details class="shopbox"><summary><span class="grow"><b>🚐 ' + esc(tr(d === 'out' ? 'Earlier pickups' : 'Earlier deliveries')) + '</b></span><span class="sub">' + L0.length + '</span></summary>' + L0.map(x => '<div class="list-item"><div class="grow"><b>' + esc(D8.etText(ymdOf(x.t))) + ', ' + hhmm(x.t) + '</b> · ' + x.tk.length + ' ' + esc(tr(x.tk.length === 1 ? 'ticket' : 'tickets')) + ' · ' + x.q + ' ' + esc(tr('pcs')) + '<div class="sub">' + x.tk.slice(0, 60).map(k => '#' + esc(k[1])).join(' ') + (x.left && x.left.length ? '<br>' + esc(tr('Left behind')) + ': ' + x.left.map(k => '#' + esc(k[1])).join(' ') : '') + '<br>' + esc(x.by) + '</div></div></div>').join('') + '</details>' : ''; };
+  const wOne = () => myStore() != null ? myStore() : WZ.s === 'all' || +WZ.s === HUB ? null : +WZ.s;
+  function vPick() {
+    const i = wOne(), f = s => s === 'shop'; let h = wShops(wCount(f), true, true);
+    if (i == null) return h + '<p class="sub">' + esc(tr('Tap the shop you are at.')) + '</p>' + wPickShop(f, 'nothing to pick up');
+    const L0 = wLive().filter(t => t.s === i && f(wst(t))).sort(wSort), on = L0.filter(t => !WZ.off[t.id]), lf = {}; TRIP.forEach(x => { if (x.s === i && x.d === 'out') (x.left || []).forEach(k => { lf[k[0]] = (lf[k[0]] || 0) + 1; }); });
+    if (!L0.length) return h + '<div class="note ok" style="margin-top:10px">✓ ' + esc(tr('Nothing is waiting to be picked up here.')) + '</div>' + tripList('out', i);
+    h += '<p class="sub">' + esc(tr('All are ticked. Remove the tick from what stays behind, then tap Picked up.')) + '</p><div class="card">' + L0.map(t => '<div class="qi' + (WZ.off[t.id] ? ' off' : '') + '">' + tick(!WZ.off[t.id], t.id, 'wpk') + wBody(t, lf[t.id] ? '<small class="down">' + esc(tr('Left behind before')) + ' ×' + lf[t.id] + '</small>' : '') + '</div>').join('') + '</div>' +
+      '<div class="batch"><div class="row"><b class="grow">' + esc(wPcs(on)) + '</b>' + (L0.length > on.length ? '<span class="sub">' + (L0.length - on.length) + ' ' + esc(tr('stay')) + '</span>' : '') + '<button type="button" class="btn ghost sm" data-a="wpall" data-v="' + (on.length ? '0' : '1') + '">' + esc(tr(on.length ? 'Untick all' : 'Tick all')) + '</button></div>' + whenHtml('wpick') + '<button type="button" class="btn wide" style="margin-top:8px" data-a="wpickgo"' + (on.length ? '' : ' disabled') + '>🚐 ' + esc(tr('Picked up')) + ' · ' + esc(wPcs(on)) + '</button></div>';
+    return h + tripList('out', i);
+  }
+  const wBackOn = t => WZ.on[t.id] == null ? wst(t) === 'load' : WZ.on[t.id];
+  const wBackQ = t => { const w = WSH[wid(t)] || {}, l = wAfter(t, w.l); return l && l[2] < wq(t) ? l[2] : wq(t); };
+  function vBack() {
+    const i = wOne(), f = s => s && s !== 'shop'; let h = wShops(wCount(f), true, true);
+    if (i == null) return h + '<p class="sub">' + esc(tr('Tap the shop you are bringing clothes to.')) + '</p>' + wPickShop(f, 'nothing at the wash');
+    const R = { load: 0, washed: 1, got: 2, sent: 3 }, L0 = wLive().filter(t => t.s === i && f(wst(t))).sort((a, b) => R[wst(a)] - R[wst(b)] || wSort(a, b)), on = L0.filter(wBackOn);
+    if (!L0.length) return h + '<div class="note ok" style="margin-top:10px">✓ ' + esc(tr('Nothing of this shop is at the wash.')) + '</div>' + tripList('back', i);
+    h += '<p class="sub">' + esc(tr('What the wash has loaded is ticked. Tick what you hand to the shop; it becomes ready for the customer.')) + '</p><div class="card">' + L0.map(t => '<div class="qi">' + tick(wBackOn(t), t.id, 'wbk') + wBody(t, '<small class="' + (wst(t) === 'load' ? 'up' : '') + '">' + esc(tr(WL[wst(t)])) + (wBackQ(t) < wq(t) ? ' · <b class="down">' + wBackQ(t) + '/' + wq(t) + ' ' + esc(tr('pcs')) + '</b>' : '') + '</small>') + '</div>').join('') + '</div>' +
+      '<div class="batch"><div class="row"><b class="grow">' + on.length + ' ' + esc(tr(on.length === 1 ? 'ticket' : 'tickets')) + ' · ' + sum(on, wBackQ) + ' ' + esc(tr('pcs')) + '</b><button type="button" class="btn ghost sm" data-a="wball" data-v="' + (on.length === L0.length ? '0' : '1') + '">' + esc(tr(on.length === L0.length ? 'Untick all' : 'Tick all')) + '</button></div>' + whenHtml('wback') + '<button type="button" class="btn ok wide" style="margin-top:8px" data-a="wbackgo"' + (on.length ? '' : ' disabled') + '>🏪 ' + esc(tr('Brought back to the shop')) + '</button></div>';
+    return h + tripList('back', i);
+  }
+  const WSTG = [['sent', 'To receive', 'g', 'Received'], ['got', 'To wash', 'w', 'Washed'], ['washed', 'To load', 'l', 'Loaded'], ['load', 'Loaded', '', '']];
+  function vAt() {
+    const inS = t => WZ.s === 'all' || myStore() != null || t.s === +WZ.s, A = wLive().filter(t => wst(t) !== 'shop' && inS(t)); if (!WSTG.some(x => x[0] === WZ.st)) WZ.st = 'sent';
+    return wShops(wCount(s => s === WZ.st), true) + '<div class="sect" role="group" aria-label="' + esc(tr('Step')) + '">' + WSTG.map((x, n) => { const L0 = A.filter(t => wst(t) === x[0]); return '<button type="button" class="s-' + ['late', 'wash', 'rewash', 'ready'][n] + '" data-a="wstg" data-v="' + x[0] + '" aria-pressed="' + (WZ.st === x[0]) + '"><b>' + L0.length + '</b><span>' + esc(tr(x[1])) + '</span><small>' + sum(L0, wq) + ' ' + esc(tr('pcs')) + '</small></button>'; }).join('') + '</div>' +
+      '<input id="wsq" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(tr('Find a ticket number, name or phone')) + '" aria-label="' + esc(tr('Find a ticket number, name or phone')) + '" value="' + esc(WZ.q) + '"><div id="wlist">' + wAtRows() + '</div>' + (canTick() ? '<button type="button" class="btn ghost wide" style="margin-top:12px" data-a="wnew" data-v="">💬 ' + esc(tr('Report something without a ticket')) + '</button>' : '');
+  }
+  function wAtRows() {
+    const q = nmNorm(WZ.q), all = wLive().filter(t => WZ.s === 'all' || myStore() != null || t.s === +WZ.s), x = WSTG.find(y => y[0] === WZ.st);
+    const L0 = (q ? all.filter(t => String(t.no).indexOf(q) === 0 || nmNorm(t.c).indexOf(q) >= 0 || (q.replace(/\D/g, '').length >= 4 && phNorm(t.ph).indexOf(phNorm(q)) >= 0)) : all.filter(t => wst(t) === WZ.st)).sort(wSort);
+    if (!L0.length) return '<div class="empty">' + esc(tr(q ? 'No ticket matches this search.' : 'Nothing here now.')) + '</div>';
+    const g = {}; L0.forEach(t => { (g[t.s] = g[t.s] || []).push(t); });
+    return Object.keys(g).map(s0 => { const G = g[s0], cap = WZ.more[s0] ? 2000 : 40;
+      return '<div class="shopbox one"><div class="row"><b class="grow">' + esc(shopName(+s0)) + ' <span class="sub">· ' + esc(wPcs(G)) + '</span></b>' + (!q && canTick() && x[2] && G.length > 1 ? '<button type="button" class="btn ghost sm" data-a="wallgo" data-s="' + s0 + '">✓ ' + esc(tr('All')) + '</button>' : '') + '</div>' +
+        G.slice(0, cap).map(t => { const y = WSTG.find(z => z[0] === wst(t)) || ['shop', '', 'g', 'Received']; return '<div class="qi">' + (canTick() && y[2] ? '<button type="button" class="qt" data-a="wgo" data-k="' + y[2] + '" data-id="' + esc(t.id) + '" aria-label="' + esc(tr(y[3])) + ' #' + esc(t.no) + '">✓</button>' : '') + wBody(t, q ? '<small>' + esc(tr(WL[wst(t)])) + '</small>' : '') + '</div>'; }).join('') +
+        (G.length > cap ? '<button type="button" class="btn ghost wide" data-a="wmore" data-v="' + s0 + '">' + esc(tr('Show all')) + ' (' + G.length + ')</button>' : '') + '</div>'; }).join('');
+  }
+  /* ---------- Is a price fair? Compared with the price list, or with what is usually charged when the list has nothing ---------- */
+  const med = A => { const B = A.slice().sort((x, y) => x - y), n = B.length; return n ? (n % 2 ? B[(n - 1) / 2] : (B[n / 2 - 1] + B[n / 2]) / 2) : 0; };
+  function usual(d, k) {
+    if (!USU) { USU = { i: {}, b: [] }; T.forEach(t => { if (t.vd) return; if (t.bulk) { const q = num(t.bulk.q), a = num(t.bulk.a); if (q > 0 && a > 0) USU.b.push(a / q); } else (t.it || []).forEach(i => { if (num(i.p) > 0) { const n = nmNorm(i.d) + '|' + (i.k || 'w'); (USU.i[n] = USU.i[n] || []).push(num(i.p)); } }); }); USU.m = {}; }
+    if (d == null) return USU.b.length >= 8 ? { v: r2(USU.bm = USU.bm || med(USU.b)), avg: true } : null;
+    const l = priceOf(d, k); if (l != null && num(l) > 0) return { v: num(l), list: true };
+    if (nmNorm(d).length < 3) return null; // a letter such as N or O stands for mixed clothes: nothing to compare
+    const n = nmNorm(d) + '|' + (k || 'w'), A = USU.i[n]; return A && A.length >= 5 ? { v: r2(USU.m[n] = USU.m[n] || med(A)) } : null;
+  }
+  const isLow = (p, u) => !!u && (u.list ? p < u.v - 0.5 : p < u.v * (u.avg ? 0.5 : 0.7)); // an average over mixed clothes varies a lot, so only half the usual counts as low
+  function priceChk(t) {
+    const R = t.bulk ? (num(t.bulk.q) > 0 ? [{ d: tr('each, on average'), q: num(t.bulk.q), p: r2(num(t.bulk.a) / num(t.bulk.q)), u: usual() }] : []) : (t.it || []).map(i => ({ d: i.d, k: i.k, q: num(i.q), p: num(i.p), u: usual(i.d, i.k) }));
+    R.forEach(x => { x.low = isLow(x.p, x.u); }); const lost = r2(sum(R, x => x.low ? (x.u.v - x.p) * x.q : 0)); return { R, low: R.some(x => x.low), lost };
+  }
+  const uTxt = u => (u.list ? tr('price list') : tr('usually about')) + ' ' + money(u.v);
+  function priceHtml(t) {
+    const C = priceChk(t); return '<h3>' + esc(tr('Prices')) + '</h3><div class="card">' + C.R.map(x => '<div class="list-item"><span class="grow">' + U(x.d) + '<span class="sub" style="display:block">' + (x.u ? esc(uTxt(x.u)) : esc(tr('nothing to compare with yet'))) + '</span></span><span style="text-align:right"><b class="' + (x.low ? 'down' : '') + '">' + esc(money(x.p)) + '</b>' + (x.low ? '<span class="sub down" style="display:block">▼ ' + Math.round((1 - x.p / x.u.v) * 100) + '% ' + esc(tr('lower')) + '</span>' : '') + '</span></div>').join('') +
+      '<div class="list-item"><b class="grow">' + esc(tr('Total')) + '</b><b>' + esc(money(tot(t))) + '</b></div></div>' + (C.low ? '<div class="note warn" style="margin-top:8px">💰 ' + esc(tr('This looks too low, by about')) + ' <b>' + esc(money(C.lost)) + '</b></div>' : '');
+  }
+  /* ---------- Customers who come straight to the wash ---------- */
+  function vWalk() {
+    const A = T.filter(t => t.s === HUB && !t.vd), O = A.filter(t => !t.tout).sort((a, b) => (stt(a) === 'ready' ? 0 : 1) - (stt(b) === 'ready' ? 0 : 1) || wSort(a, b)), Z = A.filter(t => t.tout).sort((a, b) => b.tout - a.tout);
+    return (isWash() ? '<h1>🙋 ' + esc(tr('Walk-ins')) + '</h1>' : '') + '<p class="sub">' + esc(tr('Customers who bring their clothes straight to the wash.')) + '</p>' + (SET.washNew ? '<button type="button" class="btn wide" data-a="wwalk">+ ' + esc(tr('New ticket')) + '</button>' : '') +
+      '<div style="margin-top:10px">' + (O.length ? O.slice(0, WZ.more.walk ? 2000 : 30).map(card).join('') : '<div class="empty">' + esc(tr('No tickets here yet.')) + '</div>') + '</div>' + (O.length > 30 && !WZ.more.walk ? '<button type="button" class="btn ghost wide" data-a="wmore" data-v="walk">' + esc(tr('Show all')) + ' (' + O.length + ')</button>' : '') +
+      (Z.length ? '<details class="shopbox"><summary><span class="grow"><b>' + esc(tr('Delivered')) + '</b></span><span class="sub">' + Z.length + '</span></summary>' + Z.slice(0, 20).map(card).join('') + '</details>' : '');
+  }
+  /* one ticket as the wash needs it: what to do, how many, by when, what to watch for, the phone and the prices. Nothing here can be edited. */
+  function vWtk(t) {
+    const s = wst(t), w = WSH[wid(t)] || {}, y = WSTG.find(z => z[0] === s) || (s === 'shop' ? ['shop', '', 'g', 'Received'] : null), d = stt(t) === 'part' ? t.part.due : dueOf(t), M = threads().filter(x => x.root.tid === t.id);
+    const row = (l, x) => x ? '<div class="list-item"><span class="grow">✓ ' + esc(tr(l)) + (x[2] != null ? ' · <b>' + x[2] + ' ' + esc(tr('pcs')) + '</b>' : '') + '</span><span class="sub">' + esc(D8.etText(ymdOf(x[0]))) + ', ' + hhmm(x[0]) + (x[1] ? '<br>' + esc(x[1]) : '') + '</span></div>' : '';
+    return '<div class="hd"><h2>' + svIcon(t) + '#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' +
+      '<p style="margin:0 0 6px"><b style="font-size:18px">' + (t.c ? U(t.c) : esc(tr('No name'))) + '</b> · <b>' + wq(t) + ' ' + esc(tr('pcs')) + '</b>' + (s ? ' · ' + esc(tr(WL[s])) : '') + '</p>' + (d ? '<div class="duel' + (wLate(t) ? ' late' : '') + '">📅 ' + esc(tr('Needed')) + ' ' + esc(D8.etText(d)) + ' · ' + esc(relDay(d)) + (t.sv ? ' · ' + esc(tr(t.sv === 'same' ? 'Same day' : 'Next morning')) : '') + '</div>' : '') +
+      (t.ph ? '<div class="g2" style="margin-top:8px"><a class="btn ghost" href="tel:' + esc(String(t.ph).replace(/[^\d+]/g, '')) + '">📞 ' + esc(t.ph) + '</a><a class="btn ghost" href="sms:' + esc(String(t.ph).replace(/[^\d+]/g, '')) + '">' + IC.msg + esc(tr('Message')) + '</a></div>' : '') +
+      (t.star ? '<div class="note warn" style="margin-top:8px">⭐ ' + esc(tr('Special attention')) + '</div>' : '') + (t.rw ? '<div class="note warn" style="margin-top:8px">🔁 ' + esc(tr('Wash again')) + (t.rw.note ? ': ' + U(t.rw.note) : '') + '</div>' : '') + (t.nt ? '<div class="note info" style="margin-top:8px">📝 ' + U(t.nt) + '</div>' : '') +
+      '<h3>' + esc(tr('Clothes')) + '</h3><div class="card">' + (t.bulk || !(t.it || []).length ? '<b>' + wq(t) + '</b> ' + esc(tr('clothes (total)')) : t.it.map(i => '<div class="list-item"><b style="min-width:34px">' + esc(i.q) + '×</b><span class="grow">' + U(i.d) + '</span><span class="' + (i.k && i.k !== 'w' ? 'tag xp' : 'sub') + '">' + esc(svcName(i.k)) + '</span></div>').join('')) + '</div>' +
+      (canTick() && y && y[2] ? '<div class="card"><label class="f"><span class="l">' + esc(tr('Count')) + ' (' + esc(tr('should be')) + ' ' + wq(t) + ')</span><input id="wcnt" inputmode="numeric" autocomplete="off" value="' + (y[2] === 'g' ? wq(t) : Math.min(wq(t), (w.g || [])[2] == null || stt(t) === 'part' ? wq(t) : w.g[2])) + '"></label><button type="button" class="btn ok wide" data-a="wgo1" data-k="' + y[2] + '" data-id="' + esc(t.id) + '">✓ ' + esc(tr(y[3])) + '</button></div>' : '') +
+      priceHtml(t) + (isWash() && s ? '<div class="chips wrap" style="margin-top:8px">' + [['price', '💰', 'Price too low'], ['short', '⏱', 'Too little time'], ['cant', '🚫', 'Cannot be done']].map(x => '<button type="button" data-a="wflag" data-id="' + esc(t.id) + '" data-v="' + x[0] + '">' + x[1] + ' ' + esc(tr(x[2])) + '</button>').join('') + '</div>' : '') +
+      (w.g || sentAt(t) ? '<h3>' + esc(tr('Steps')) + '</h3><div class="card">' + (sentAt(t) ? row('Picked up', [sentAt(t), '']) : '') + row('Received', w.g) + row('Washed', w.w) + row('Loaded', w.l) + (canTick() && w.g && s ? '<button type="button" class="btn ghost sm" data-a="wundo" data-id="' + esc(t.id) + '" style="margin-top:8px">↩ ' + esc(tr('Undo the last step')) + '</button>' : '') + (isAdmin() && s === 'sent' ? '<button type="button" class="btn ghost sm" data-a="wunpick" data-id="' + esc(t.id) + '" style="margin-top:8px">↩ ' + esc(tr('It was not picked up')) + '</button>' : '') + '</div>' : '') +
+      (M.length ? '<h3>' + esc(tr('Messages')) + '</h3><div class="card">' + M.map(thRow).join('') + '</div>' : '') +
+      '<button type="button" class="btn ' + (isWash() ? '' : 'ghost ') + 'wide" style="margin-top:10px" data-a="wnew" data-v="' + esc(t.id) + '">💬 ' + esc(tr(isWash() ? 'Report a problem with this ticket' : 'Write to the wash')) + '</button>' + (isWash() ? '' : '<button type="button" class="btn ghost wide" data-a="ctk" data-id="' + esc(t.id) + '">' + esc(tr('Open the ticket')) + '</button>');
+  }
+  /* ---------- Messages between the wash, the shops and the admin: written once, never changed, so they are also the log ---------- */
+  const WT = [['price', '💰', 'Price too low'], ['short', '⏱', 'Too little time'], ['cant', '🚫', 'Cannot be done'], ['stain', '🟤', 'Stain did not come out'], ['miss', '❗', 'Item missing'], ['count', '🔢', 'Count is different'], ['extra', '➕', 'Extra item, no ticket'], ['torn', '🧵', 'Torn or worn out'], ['color', '🎨', 'Colour changed'], ['button', '🔘', 'Button or zip broken'], ['found', '👛', 'Found in a pocket'], ['care', '⚠️', 'Needs special care'], ['other', '💬', 'Other']];
+  const wt = k => WT.find(x => x[0] === k) || WT[WT.length - 1];
+  let READ = LS.get('lx_wread', {}), WD = { x: '', im: [], k: 'stain', s: '', tid: '' }; // WD: the message being written
+  function threads() {
+    if (THC) return THC; const G = {};
+    MSG.slice().sort((a, b) => a.t - b.t).forEach(m => { const k = m.th || m.id, g = G[k] = G[k] || { id: k, root: m, L: [], done: false }; g.L.push(m); g.last = m; g.done = m.st === 'done' ? true : false; });
+    return THC = Object.values(G).sort((a, b) => b.last.t - a.last.t);
+  }
+  const isNew = g => g.L.some(m => m.r !== AUTH.role && m.t > (READ[g.id] || Date.now() - 14 * 864e5));
+  const wUnread = () => threads().filter(isNew).length;
+  const wNeedN = () => isAdmin() ? NEED.filter(n => n.k === 'sup' ? n.st !== 'ok' : n.st === 'new').length : NEED.filter(n => n.k === 'req' && n.at && n.at > (READ.need || 0)).length;
+  const readSave = () => { const ids = {}; threads().forEach(g => { ids[g.id] = 1; }); Object.keys(READ).forEach(k => { if (k !== 'need' && !ids[k]) delete READ[k]; }); LS.set('lx_wread', READ); };
+  const wTo = s => s === HUB ? tr('Admin') : shopName(s);
+  function thRow(g) {
+    const m = g.root, l = g.last, im = sum(g.L, x => (x.im || []).length);
+    return '<button type="button" class="list-item thr' + (isNew(g) ? ' new' : '') + '" data-a="wth" data-id="' + esc(g.id) + '"><span class="grow"><b>' + wt(m.k)[1] + ' ' + esc(tr(wt(m.k)[2])) + '</b><span class="sub" style="display:block">' + (m.no ? '#' + esc(m.no) + ' · ' : '') + esc(wTo(m.s)) + (im ? ' · 📷 ' + im : '') + (g.L.length > 1 ? ' · 💬 ' + g.L.length : '') + '</span><span style="display:block">' + (l.st === 'done' ? '✓ ' + esc(tr('Settled')) : U(l.x || '')) + '</span></span><span class="sub" style="text-align:right">' + esc(D8.etText(ymdOf(l.t))) + '<br>' + hhmm(l.t) + '</span></button>';
+  }
+  function vMsgs() {
+    const A = threads(), L0 = A.filter(g => WZ.ms === 'all' || (WZ.ms === 'done') === g.done);
+    return (isWash() ? '<h1>💬 ' + esc(tr('Messages')) + '</h1>' : '') + '<button type="button" class="btn wide" data-a="wnew" data-v="">+ ' + esc(tr('New message')) + '</button><div class="chips" role="group" aria-label="' + esc(tr('Status')) + '" style="margin-top:10px">' + [['open', 'Open'], ['done', 'Settled'], ['all', 'All']].map(x => '<button type="button" data-a="wms" data-v="' + x[0] + '" aria-pressed="' + (WZ.ms === x[0]) + '">' + esc(tr(x[1])) + ' · ' + (x[0] === 'all' ? A.length : A.filter(g => g.done === (x[0] === 'done')).length) + '</button>').join('') + '</div>' +
+      (L0.length ? '<div class="card">' + L0.slice(0, WZ.more.msg ? 2000 : 40).map(thRow).join('') + '</div>' + (L0.length > 40 && !WZ.more.msg ? '<button type="button" class="btn ghost wide" data-a="wmore" data-v="msg">' + esc(tr('Show all')) + ' (' + L0.length + ')</button>' : '') : '<div class="empty">' + esc(tr('No messages here.')) + '</div>');
+  }
+  const wPhotos = (im, s) => (im || []).length ? '<div class="wphs">' + im.map(id => '<button type="button" class="wph" data-a="wzoom" data-img="' + esc(id) + '" data-s="' + s + '" aria-label="' + esc(tr('Photo')) + '">📷</button>').join('') + '</div>' : '';
+  const wDraft = a => '<label class="f"><span class="l">' + esc(tr(a === 'wsend' ? 'What did you see? (optional)' : 'Reply')) + '</span><textarea id="wtx" data-wd="x" rows="3" maxlength="600">' + esc(WD.x) + '</textarea></label>' + (WD.im.length ? '<div class="wphs">' + WD.im.map((p, i) => '<span class="wph on"><img alt="" src="data:image/jpeg;base64,' + p.b64 + '"><button type="button" class="ib" data-a="wphx" data-i="' + i + '" aria-label="' + esc(tr('Remove')) + '">' + IC.x + '</button></span>').join('') + '</div>' : '') +
+    '<div class="g2" style="margin-top:8px"><button type="button" class="btn ghost" data-a="wph"' + (WD.im.length >= 4 ? ' disabled' : '') + '>📷 ' + esc(tr('Add a photo')) + '</button><button type="button" class="btn" data-a="' + a + '">' + esc(tr('Send')) + '</button></div>';
+  const wHead = (t, x) => '<div class="hd"><h2>' + t + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + (x || '');
+  function vWnew() {
+    const t = WD.tid && T.find(x => x.id === WD.tid), to = myStore() != null ? '' : t ? '' : '<label class="f"><span class="l">' + esc(tr('To')) + '</span><select data-wd="s"><option value="">' + esc(tr('Choose')) + '…</option>' + shopIdx().filter(i => i !== HUB).map(i => '<option value="' + i + '"' + (WD.s === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '<option value="' + HUB + '"' + (WD.s === String(HUB) ? ' selected' : '') + '>' + esc(tr(isWash() ? 'Admin only' : 'The wash only')) + '</option></select></label>';
+    return wHead('💬 ' + (t ? '#' + esc(t.no) + ' · ' + esc(shopName(t.s)) : esc(tr('New message')))) + to + '<p class="sub" style="margin:8px 0 6px">' + esc(tr('What is it about?')) + '</p><div class="chips wrap">' + WT.map(x => '<button type="button" data-a="wtype" data-v="' + x[0] + '" aria-pressed="' + (WD.k === x[0]) + '">' + x[1] + ' ' + esc(tr(x[2])) + '</button>').join('') + '</div>' + wDraft('wsend');
+  }
+  function vWth(g) {
+    const m = g.root, t = m.tid && T.find(x => x.id === m.tid);
+    return wHead(wt(m.k)[1] + ' ' + esc(tr(wt(m.k)[2])), '<p class="sub" style="margin:0 0 8px">' + (m.no ? '#' + esc(m.no) + ' · ' : '') + esc(wTo(m.s)) + (t && t.c ? ' · ' + U(t.c) : '') + '</p>') + (t ? '<button type="button" class="btn ghost sm" data-a="wopen" data-id="' + esc(t.id) + '">' + esc(tr('Open the ticket')) + '</button>' : '') +
+      '<div class="wmsgs">' + g.L.map(x => '<div class="wm' + (x.r === AUTH.role ? ' me' : '') + '"><small>' + esc(x.by || '') + ' · ' + esc(tr(x.r === 'wash' ? 'Wash' : x.r === 'admin' ? 'Admin' : 'Shop')) + ' · ' + esc(D8.etText(ymdOf(x.t))) + ', ' + hhmm(x.t) + '</small>' + (x.st === 'done' ? '<div>✓ ' + esc(tr('Settled')) + '</div>' : '') + (x.x ? '<div>' + U(x.x) + '</div>' : '') + wPhotos(x.im, x.s) + '</div>').join('') + '</div>' + wDraft('wreply') + (g.done ? '' : '<button type="button" class="btn ghost wide" data-a="wdone">✓ ' + esc(tr('Settled, nothing more to do')) + '</button>');
+  }
+  function wPost(o) {
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), im = WD.im.map(p => p.id), d = Object.assign({ id, r: AUTH.role, t: Date.now(), by: meName(), x: WD.x.trim().slice(0, 600) }, im.length ? { im } : {}, o); if (!d.x) delete d.x;
+    const P = WD.im.slice(); WD = { x: '', im: [], k: 'stain', s: '', tid: '' }; READ[d.th || id] = d.t; put('wmsg', id, d, d.s); readSave();
+    Promise.all(P.map(p => IDB.put({ id: p.id, b64: p.b64, s: d.s, tid: 'msg:' + id, sent: 0 }))).then(() => rcSync()).catch(() => toast(tr('The photo could not be kept on this phone.')));
+  }
+  /* photo → colour JPEG of at most about 90 KB, long side up to 1100 px */
+  async function shrinkPhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('bad image')); i.src = url; });
+      for (let max = 1100; max > 380; max = Math.round(max * 0.8)) { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        for (const q of [0.66, 0.54, 0.42]) { const d = c.toDataURL('image/jpeg', q); if (d.length <= 125000) return d.slice(d.indexOf(',') + 1); } }
+      throw new Error('too big');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const wInput = document.createElement('input'); wInput.type = 'file'; wInput.accept = 'image/*'; wInput.multiple = true; wInput.hidden = true; wInput.id = 'wfile'; document.body.appendChild(wInput);
+  wInput.addEventListener('change', async () => {
+    const F0 = [...(wInput.files || [])].slice(0, 4 - WD.im.length); wInput.value = '';
+    for (const f of F0) { try { const b64 = await shrinkPhoto(f); WD.im.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), b64 }); } catch (e) { toast(tr('This photo could not be read. Try again.')); } }
+    if (sheet && (sheet.k === 'wnew' || sheet.k === 'wth')) renderSheet();
+  });
+  function wFill() { $$('#sheet .wph[data-img]').forEach(async e => { const b = await rcLoad(e.dataset.img, +e.dataset.s); e.innerHTML = b ? '<img alt="" src="data:image/jpeg;base64,' + b + '">' : '<small>' + esc(tr(navigator.onLine ? 'Photo is on its way' : 'Offline')) + '</small>'; }); }
+  /* ---------- Supplies running low, and requests to the admin ---------- */
+  const SUPS = ['Detergent', 'Bleach', 'Softener', 'Stain remover', 'Starch', 'Dry-clean liquid', 'Plastic covers', 'Hangers', 'Tags and pins', 'Fuel or gas'];
+  const REQ = [['buy', '🛒', 'Something to buy'], ['fix', '🔧', 'Machine problem'], ['ppl', '👥', 'Workers'], ['pay', '💵', 'Money'], ['other', '✋', 'Other']];
+  const supId = n => 'sup-' + SUPS.indexOf(n);
+  function vNeeds() {
+    const H = {}; NEED.forEach(n => { if (n.k === 'sup') H[n.id] = n; }); const L0 = SUPS.map(n => H[supId(n)] || { id: supId(n), k: 'sup', n, st: 'ok' }).concat(Object.values(H).filter(n => !/^sup-\d+$/.test(n.id)));
+    const O = { out: 0, low: 1, ok: 2 }; if (isAdmin()) L0.sort((a, b) => O[a.st] - O[b.st]);
+    const R = NEED.filter(n => n.k === 'req').sort((a, b) => (a.st === 'new' ? 0 : 1) - (b.st === 'new' ? 0 : 1) || b.t - a.t), bad = L0.filter(n => n.st !== 'ok').length;
+    const LS0 = { new: 'Waiting', yes: 'Approved', no: 'Not now', done: 'Done' };
+    return (isWash() ? '<h1>📦 ' + esc(tr('Stock and requests')) + '</h1>' : '') + '<h3>' + esc(tr('Supplies at the wash')) + '</h3><p class="sub">' + esc(isAdmin() ? (bad ? bad + ' ' + tr('running low or finished. Tap OK when you have bought it.') : tr('Everything is fine.')) : tr('Tap Low or Finished and the admin sees it.')) + '</p><div class="card">' +
+      L0.map(n => '<div class="list-item sup"><span class="grow"><b>' + esc(tr(n.n)) + '</b>' + (n.t ? '<span class="sub" style="display:block">' + esc(D8.etText(ymdOf(n.t))) + ', ' + hhmm(n.t) + ' · ' + esc(n.by || '') + '</span>' : '') + '</span><span class="seg" role="group" aria-label="' + esc(tr(n.n)) + '">' + [['ok', 'OK'], ['low', 'Low'], ['out', 'Finished']].map(x => '<button type="button" class="x-' + x[0] + '" data-a="wsup" data-id="' + esc(n.id) + '" data-n="' + esc(n.n) + '" data-v="' + x[0] + '" aria-pressed="' + (n.st === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</span></div>').join('') +
+      '<div class="row" style="margin-top:10px"><input id="wsupn" maxlength="40" placeholder="' + esc(tr('Another supply')) + '" aria-label="' + esc(tr('Another supply')) + '"><button type="button" class="btn ghost" data-a="wsupadd">' + esc(tr('Add')) + '</button></div></div>' +
+      '<h3>' + esc(tr('Requests to the admin')) + '</h3>' + (isWash() ? '<div class="card"><div class="chips wrap">' + REQ.map(x => '<button type="button" data-a="wrt" data-v="' + x[0] + '" aria-pressed="' + ((WZ.rq || 'buy') === x[0]) + '">' + x[1] + ' ' + esc(tr(x[2])) + '</button>').join('') + '</div><label class="f"><span class="l">' + esc(tr('What do you need?')) + '</span><textarea id="wreq" data-wd="rq" rows="2" maxlength="400">' + esc(WD.rq || '') + '</textarea></label><label class="row" style="margin:8px 0;min-height:40px"><input type="checkbox" id="wurg" style="width:22px;height:22px;min-height:0"' + (WD.ug ? ' checked' : '') + '> ' + esc(tr('Urgent')) + '</label><button type="button" class="btn wide" data-a="wreqgo">' + esc(tr('Send to the admin')) + '</button></div>' : '') +
+      (R.length ? '<div class="card">' + R.slice(0, WZ.more.req ? 2000 : 30).map(n => { const y = REQ.find(x => x[0] === n.q) || REQ[4]; return '<div class="list-item" style="flex-wrap:wrap"><span class="grow"><b>' + y[1] + ' ' + (n.ug ? '<span class="down">' + esc(tr('Urgent')) + '</span> · ' : '') + U(n.x) + '</b><span class="sub" style="display:block">' + esc(D8.etText(ymdOf(n.t))) + ', ' + hhmm(n.t) + ' · ' + esc(n.by || '') + '</span>' + (n.an ? '<span class="chint" style="display:block">' + U(n.an) + '</span>' : '') + '</span><span class="tag ' + (n.st === 'new' ? 't-wash' : n.st === 'no' ? 't-void' : 't-ready') + '">' + esc(tr(LS0[n.st])) + '</span>' +
+        (isAdmin() && n.st !== 'done' ? '<span class="row" style="flex-basis:100%;gap:6px">' + [['yes', 'Approve'], ['no', 'Not now'], ['done', 'Done']].filter(x => x[0] !== n.st).map(x => '<button type="button" class="btn ghost sm" data-a="wans" data-id="' + esc(n.id) + '" data-v="' + x[0] + '">' + esc(tr(x[1])) + '</button>').join('') + '<button type="button" class="btn ghost sm" data-a="wans" data-id="' + esc(n.id) + '" data-v="say">💬 ' + esc(tr('Reply')) + '</button></span>' : '') + '</div>'; }).join('') + '</div>' + (R.length > 30 && !WZ.more.req ? '<button type="button" class="btn ghost wide" data-a="wmore" data-v="req">' + esc(tr('Show all')) + ' (' + R.length + ')</button>' : '') : '<p class="sub">' + esc(tr('No requests yet.')) + '</p>');
+  }
+  /* ---------- Day log: who did what, and when ---------- */
+  function vLog() {
+    const d = WZ.day || today(), E = [], ok = s => myStore() != null || WZ.s === 'all' || s === +WZ.s, on = t => ymdOf(t) === d, K = { g: 'Received', w: 'Washed', l: 'Loaded', u: 'Step undone' }, Z = { out: 0, g: 0, w: 0, l: 0, back: 0 };
+    Object.keys(DB.rows).forEach(k => { const r = DB.rows[k]; if (r.kind !== 'wash' || r.deleted || !ok(r.store)) return; (r.data.lg || []).forEach(e => { if (on(e[0])) { E.push([e[0], e[1], '#' + r.data.no + ' · ' + tr(K[e[2]]) + ' · ' + e[3] + ' ' + tr('pcs'), r.store]); } }); ['g', 'w', 'l'].forEach(x => { const v = r.data[x]; if (v && on(v[0])) Z[x] += v[2] || 0; }); });
+    TRIP.forEach(x => { if (ok(x.s) && on(x.t)) { Z[x.d] += x.q; E.push([x.t, x.by, '🚐 ' + tr(x.d === 'out' ? 'Picked up' : 'Brought back to the shop') + ' · ' + x.tk.length + ' ' + tr(x.tk.length === 1 ? 'ticket' : 'tickets') + ' · ' + x.q + ' ' + tr('pcs') + (x.left && x.left.length ? ' · ' + x.left.length + ' ' + tr('stay') : ''), x.s]); } });
+    MSG.forEach(m => { if (on(m.t) && (m.s === HUB || ok(m.s))) E.push([m.t, m.by, '💬 ' + (m.no ? '#' + m.no + ' · ' : '') + (m.st === 'done' ? tr('Settled') : (m.th ? tr('Reply') : tr(wt(m.k)[2])) + (m.x ? ': ' + m.x : '')), m.s]); });
+    NEED.forEach(n => (n.lg || []).forEach(e => { if (on(e[0])) E.push([e[0], e[1], '📦 ' + (n.k === 'sup' ? tr(n.n) : n.x) + ' · ' + tr(e[2]), HUB]); }));
+    E.sort((a, b) => b[0] - a[0]);
+    return wShops({}, true) + dateField('Day', 'id="wday" max="' + today() + '"', d) + '<div class="stats" style="margin-top:10px">' + [['out', 'Picked up'], ['g', 'Received'], ['w', 'Washed'], ['l', 'Loaded'], ['back', 'Brought back']].map(x => '<div class="stat"><span>' + esc(tr(x[1])) + '</span><b>' + Z[x[0]] + ' <small class="sub">' + esc(tr('pcs')) + '</small></b></div>').join('') + '</div>' +
+      (E.length ? '<div class="card">' + E.slice(0, 400).map(e => '<div class="list-item"><span class="sub" style="min-width:64px">' + hhmm(e[0]) + '</span><span class="grow">' + U(e[2]) + '<span class="sub" style="display:block">' + esc(e[3] === HUB ? SET.hub : shopName(e[3])) + ' · ' + esc(e[1] || '') + '</span></span></div>').join('') + '</div>' : '<div class="empty">' + esc(tr('Nothing was recorded on this day.')) + '</div>');
+  }
+  /* on the ordinary ticket: where it is, and what the wash wrote about it */
+  function washLine(t) {
+    if (!washOn() || isWash()) return ''; const s = wst(t), M = threads().filter(g => g.root.tid === t.id);
+    return (s ? '<div class="moves">🫧 ' + esc(tr(WL[s])) + '</div>' : '') + M.map(g => '<button type="button" class="note ' + (g.done ? 'info' : 'warn') + '" data-a="wth" data-id="' + esc(g.id) + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">💬 ' + esc(tr(wt(g.root.k)[2])) + (g.root.x ? ': ' + U(g.root.x) : '') + (g.done ? ' · ✓' : '') + '</button>').join('');
+  }
+  /* settings, admin only */
+  function washSet() {
+    const two = (a, on) => '<div class="seg" role="group"><button type="button" data-a="' + a + '" data-v="0" aria-pressed="' + !on + '">' + esc(tr('Off')) + '</button><button type="button" data-a="' + a + '" data-v="1" aria-pressed="' + !!on + '">' + esc(tr('On')) + '</button></div>', has = ACC.find(x => x.role === 'wash');
+    return '<div class="card" id="washset"><h3 style="margin-top:0">🫧 ' + esc(tr('Wash tab')) + '</h3><p class="sub">' + esc(tr('For picking up and bringing back clothes, and for the people at the wash.')) + '</p>' + two('wseton', SET.wash) +
+      (SET.wash ? '<p class="sub" style="margin:12px 0 6px"><b>' + esc(tr('Shops see it too')) + '</b><br>' + esc(tr('Leave this off while you drive yourself. On: each shop can tick what it gave to the driver and answer the wash.')) + '</p>' + two('wsetshop', SET.washShop) +
+        '<p class="sub" style="margin:12px 0 6px"><b>' + esc(tr('The wash may write tickets')) + '</b><br>' + esc(tr('Only for customers who come straight to the wash. The money they take there is counted in your cash as its own place.')) + '</p>' + two('wsetnew', SET.washNew) +
+        '<p class="sub" style="margin:12px 0 0"><b>' + esc(tr('Login for the wash workers')) + '</b><br>' + esc(tr(has ? 'It is on. They choose this name when signing in.' : 'Not made yet. They see tickets, clothes, notes, prices and phone numbers but cannot change them, and never see cash.')) + (has ? ' <b>' + esc(has.name) + '</b>' : '') + '</p><div class="g2"><label class="f"><span class="l">' + esc(tr('Name')) + '</span><input id="wlname" maxlength="40" value="' + esc(has ? has.name : SET.hub) + '"></label><label class="f"><span class="l">' + esc(tr(has ? 'New PIN' : 'PIN, 4 to 8 digits')) + '</span><input id="wlpin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"></label></div><button type="button" class="btn wide" data-a="wlogin">' + esc(tr(has ? 'Change the PIN' : 'Make the wash login')) + '</button>' + (has ? '<button type="button" class="btn ghost wide" data-a="wlogoff">' + esc(tr('Remove the wash login')) + '</button>' : '') : '') + '</div>';
+  }
+  /* everything tapped in the wash tab; returns true when it was one of these */
+  async function washAct(a, v, b) {
+    const t = b.dataset.id ? T.find(x => x.id === b.dataset.id) : null, go = () => { render(); return true; };
+    switch (a) {
+      case 'wsec': WZ.sec = v; if (v === 'need') { READ.need = Date.now(); LS.set('lx_wread', READ); } return go();
+      case 'wshop': WZ.s = v; WZ.off = {}; WZ.on = {}; delete WH.wpick; delete WH.wback; go(); window.scrollTo(0, 0); return true;
+      case 'wstg': WZ.st = v; WZ.q = ''; return go();
+      case 'wmore': WZ.more[v] = 1; return go();
+      case 'wms': WZ.ms = v; return go();
+      case 'wpk': WZ.off[t.id] = !WZ.off[t.id]; return go();
+      case 'wpall': case 'wball': wLive().forEach(x => { if (x.s !== wOne()) return; if (a === 'wpall') WZ.off[x.id] = v === '0'; else WZ.on[x.id] = v === '1'; }); return go();
+      case 'wbk': WZ.on[t.id] = !wBackOn(t); return go();
+      case 'wpickgo': {
+        const i = wOne(), W = whenRead('wpick'); if (W.err) { toast(W.err); return true; } const L0 = wLive().filter(x => x.s === i && wst(x) === 'shop'), on = L0.filter(x => !WZ.off[x.id]), rows = []; if (!on.length) return true;
+        on.forEach(x => { const c = JSON.parse(JSON.stringify(x)), at = Math.max(W.t, c.rw ? c.rw.t || 0 : c.tin); if (c.rw) c.rw.sent = at; else { c.tsent = at; if (W.r) c.tsentR = W.r; else delete c.tsentR; } lg(c, 'picked up for the wash', whenLabel({ t: at, r: W.r })); rows.push(['ticket', c.id, c, c.s]); });
+        const id = 'tp' + Date.now().toString(36); rows.push(['trip', id, { id, d: 'out', s: i, t: W.t, by: meName(), q: sum(on, wq), tk: on.map(x => [x.id, x.no, wq(x)]), left: L0.filter(x => WZ.off[x.id]).map(x => [x.id, x.no]) }, i]);
+        const msg = '🚐 ' + tr('Picked up') + ' · ' + wPcs(on); putMany(rows); WZ.off = {}; delete WH.wpick; toast(msg, 4000); go(); window.scrollTo(0, 0); return true; }
+      case 'wbackgo': {
+        const i = wOne(), W = whenRead('wback'); if (W.err) { toast(W.err); return true; } const on = wLive().filter(x => x.s === i && wst(x) !== 'shop' && wBackOn(x)), rows = [], bad = [], tk = [];
+        on.forEach(x => { const q = wBackQ(x), all = wq(x); let c;
+          if (q < all && !x.rw) { c = JSON.parse(JSON.stringify(x)); const b0 = x.part ? x.part.back : 0, of = x.part ? x.part.of : pcs(x), d = addDays(today(), 1); c.part = { back: b0 + q, of, due: d, t: W.t, note: '', by: AUTH.name }; lg(c, 'partly back from wash', (b0 + q) + '/' + of + ' · ' + whenLabel(W)); }
+          else c = moveTicket('back', x, W);
+          if (typeof c === 'string') { bad.push('#' + x.no + ': ' + c); return; } rows.push(['ticket', c.id, c, c.s]); tk.push([x.id, x.no, q]); });
+        if (tk.length) { const id = 'tp' + Date.now().toString(36); rows.push(['trip', id, { id, d: 'back', s: i, t: W.t, by: meName(), q: sum(tk, k => k[2]), tk }, i]); putMany(rows); WZ.on = {}; delete WH.wback; }
+        toast(bad.length ? bad.slice(0, 3).join(' · ') : '🏪 ' + tr('Brought back to the shop') + ' · ' + tk.length, 4000); go(); window.scrollTo(0, 0); return true; }
+      case 'wgo': if (!t || !canTick()) return true; putMany(wSteps(t, b.dataset.k)); toast('✓ #' + t.no + ' · ' + tr({ g: 'Received', w: 'Washed', l: 'Loaded' }[b.dataset.k])); return go();
+      case 'wallgo': { const s = +b.dataset.s, x = WSTG.find(y => y[0] === WZ.st), L0 = wLive().filter(y => y.s === s && wst(y) === WZ.st); if (!x || !x[2] || !canTick() || !L0.length || !confirm(shopName(s) + ': ' + tr(x[3]) + ' · ' + wPcs(L0) + '?')) return true; putMany(L0.flatMap(y => wSteps(y, x[2]))); toast('✓ ' + wPcs(L0)); return go(); }
+      case 'wopen': if (!t) return true; WD = Object.assign(WD, { x: '', im: [] }); sheet = { k: 'wtk', id: t.id }; renderSheet(); return true;
+      case 'wgo1': { if (!t || !canTick()) return true; const n = Math.round(num($('#wcnt').value)), all = wq(t), k = b.dataset.k; if (!(n >= 0 && n <= 500)) { toast(tr('Write how many pieces you counted.')); return true; }
+        putMany(wSteps(t, k, n)); const w = WSH[wid(t)] || {}; toast('✓ #' + t.no + ' · ' + n + ' ' + tr('pcs'));
+        if (n !== all && (k === 'g' || !w.g || w.g[2] === all)) { WD = { x: tr('Counted') + ' ' + n + ', ' + tr('should be') + ' ' + all, im: [], k: n < all ? 'miss' : 'count', s: '', tid: t.id }; sheet = { k: 'wnew' }; } else sheet = null; return go(); }
+      case 'wundo': if (!t || !canTick()) return true; putMany([wStep(t, 'u')]); return go();
+      case 'wunpick': { if (!t || !isAdmin()) return true; const c = JSON.parse(JSON.stringify(t)); if (c.rw) delete c.rw.sent; else { c.tsent = null; delete c.tsentR; } lg(c, 'not picked up after all'); saveTicket(c); sheet = null; return go(); }
+      case 'wnew': WD = { x: '', im: [], k: isWash() ? 'stain' : 'other', s: WZ.s !== 'all' && myStore() == null ? WZ.s : '', tid: v || '' }; sheet = { k: 'wnew' }; renderSheet(); return true;
+      case 'wwalk': F = blank(); F.s = HUB; F.noAuto = true; tab = 'new'; go(); window.scrollTo(0, 0); return true;
+      case 'wflag': { if (!t) return true; const C = priceChk(t), d = stt(t) === 'part' ? t.part.due : dueOf(t); WD = { im: [], s: '', tid: t.id, k: v, x: v === 'price' ? C.R.filter(x => x.low).map(x => x.d + ': ' + money(x.p) + ' (' + uTxt(x.u) + ')').join(', ') : v === 'short' && d ? tr('Needed') + ' ' + D8.etText(d) + ' · ' + relDay(d) + '. ' : '' }; sheet = { k: 'wnew' }; renderSheet(); return true; }
+      case 'wtype': WD.k = v; renderSheet(); return true;
+      case 'wph': wInput.click(); return true;
+      case 'wphx': WD.im.splice(+b.dataset.i, 1); renderSheet(); return true;
+      case 'wsend': { const x = WD.tid && T.find(y => y.id === WD.tid), s = x ? x.s : myStore() != null ? myStore() : WD.s === '' ? null : +WD.s; if (s == null) { toast(tr('Choose who it is for.')); return true; } if (!x && !WD.x.trim() && !WD.im.length) { toast(tr('Write a few words or add a photo.')); return true; }
+        wPost(Object.assign({ s, k: WD.k }, x ? { tid: x.id, no: x.no } : {})); sheet = null; toast(tr('Sent')); return go(); }
+      case 'wth': { const g = threads().find(x => x.id === b.dataset.id); if (!g) return true; READ[g.id] = Date.now(); readSave(); WD = { x: '', im: [], k: 'other', s: '', tid: '' }; sheet = { k: 'wth', id: g.id }; return go(); }
+      case 'wreply': case 'wdone': { const g = sheet && threads().find(x => x.id === sheet.id); if (!g) return true; if (a === 'wreply' && !WD.x.trim() && !WD.im.length) { toast(tr('Write a few words or add a photo.')); return true; }
+        wPost(Object.assign({ s: g.root.s, th: g.id }, g.root.tid ? { tid: g.root.tid, no: g.root.no } : {}, a === 'wdone' ? { st: 'done' } : {})); if (a === 'wdone') sheet = null; return go(); }
+      case 'wzoom': { const i = b.querySelector('img'); if (i) b.classList.toggle('big'); return true; }
+      case 'wsup': { const o = NEED.find(n => n.id === b.dataset.id) || { id: b.dataset.id, k: 'sup', n: b.dataset.n }, now = Date.now(); put('need', o.id, Object.assign({}, o, { st: v, t: now, by: meName(), lg: (o.lg || []).concat([[now, meName(), v === 'ok' ? 'OK' : v === 'low' ? 'Low' : 'Finished']]).slice(-20) }), HUB); return go(); }
+      case 'wsupadd': { const n = $('#wsupn').value.trim(), now = Date.now(); if (!n) return true; if (SUPS.concat(NEED.filter(x => x.k === 'sup').map(x => x.n)).some(x => nmNorm(x) === nmNorm(n) || nmNorm(tr(x)) === nmNorm(n))) { toast(tr('It is already in the list.')); return true; } const id = 'sup' + now.toString(36); put('need', id, { id, k: 'sup', n, st: 'low', t: now, by: meName(), lg: [[now, meName(), 'Low']] }, HUB); return go(); }
+      case 'wrt': WZ.rq = v; return go();
+      case 'wreqgo': { const x = (WD.rq || '').trim(), now = Date.now(), id = 'rq' + now.toString(36); if (!x) { toast(tr('Write what you need.')); return true; } put('need', id, Object.assign({ id, k: 'req', q: WZ.rq || 'buy', x: x.slice(0, 400), st: 'new', t: now, by: meName(), lg: [[now, meName(), 'Request']] }, WD.ug ? { ug: 1 } : {}), HUB); WD.rq = ''; WD.ug = false; toast(tr('Sent to the admin')); return go(); }
+      case 'wans': { const n = NEED.find(x => x.id === b.dataset.id); if (!n || !isAdmin()) return true; const now = Date.now(), c = Object.assign({}, n, { at: now }); if (v === 'say') { const r = prompt(n.x, n.an || ''); if (r == null) return true; c.an = r.trim().slice(0, 300); } else c.st = v; c.lg = (n.lg || []).concat([[now, meName(), v === 'say' ? 'Reply' : { yes: 'Approved', no: 'Not now', done: 'Done' }[v]]]).slice(-20); put('need', n.id, c, HUB); return go(); }
+      case 'wseton': case 'wsetshop': case 'wsetnew': if (!isAdmin()) return true; put('setting', 'main', Object.assign({}, SET, { [{ wseton: 'wash', wsetshop: 'washShop', wsetnew: 'washNew' }[a]]: +v }), null); return go();
+      case 'wlogin': case 'wlogoff': { if (!isAdmin()) return true; const p = a === 'wlogin' ? $('#wlpin').value.trim() : null, n = a === 'wlogin' ? $('#wlname').value.trim() : null; if (a === 'wlogin' && !/^\d{4,8}$/.test(p)) { toast(tr('The PIN is 4 to 8 digits.')); return true; } if (a === 'wlogoff' && !confirm(tr('Remove the wash login? The wash phones can no longer open the app.'))) return true;
+        try { const r = await rpc('lx_wash_login', { p_user: AUTH.user, p_pin: AUTH.pin, p_on: a === 'wlogin', p_new: p, p_name: n }); toast(tr(r && r.ok ? 'Saved.' : 'It could not be changed.')); if (r && r.ok) { await loadAccounts(); if (a === 'wlogoff') ACC = ACC.filter(x => x.role !== 'wash'); } } catch (e) { toast(tr('No internet.')); } return go(); }
+      case 'wname': PREF.wname = $('#wname').value.trim().slice(0, 30); LS.set('lx_pref', PREF); toast(tr('Saved.')); return go();
+    }
+    return false;
+  }
+
   /* ---------- Cash, reports, monthly costs and expenses ---------- */
   // Kinds of day-to-day spending, in groups. Rent and salaries are monthly costs (see Monthly costs), not entered here.
   const EXPG = [
@@ -1000,7 +1287,7 @@
   const BILLS = ['Electricity (light)', 'Water', 'Phone and internet', 'Guard service', 'Cleaning service', 'Car (monthly)', 'Other'];
   let CV = 'money';
   const RCAL = () => PREF.rcal || 'et';           // reports use the Ethiopian calendar unless the admin picks the European one
-  const places = () => shopIdx().concat(isAdmin() ? [HUB] : []);
+  const places = () => shopIdx().filter(i => i !== HUB).concat(isAdmin() ? [HUB] : []);
   const placeSel = (attr, sel) => '<select ' + attr + '>' + places().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
   function cashIn(store, a, z) { // money received between days a..z (inclusive), not counting opening-stock payments
     let s = 0; T.forEach(t => { if (store != null && t.s !== store) return; (t.pay || []).forEach(p => { if (p.k === 'open') return; const d = ymdOf(p.t); if (d >= a && d <= z) s += num(p.a) || 0; }); }); return r2(s);
@@ -1069,7 +1356,7 @@
     const hubE = expOf(HUB, a, z), hubF = fixedOf(HUB, a, z);
     h += '<div class="sc"><table><tr><th>' + esc(tr('Place')) + '</th><th>' + esc(tr('Cash in')) + '</th><th>' + esc(tr(partial ? 'Same days last month' : 'Last month')) + '</th><th>' + esc(tr('Growth')) + '</th><th>' + esc(tr('Expenses')) + '</th><th>' + esc(tr('Monthly costs')) + '</th><th>' + esc(tr('Profit')) + '</th></tr>' +
       rows.map(r => '<tr><td>' + esc(shopName(r.i)) + '</td><td>' + esc(money(r.c)) + '</td><td>' + esc(money(r.p)) + '</td><td class="' + (r.g == null ? '' : r.g >= 0 ? 'up' : 'down') + '">' + (r.g == null ? '—' : (r.g >= 0 ? '+' : '') + r.g + '%') + '</td><td>' + esc(money(r.e)) + '</td><td>' + esc(money(r.f)) + '</td><td>' + esc(money(r.c - r.e - r.f)) + '</td></tr>').join('') +
-      '<tr><td>' + esc(SET.hub) + '</td><td>—</td><td>—</td><td>—</td><td>' + esc(money(hubE)) + '</td><td>' + esc(money(hubF)) + '</td><td>' + esc(money(-hubE - hubF)) + '</td></tr>' +
+      (shops.indexOf(HUB) >= 0 ? '' : '<tr><td>' + esc(SET.hub) + '</td><td>—</td><td>—</td><td>—</td><td>' + esc(money(hubE)) + '</td><td>' + esc(money(hubF)) + '</td><td>' + esc(money(-hubE - hubF)) + '</td></tr>') +
       '<tr class="tt"><td>' + esc(tr('Total')) + '</td><td>' + esc(money(ci)) + '</td><td>' + esc(money(pc)) + '</td><td>' + (pct(ci, pc) == null ? '—' : (ci >= pc ? '+' : '') + pct(ci, pc) + '%') + '</td><td>' + esc(money(ex)) + '</td><td>' + esc(money(fx)) + '</td><td>' + esc(money(pr)) + '</td></tr></table></div>';
     const cats = {}; EXP.filter(e => !e.del && e.d >= a && e.d <= z).forEach(e => { cats[e.cat] = (cats[e.cat] || 0) + (num(e.a) || 0); });
     ['rent', 'staff', 'bill'].forEach(t => { const v = fixedOf(null, a, z, t); if (v) cats[{ rent: 'Rent', staff: 'Salaries', bill: 'Monthly bills' }[t]] = v; });
@@ -1588,6 +1875,8 @@
   function vMore() {
     const adm = isAdmin();
     let h = '<h1>' + esc(tr('More')) + '</h1><button type="button" class="btn ghost wide" data-a="gotothemes" style="margin:0 0 10px">🎨 ' + esc(tr('Themes')) + ' · ' + esc(tr(LXT.T[LXT.now()].n)) + '</button>';
+    if (isWash()) h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Who is working on this phone?')) + '</h3><p class="sub">' + esc(tr('The name is written beside everything ticked on this phone.')) + '</p><div class="row"><input id="wname" maxlength="30" value="' + esc(PREF.wname || '') + '" aria-label="' + esc(tr('Name')) + '"><button type="button" class="btn" data-a="wname">' + esc(tr('Save')) + '</button></div></div>';
+    if (adm) h += washSet();
     if (adm) h += '<button type="button" class="btn ghost wide" data-a="gotoprices" style="margin-bottom:10px">' + IC.price + esc(tr('Prices')) + (PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length ? ' · ⚠ ' + PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length + ' ' + esc(tr('not updated')) : '') + '</button>';
     if (adm) {
       h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Shops: names and PINs')) + '</h3><p class="sub">' + esc(tr('To rename a shop, change its name here and tap Save. The new name shows on every phone.')) + '</p><label class="f"><span class="l">' + esc(tr('Shops in use')) + '</span><select id="st_n">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option' + (n === SET.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
@@ -1602,14 +1891,14 @@
       h += '<div class="card" id="themes"><h3 style="margin-top:0">🎨 ' + esc(tr('Themes')) + '</h3><p class="sub">' + esc(tr('Only for this phone. Standard is the look you know.')) + '</p><h3>' + esc(tr('Colours')) + '</h3>' + grp('c') + '<h3>' + esc(tr('Holidays')) + '</h3>' + grp('h') +
         '<p class="sub" style="margin:8px 0 6px">' + esc(tr('Dress up for each holiday by itself')) + (o.hol && cur !== o.t ? ' · <b>' + esc(tr(LXT.T[cur].n)) + '</b>' : '') + '</p>' + two('thhol', o.hol, 'No', 'Yes') + '<p class="sub">' + esc(tr('Eid follows the moon, so choose it yourself.')) + '</p>' +
         '<h3>' + esc(tr('Look')) + '</h3>' + two('thglass', o.glass, 'Solid', 'Liquid glass') + '<h3>' + esc(tr('Background')) + '</h3><div class="chips wrap">' + LXT.BGS.map(x => '<button type="button" data-a="thbg" data-v="' + x[0] + '" aria-pressed="' + (o.bg === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div><input type="file" id="thphoto" accept="image/*" hidden></div>'; }
-    h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Signed in as')) + ' ' + esc(isAdmin() ? tr('Admin') : shopName(myStore())) + '</h3><p class="sub">' + esc(tr('Version')) + ' ' + VERSION + '</p>' +
+    h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Signed in as')) + ' ' + esc(isAdmin() ? tr('Admin') : isWash() ? AUTH.name : shopName(myStore())) + '</h3><p class="sub">' + esc(tr('Version')) + ' ' + VERSION + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Show dates first in')) + '</span></label><div class="seg" role="group"><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (PREF.cal === 'eu') + '">' + esc(tr('European calendar')) + '</button><button type="button" data-a="calset" data-v="et" aria-pressed="' + (PREF.cal === 'et') + '">' + esc(tr('Ethiopian calendar')) + '</button></div>' +
       '<label class="f"><span class="l">' + esc(tr('Clock')) + '</span></label><div class="seg" role="group"><button type="button" data-a="clkset" data-v="et" aria-pressed="' + (window.CLOCK === 'et') + '">' + esc(tr('Ethiopian')) + ' · 3:00</button><button type="button" data-a="clkset" data-v="eu" aria-pressed="' + (window.CLOCK !== 'et') + '">' + esc(tr('European')) + ' · 09:00</button></div>' +
       '<p class="sub">' + esc(tr('Today')) + ': ' + esc(both(today(), true)) + '</p>' +
       '<label class="f"><span class="l">🖨 ' + esc(tr('Printing on this phone')) + '</span></label><div class="seg" role="group"><button type="button" data-a="prset" data-v="on" aria-pressed="' + !PREF.noPrint + '">' + esc(tr('Show print buttons')) + '</button><button type="button" data-a="prset" data-v="off" aria-pressed="' + !!PREF.noPrint + '">' + esc(tr('No printer: hide them')) + '</button></div><p class="sub">' + esc(tr('Printing is never required. Tickets are saved the same way either way.')) + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Change my PIN')) + '</span><input id="mypin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + esc(tr('New PIN, 4 to 8 digits')) + '"></label><button type="button" class="btn ghost wide" data-a="mypin">' + esc(tr('Change PIN')) + '</button>' +
-      '<button type="button" class="btn ghost wide" data-a="backup">' + IC.dl + esc(tr('Save a backup file')) + '</button>' +
-      '<label class="f"><span class="l">' + esc(tr('Bring in a file from the old app')) + '</span><input type="file" id="oldfile" accept=".json,.txt,application/json"><small>' + esc(tr('A backup or a “Send to admin” file. Tickets are merged; nothing is lost.')) + '</small></label>' +
+      (isWash() ? '' : '<button type="button" class="btn ghost wide" data-a="backup">' + IC.dl + esc(tr('Save a backup file')) + '</button>' +
+      '<label class="f"><span class="l">' + esc(tr('Bring in a file from the old app')) + '</span><input type="file" id="oldfile" accept=".json,.txt,application/json"><small>' + esc(tr('A backup or a “Send to admin” file. Tickets are merged; nothing is lost.')) + '</small></label>') +
       '<button type="button" class="btn ghost wide" data-a="signout">' + esc(tr('Sign out')) + '</button></div>';
     if (adm) {
 
@@ -1635,6 +1924,9 @@
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
     if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
+    if (sheet.k === 'wtk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vWtk(t); }
+    if (sheet.k === 'wnew') h = vWnew();
+    if (sheet.k === 'wth') { const g = threads().find(x => x.id === sheet.id); if (!g) { sheet = null; return renderSheet(); } h = vWth(g); setTimeout(wFill, 0); }
     if (sheet.k === 'rc') { const t = T.find(x => x.id === sheet.id); if (!t || !t.rc) { sheet = null; return renderSheet(); } h = vRcSheet(t); setTimeout(() => fillRcSheet(t), 0); }
     if (sheet.k === 'cpmsg') { const o = CPT.find(x => x.id === sheet.id); if (!o) { sheet = null; return renderSheet(); } h = vCpMsgSheet(o); }
     if (sheet.k === 'cust') { const c = book().find(x => x.key === sheet.v); if (!c) { sheet = null; return renderSheet(); } h = vCustSheet(c); }
@@ -1677,7 +1969,7 @@
     if (DB.owner && DB.owner !== pick && Object.keys(DB.dirty).length) { if (!confirm(tr('This phone has changes from another account that were not sent. Sign in anyway? Those changes will be lost.'))) return; }
     if (DB.owner !== pick) { DB = { rows: {}, last: 0, dirty: {}, owner: pick }; persist(); rebuild(); }
     AUTH = { user: pick, pin, name: r.name, role: r.role, store: r.store }; LS.set('lx_auth', AUTH); Sync.state = 'idle';
-    F = blank(); tab = 'new'; render(); toast(tr('Welcome') + ', ' + r.name);
+    F = blank(); tab = isWash() ? 'wash' : 'new'; render(); toast(tr('Welcome') + ', ' + r.name);
     Sync.run();
   }
 
@@ -1735,6 +2027,10 @@
   /* ---------------- events ---------------- */
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
+    if (d.wd) { WD[d.wd] = t.value; return; }
+    if (t.id === 'wsq') { WZ.q = t.value; const e = $('#wlist'); if (e) e.innerHTML = wAtRows(); return; }
+    if (t.id === 'wurg') { WD.ug = t.checked; return; }
+    if (t.id === 'wday') { if (/^\d{4}-/.test(t.value)) { WZ.day = t.value; render(); } return; }
     if (d.k && !d.w) { F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
       if (d.k === 'ph' && !F.eid && hasPh(t.value) && !F.c.trim()) { const p = phNorm(t.value), r = book(F.s).find(c => phNorm(c.ph) === p); if (r && r.name) { F.c = r.name; const ci = $('[data-k=c]'); if (ci) ci.value = F.c; } }
       if (d.k === 'c') sugNames('cnSug', t.value);
@@ -1775,6 +2071,7 @@
     const nb = e.target.closest('[data-tab]'); if (nb) { tab = nb.dataset.tab; L.open = null; if (tab === 'new' && F.eid) F = blank(); render(); window.scrollTo(0, 0); $('#app').focus({ preventScroll: true }); if (tab === 'more' && isAdmin()) tgState(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v, t = b.dataset.id ? T.find(x => x.id === b.dataset.id) : null;
+    if (a[0] === 'w' && await washAct(a, v, b)) return;
     switch (a) {
       case 'pick': pick = v; $$('[data-a=pick]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); $('#lpin').focus(); return;
       case 'login': return login();
