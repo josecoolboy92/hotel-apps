@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '2.8.0';
+  const VERSION = '2.9.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -35,7 +35,7 @@
   const SET0 = { stores: Array.from({ length: 8 }, (_, i) => 'Shop ' + (i + 1)), n: 8, cur: 'birr', dd: 2, gapDays: 2, oldDays: 120, hub: 'Wash hub' };
   const HUB = 19; // the central washing place: its expenses and monthly costs are kept under this number
   let PREF = Object.assign({ cal: 'eu', msgLang: 'am' }, LS.get('lx_pref', {}));
-  window.CAL_FIRST = PREF.cal;
+  window.CAL_FIRST = PREF.cal; window.CLOCK = PREF.clk === 'eu' ? 'eu' : 'et';
   let saveFail = false;
   function persist() { saveFail = !LS.set('lx_db', DB); }
   function rebuild() {
@@ -348,14 +348,14 @@
   function priceOf(name, k) { const n = String(name || '').trim().toLowerCase(); const p = PR.find(x => x.name.toLowerCase() === n); if (!p) return null; const v = k === 'i' ? p.pi : k === 'd' ? p.pd : p.price; return v == null || v === '' ? null : v; }
   function vNew() {
     if (F.noAuto && !F.eid) F.no = nextNo(F.s);
-    const ed = !!F.eid, ph = phInfo(F.ph);
+    const ed = !!F.eid;
     let h = '<h1>' + esc(tr(ed ? 'Edit ticket' : 'Receive clothes')) + '</h1><div class="card">';
     if (!ed) h += '<div class="seg" role="group" aria-label="' + esc(tr('Entry type')) + '"><button type="button" data-a="kind" data-v="new" aria-pressed="' + (F.kind !== 'open') + '">' + esc(tr('New clothes')) + '</button><button type="button" data-a="kind" data-v="open" aria-pressed="' + (F.kind === 'open') + '">' + esc(tr('Already in the shop')) + '</button></div>';
     if (F.kind === 'open' && !ed) h += '<label class="f"><span class="l">' + esc(tr('Where are they now?')) + '</span><select data-k="st"><option value="wash"' + (F.st !== 'ready' ? ' selected' : '') + '>' + esc(tr('At wash')) + '</option><option value="ready"' + (F.st === 'ready' ? ' selected' : '') + '>' + esc(tr('Ready in the shop')) + '</option></select></label>';
     if (myStore() == null) h += '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-k="s"' + (ed ? ' disabled' : ''), F.s) + '</label>';
     h += '<label class="f"><span class="l">' + esc(tr('Ticket number')) + '</span><input id="fno" data-k="no" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="1234" value="' + esc(F.no) + '"><div class="hint" id="noHint" aria-live="polite"></div></label>';
     h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Customer')) + '</span><input data-k="c" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60" value="' + esc(F.c) + '"></label>' +
-      '<label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-k="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="09…" value="' + esc(F.ph) + '"></label></div><div class="sug" id="cnSug" hidden></div><div class="hint info" id="phHint">' + (ph && !ed ? esc(tr('Returning customer')) + ': <b>' + esc(ph.last.c || '—') + '</b> · ' + ph.M.length + ' ' + esc(tr('tickets')) : '') + '</div>';
+      '<label class="f"><span class="l">' + esc(tr('Phone')) + '</span><input data-k="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="09…" value="' + esc(F.ph) + '"></label></div><div class="sug" id="cnSug" hidden></div><div class="hint info" id="phHint">' + custHint() + '</div>';
     h += '<h3>' + esc(tr('Clothes')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('How to enter the clothes')) + '"><button type="button" data-a="mode" data-v="count" aria-pressed="' + (F.mode === 'count') + '">' + esc(tr('Total only')) + '</button><button type="button" data-a="mode" data-v="items" aria-pressed="' + (F.mode === 'items') + '">' + esc(tr('Item by item')) + '</button></div>';
     if (F.mode === 'count') h += '<div class="g2"><label class="f"><span class="l">' + esc(tr('Number of clothes')) + '</span><input data-k="bq" inputmode="numeric" autocomplete="off" value="' + esc(F.bq) + '"></label><label class="f"><span class="l">' + esc(tr('Total price')) + '</span><input data-k="ba" inputmode="decimal" autocomplete="off" value="' + esc(F.ba) + '"></label></div>';
     else {
@@ -418,51 +418,81 @@
     toast(tr('Ticket saved') + ' · #' + no); if (andPrint) sheet = { k: 'print', id: t.id }; render(); window.scrollTo(0, 0);
   }
   const phNorm = x => String(x || '').replace(/\D/g, '').replace(/^(251|0)/, '');
-  function phInfo(ph) { const q = phNorm(ph); if (q.length < 7) return null; const M = visT().filter(t => !t.vd && t.ph && phNorm(t.ph) === q); return M.length ? { M, last: M.reduce((a, b) => b.tin > a.tin ? b : a) } : null; }
+  const hasPh = p => phNorm(p).length >= 7;
 
-  /* ---------- Customer book: one customer per phone number, or per name when there is no phone ---------- */
+  /* ---------- Customer book ----------
+     Every shop has its own customers: the same name in two shops is usually two people. Inside a shop, tickets belong together
+     when the phone is the same, or the name when there is no phone. Another shop is mentioned only when phone AND name are both the same. */
   const nmNorm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  function book() {
+  function book(shop) {
     const key = myStore() == null ? 'a' : String(myStore());
-    if (BOOK && BOOK.key === key) return BOOK.v;
-    const M = new Map(), byName = new Map();
-    const add = (k, t) => { let c = M.get(k); if (!c) M.set(k, c = { key: k, T: [], ph: '' }); c.T.push(t); };
-    const L0 = visT().filter(t => !t.vd);
-    L0.forEach(t => { const p = phNorm(t.ph); if (p.length >= 7) { add('p:' + p, t); const n = nmNorm(t.c); if (n) { const s0 = byName.get(n) || new Set(); s0.add('p:' + p); byName.set(n, s0); } } });
-    L0.forEach(t => { if (phNorm(t.ph).length >= 7) return; const n = nmNorm(t.c); if (!n) return; const s0 = byName.get(n); add(s0 && s0.size === 1 ? [...s0][0] : 'n:' + n, t); });
-    const v = [...M.values()].map(c => { c.T.sort((a, b) => b.tin - a.tin); const l = c.T[0], withPh = c.T.find(t => phNorm(t.ph).length >= 7);
-      return Object.assign(c, { name: (c.T.find(t => t.c) || {}).c || '', ph: withPh ? withPh.ph : '', n: c.T.length, spent: sum(c.T, paid), owed: sum(c.T, t => Math.max(0, bal(t))), last: l.tin, first: c.T[c.T.length - 1].tin, open: c.T.filter(t => !t.tout).length, shops: [...new Set(c.T.map(t => t.s))] }); });
-    BOOK = { key, v }; return v;
+    if (!BOOK || BOOK.key !== key) {
+      const by = {}; visT().forEach(t => { if (!t.vd) (by[t.s] = by[t.s] || []).push(t); }); const S = {}, all = [];
+      Object.keys(by).forEach(s0 => { S[s0] = bookOf(+s0, by[s0]); all.push(...S[s0]); }); BOOK = { key, S, all };
+    }
+    return shop == null || shop === 'all' ? BOOK.all : BOOK.S[shop] || [];
   }
-  const custOf = t => { const p = phNorm(t.ph); const k = p.length >= 7 ? 'p:' + p : null; return book().find(c => k ? c.key === k : c.T.indexOf(t) >= 0) || null; };
-  let CB = { q: '', sort: 'last', n: 60 };
+  function bookOf(shop, L0) {
+    const M = new Map(), byName = new Map(), K = shop + '~';
+    const add = (k, t) => { let c = M.get(k); if (!c) M.set(k, c = { key: k, s: shop, T: [], ph: '' }); c.T.push(t); };
+    L0.forEach(t => { const p = phNorm(t.ph); if (p.length >= 7) { add(K + 'p:' + p, t); const n = nmNorm(t.c); if (n) { const s0 = byName.get(n) || new Set(); s0.add(K + 'p:' + p); byName.set(n, s0); } } });
+    L0.forEach(t => { if (hasPh(t.ph)) return; const n = nmNorm(t.c); if (!n) return; const s0 = byName.get(n); add(s0 && s0.size === 1 ? [...s0][0] : K + 'n:' + n, t); });
+    return [...M.values()].map(c => { c.T.sort((a, b) => b.tin - a.tin); const l = c.T[0], withPh = c.T.find(t => hasPh(t.ph));
+      return Object.assign(c, { name: (c.T.find(t => t.c) || {}).c || '', ph: withPh ? withPh.ph : '', n: c.T.length, spent: sum(c.T, paid), owed: sum(c.T, t => Math.max(0, bal(t))), last: l.tin, first: c.T[c.T.length - 1].tin, open: c.T.filter(t => !t.tout).length }); });
+  }
+  /* The same person in other shops (same phone and same name). The admin's phone has every shop; a shop's phone asks the server. */
+  const ELSE = {};
+  function elsewhere(name, phone, shop) {
+    const n = nmNorm(name), p = phNorm(phone); if (!n || p.length < 9) return [];
+    const group = L0 => { const G = {}; L0.forEach(t => { const g = G[t.s] = G[t.s] || { s: t.s, n: 0, open: 0, owed: 0 }; g.n++; if (!t.tout) g.open++; g.owed += Math.max(0, bal(t)); }); return Object.values(G); };
+    if (myStore() == null) return group(T.filter(t => !t.vd && t.s !== shop && phNorm(t.ph) === p && nmNorm(t.c) === n));
+    const k = p + '|' + n, e = ELSE[k]; if (e && Date.now() - e.t < 3e5) return e.v;
+    ELSE[k] = { t: Date.now(), v: e ? e.v : [] };
+    rpc('lx_customer_elsewhere', { p_user: AUTH.user, p_pin: AUTH.pin, p_name: n, p_phone: p }).then(r => { if (!r || !r.ok) return; ELSE[k].v = group(r.rows || []); if (!ELSE[k].v.length) return; hintDraw(); if (sheet && sheet.k === 'cust') renderSheet(); }).catch(() => { delete ELSE[k]; });
+    return ELSE[k].v;
+  }
+  const elseHtml = (name, phone, shop) => elsewhere(name, phone, shop).map(g => '<div class="celse">🏪 ' + esc(tr('Also in')) + ' <b>' + esc(shopName(g.s)) + '</b> (' + esc(tr('same name and phone')) + '): ' + g.n + ' ' + esc(tr(g.n === 1 ? 'ticket' : 'tickets')) + (g.open ? ' · ' + g.open + ' ' + esc(tr('not collected')) : '') + (g.owed > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(g.owed)) + '</b>' : '') + '</div>').join('');
+  /* Under the name on a new ticket: what this shop already has for this person */
+  function custHint() {
+    if (F.eid) return ''; const B = book(F.s), p = phNorm(F.ph), n = nmNorm(F.c);
+    let R = p.length >= 7 ? B.filter(c => phNorm(c.ph) === p) : []; const byPh = R.length > 0;
+    if (!byPh && n) R = B.filter(c => c.T.some(t => nmNorm(t.c) === n) && (p.length < 7 || !c.ph));
+    return R.slice(0, 3).map(c => { const O = c.T.filter(t => !t.tout || bal(t) > 0.005);
+      return '<div class="chint"><div>👤 <b>' + U(c.name || '—') + '</b>' + (c.ph ? ' · ' + esc(c.ph) : '') + ' · ' + c.n + ' ' + esc(tr(c.n === 1 ? 'ticket' : 'tickets')) + (c.owed > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(c.owed)) + '</b>' : ' · ✓ ' + esc(tr('owes nothing'))) + '</div>' +
+        (O.length ? '<div class="ctk">' + O.slice(0, 4).map(t => '<button type="button" data-a="qopen" data-t="' + esc(t.id) + '"><b>#' + esc(t.no) + '</b> ' + esc(tr(LB[stt(t)])) + (bal(t) > 0.005 ? ' · <span class="down">' + esc(money(bal(t))) + '</span>' : '') + '</button>').join('') + (O.length > 4 ? '<button type="button" data-a="copen" data-v="' + esc(c.key) + '">+' + (O.length - 4) + '</button>' : '') + '</div>' : '') +
+        (!byPh && !c.ph && c.n > 1 ? '<small>' + esc(tr('Only the name is the same, so these may be different people. Ask for the phone number.')) + '</small>' : '') + '</div>'; }).join('') + elseHtml(F.c, F.ph, F.s);
+  }
+  function hintDraw() { const e = $('#phHint'); if (e) e.innerHTML = custHint(); }
+  let CB = { s: String(PREF.custShop == null ? 0 : PREF.custShop), q: '', sort: 'last', n: 60 };
+  const cbShop = () => { if (myStore() != null) return myStore(); if (CB.s !== 'all' && shopIdx().indexOf(+CB.s) < 0) CB.s = String(shopIdx()[0]); return CB.s; };
+  const cbTabs = a => myStore() != null ? '' : '<div class="shtabs" role="tablist" aria-label="' + esc(tr('Shop')) + '">' + shopIdx().map(i => [String(i), shopName(i)]).concat([['all', tr('All shops')]]).map(x => '<button type="button" role="tab" data-a="' + a + '" data-v="' + x[0] + '" aria-selected="' + (String(cbShop()) === x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>';
   function custList() {
-    const B = book(), q = nmNorm(CB.q), qd = CB.q.replace(/\D/g, '');
+    const B = book(cbShop()), q = nmNorm(CB.q), qd = CB.q.replace(/\D/g, '');
     let R = B.filter(c => !q || nmNorm(c.name).indexOf(q) >= 0 || (qd.length >= 3 && phNorm(c.ph).indexOf(qd.replace(/^(251|0)/, '')) >= 0));
     const S = { last: (a, b) => b.last - a.last, visits: (a, b) => b.n - a.n || b.last - a.last, spent: (a, b) => b.spent - a.spent, owed: (a, b) => b.owed - a.owed };
     if (CB.sort === 'owed') R = R.filter(c => c.owed > 0.005);
     return R.sort(S[CB.sort] || S.last);
   }
   function vCust() {
-    const B = book(), R = custList();
-    let h = '<div class="row" style="justify-content:space-between"><h1 style="margin:6px 0">👥 ' + esc(tr('Customers')) + '</h1><button type="button" class="btn ghost sm" data-a="custback">' + IC.list + esc(tr('Tickets')) + '</button></div>' +
-      '<div class="stats"><div class="stat"><span>' + esc(tr('Customers')) + '</span><b>' + B.length + '</b></div><div class="stat"><span>' + esc(tr('With phone')) + '</span><b>' + B.filter(c => c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Name only')) + '</span><b>' + B.filter(c => !c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Owe money')) + '</span><b class="down">' + B.filter(c => c.owed > 0.005).length + '</b></div></div>' +
+    const B = book(cbShop()), R = custList();
+    let h = '<div class="row" style="justify-content:space-between"><h1 style="margin:6px 0">👥 ' + esc(tr('Customers')) + '</h1><button type="button" class="btn ghost sm" data-a="custback">' + IC.list + esc(tr('Tickets')) + '</button></div>' + cbTabs('cbshop') +
+      '<div class="stats" style="margin-top:10px"><div class="stat"><span>' + esc(tr('Customers')) + '</span><b>' + B.length + '</b></div><div class="stat"><span>' + esc(tr('With phone')) + '</span><b>' + B.filter(c => c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Name only')) + '</span><b>' + B.filter(c => !c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Owe money')) + '</span><b class="down">' + B.filter(c => c.owed > 0.005).length + '</b></div></div>' +
       '<input id="cq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name or phone')) + '" aria-label="' + esc(tr('Search by name or phone')) + '" value="' + esc(CB.q) + '" style="margin-top:10px">' +
       '<div class="chips" role="group" aria-label="' + esc(tr('Sort')) + '" style="margin-top:8px">' + [['last', 'Last visit'], ['visits', 'Most visits'], ['spent', 'Most paid'], ['owed', 'Owes money']].map(x => '<button type="button" data-a="csort" data-v="' + x[0] + '" aria-pressed="' + (CB.sort === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>' +
-      '<p class="sub">' + esc(tr('Customers are matched by phone number. Tickets with no phone are matched by the name.')) + '</p><div id="clist">' + custRows(R) + '</div>';
+      '<p class="sub">' + esc(tr('Each shop has its own customers. Tickets with no phone are matched by the name, so two people with the same name are shown as one.')) + '</p><div id="clist">' + custRows(R) + '</div>';
     return h;
   }
   function custRows(R) {
     if (!R.length) return '<div class="empty">' + esc(tr('No customers found.')) + '</div>';
     return '<div class="card">' + R.slice(0, CB.n).map(c => '<button type="button" class="list-item" data-a="copen" data-v="' + esc(c.key) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:10px 0"><span class="grow"><b>' + U(c.name || tr('No name')) + '</b>' + (c.n >= 5 ? ' ⭐' : '') +
-      '<span class="sub" style="display:block">' + (c.ph ? esc(c.ph) : esc(tr('no phone'))) + ' · ' + c.n + ' ' + esc(tr(c.n === 1 ? 'visit' : 'visits')) + ' · ' + esc(tr('last')) + ' ' + esc(short(ymdOf(c.last))) + (myStore() == null && c.shops.length ? ' · ' + c.shops.map(i => esc(shopName(i))).join(', ') : '') + '</span></span>' +
+      '<span class="sub" style="display:block">' + (c.ph ? esc(c.ph) : esc(tr('no phone'))) + ' · ' + c.n + ' ' + esc(tr(c.n === 1 ? 'visit' : 'visits')) + ' · ' + esc(tr('last')) + ' ' + esc(short(ymdOf(c.last))) + (myStore() == null && CB.s === 'all' ? ' · ' + esc(shopName(c.s)) : '') + (c.open ? ' · ' + c.open + ' ' + esc(tr('not collected')) : '') + '</span></span>' +
       '<span style="text-align:right"><b>' + esc(money(c.spent)) + '</b>' + (c.owed > 0.005 ? '<span class="sub down" style="display:block">' + esc(tr('owes')) + ' ' + esc(money(c.owed)) + '</span>' : '') + '</span></button>').join('') + '</div>' +
       (R.length > CB.n ? '<button type="button" class="btn ghost wide" data-a="cmore">' + esc(tr('Show more')) + ' (' + (R.length - CB.n) + ')</button>' : '');
   }
   function vCustSheet(c) {
-    const row = t => '<button type="button" class="list-item" data-a="ctk" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:8px 0"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + esc(short(ymdOf(t.tin))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + (myStore() == null ? ' · ' + esc(shopName(t.s)) : '') + '<span class="sub" style="display:block">' + esc(money(tot(t))) + (bal(t) > 0.005 ? ' · ' + esc(tr('owes')) + ' ' + esc(money(bal(t))) : ' · ✓ ' + esc(tr('Paid'))) + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
+    const row = t => '<button type="button" class="list-item" data-a="ctk" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:8px 0"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + esc(short(ymdOf(t.tin))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + '<span class="sub" style="display:block">' + esc(money(tot(t))) + (bal(t) > 0.005 ? ' · ' + esc(tr('owes')) + ' ' + esc(money(bal(t))) : ' · ✓ ' + esc(tr('Paid'))) + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
     return '<div class="hd"><h2>👤 ' + U(c.name || tr('No name')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' +
-      '<p class="sub">' + (c.ph ? '<a href="tel:' + esc(String(c.ph).replace(/[^\d+]/g, '')) + '">📞 ' + esc(c.ph) + '</a>' : esc(tr('No phone number. Matched by name.'))) + ' · ' + esc(tr('first visit')) + ' ' + esc(short(ymdOf(c.first))) + '</p>' +
+      '<p class="sub">' + (c.ph ? '<a href="tel:' + esc(String(c.ph).replace(/[^\d+]/g, '')) + '">📞 ' + esc(c.ph) + '</a>' : esc(tr('No phone number. Matched by name.'))) + ' · ' + esc(tr('first visit')) + ' ' + esc(short(ymdOf(c.first))) + (myStore() == null ? ' · ' + esc(shopName(c.s)) : '') + '</p>' + elseHtml(c.name, c.ph, c.s) +
       '<div class="stats"><div class="stat"><span>' + esc(tr('Visits')) + '</span><b>' + c.n + '</b></div><div class="stat"><span>' + esc(tr('Paid')) + '</span><b>' + esc(money(c.spent)) + '</b></div><div class="stat"><span>' + esc(tr('Owes')) + '</span><b class="' + (c.owed > 0.005 ? 'down' : 'up') + '">' + esc(money(c.owed)) + '</b></div><div class="stat"><span>' + esc(tr('Not yet collected')) + '</span><b>' + c.open + '</b></div></div>' +
       '<div class="g2" style="margin-top:10px"><button type="button" class="btn" data-a="cnew" data-v="' + esc(c.key) + '">+ ' + esc(tr('New ticket')) + '</button>' + (c.ph ? '<button type="button" class="btn ghost" data-a="msg" data-id="' + esc(c.T[0].id) + '">' + IC.msg + esc(tr('Message')) + '</button>' : '') + '</div>' +
       '<h3>' + esc(tr('Tickets')) + '</h3><div class="card">' + c.T.slice(0, 80).map(row).join('') + '</div>';
@@ -510,7 +540,7 @@
      Each move of clothes (sent to the wash hub, back from wash, handed over, returned to wash) is saved with its date and time.
      By default it is now; it can be changed to another day and time, or to a time range when the exact time is not known. */
   const WH = {};
-  const hhmm = ms => D8.time(ms);
+  const hhmm = ms => D8.time(ms), hh24 = ms => D8.time24(ms), span = (a, b) => D8.span(a, b);
   const atTime = (d, tm) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = (tm || '00:00').split(':').map(Number); return new Date(y, m - 1, dd, h || 0, mi || 0).getTime(); };
   function whenRead(key) {
     const w = WH[key]; if (!w) return { t: Date.now() };
@@ -518,15 +548,24 @@
     if (w.mode === 'range') { const a = atTime(w.d, w.a), b = atTime(w.d, w.b); if (!(b > a)) return { err: tr('The end of the time range must be after its start.') }; if (a > Date.now() + 120000) return { err: tr('The time cannot be in the future.') }; return { t: Math.round((a + b) / 2), r: [a, Math.min(b, Math.max(a, Date.now()))] }; }
     const t = atTime(w.d, w.t); if (t > Date.now() + 120000) return { err: tr('The time cannot be in the future.') }; return { t };
   }
-  const whenLabel = w => w.r ? short(ymdOf(w.r[0])) + ' ' + hhmm(w.r[0]) + '–' + hhmm(w.r[1]) : short(ymdOf(w.t)) + ' ' + hhmm(w.t);
-  const momText = (t0, r) => r ? short(ymdOf(r[0])) + ' ' + hhmm(r[0]) + '–' + hhmm(r[1]) : short(ymdOf(t0)) + ' ' + hhmm(t0);
+  const whenLabel = w => w.r ? short(ymdOf(w.r[0])) + ', ' + span(w.r[0], w.r[1]) : short(ymdOf(w.t)) + ', ' + hhmm(w.t);
+  const momText = (t0, r) => r ? short(ymdOf(r[0])) + ', ' + span(r[0], r[1]) : short(ymdOf(t0)) + ', ' + hhmm(t0);
+  /* A box for the time. With the Ethiopian clock it has the hour (12, 1 … 11), the minute and the part of the day; the app keeps the 24-hour time. */
+  const DPART = [['m', 'morning', 6], ['a', 'afternoon', 12], ['e', 'evening', 18], ['n', 'night', 0]];
+  const etTime = v => { const [h, m] = (v || '00:00').split(':').map(Number); return { h: (h + 6) % 12 || 12, m, p: h < 6 ? 'n' : h < 12 ? 'm' : h < 18 ? 'a' : 'e' }; };
+  function etTo24(h, m, p) { const st = DPART.find(x => x[0] === p)[2], g = (h + 6) % 12; return D8.pad(st >= 12 ? g + 12 : g) + ':' + D8.pad(m); }
+  function timeBox(label, f, key, v) {
+    const at = 'data-w="' + f + '" data-k="' + esc(key) + '"'; if (window.CLOCK !== 'et') return '<label class="f"><span class="l">' + esc(tr(label)) + '</span><input type="time" ' + at + ' value="' + esc(v) + '"></label>';
+    const e = etTime(v), op = (V, s0) => V.map(x => '<option value="' + x[0] + '"' + (x[0] === s0 ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join(''), hs = p => (p === 'm' || p === 'e' ? [12, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11]).map(x => [x, x]);
+    return '<div class="f"><span class="l">' + esc(tr(label)) + '</span><div class="ett" data-ett><select data-et="p" aria-label="' + esc(tr('Part of the day')) + '">' + op(DPART.map(x => [x[0], tr(x[1])]), e.p) + '</select><select data-et="h" aria-label="' + esc(tr('Hour')) + '">' + op(hs(e.p), e.h) + '</select><b>:</b><select data-et="m" aria-label="' + esc(tr('Minute')) + '">' + op(Array.from({ length: 60 }, (_, i) => [i, D8.pad(i)]), e.m) + '</select><input type="hidden" ' + at + ' value="' + esc(v) + '"></div></div>';
+  }
   function whenHtml(key) {
     const w = WH[key];
-    if (!w || !w.edit) return '<div class="when">🕒 <span class="grow">' + esc(tr('Time of this move')) + ': <b>' + (w ? esc(whenLabel(whenRead(key).err ? { t: Date.now() } : whenRead(key))) : esc(tr('now')) + ' · ' + esc(short(today())) + ' ' + hhmm(Date.now())) + '</b></span><button type="button" class="btn ghost sm" data-a="wedit" data-k="' + esc(key) + '">' + esc(tr('Change')) + '</button></div>';
+    if (!w || !w.edit) return '<div class="when">🕒 <span class="grow">' + esc(tr('Time of this move')) + ': <b>' + (w ? esc(whenLabel(whenRead(key).err ? { t: Date.now() } : whenRead(key))) : esc(tr('now')) + ' · ' + esc(short(today())) + ', ' + hhmm(Date.now())) + '</b></span><button type="button" class="btn ghost sm" data-a="wedit" data-k="' + esc(key) + '">' + esc(tr('Change')) + '</button></div>';
     return '<div class="when open"><div class="g2">' + dateField('Day', 'data-w="d" data-k="' + esc(key) + '" max="' + today() + '"', w.d) +
       '<label class="f"><span class="l">' + esc(tr('Time')) + '</span><select data-w="mode" data-k="' + esc(key) + '"><option value="exact"' + (w.mode !== 'range' ? ' selected' : '') + '>' + esc(tr('Exact time')) + '</option><option value="range"' + (w.mode === 'range' ? ' selected' : '') + '>' + esc(tr('Not sure: a time range')) + '</option></select></label></div>' +
-      (w.mode === 'range' ? '<div class="g2"><label class="f"><span class="l">' + esc(tr('From')) + '</span><input type="time" data-w="a" data-k="' + esc(key) + '" value="' + esc(w.a) + '"></label><label class="f"><span class="l">' + esc(tr('To')) + '</span><input type="time" data-w="b" data-k="' + esc(key) + '" value="' + esc(w.b) + '"></label></div>'
-        : '<label class="f"><span class="l">' + esc(tr('Exact time')) + '</span><input type="time" data-w="t" data-k="' + esc(key) + '" value="' + esc(w.t) + '"></label>') +
+      (w.mode === 'range' ? '<div class="g2">' + timeBox('From', 'a', key, w.a) + '' + timeBox('To', 'b', key, w.b) + '</div>'
+        : '' + timeBox('Exact time', 't', key, w.t) + '') +
       '<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" data-a="wnow" data-k="' + esc(key) + '">' + esc(tr('Use now')) + '</button></div></div>';
   }
   /* One move on one ticket. Returns the changed copy, or an error text. */
@@ -713,7 +752,7 @@
     if (t.pen) sums.push([P('Penalty'), m(num(t.pen.a) || 0)]);
     sums.push([P('Total'), m(tot(t)), 1], [P('Paid'), m(paid(t))], [P('Balance'), m(bal(t)), 1]);
     return { paper: o.paper, what: o.what, tags: o.tags, shop: shopName(t.s), title: P('Laundry receipt'), no: t.no, flags,
-      rows: [[P('Received'), dt(ymdOf(t.tin)) + ' ' + D8.time(t.tin)], [P('Ready on'), dt(due)], [P('Customer'), t.c || '—']].concat(t.ph ? [[P('Phone'), t.ph]] : []).concat([[P('Pieces'), String(pcs(t))]]),
+      rows: [[P('Received'), dt(ymdOf(t.tin)) + ' ' + D8.time(t.tin, am ? 'am' : 'en')], [P('Ready on'), dt(due)], [P('Customer'), t.c || '—']].concat(t.ph ? [[P('Phone'), t.ph]] : []).concat([[P('Pieces'), String(pcs(t))]]),
       items, sums, nt: t.nt || '', foot: P('Please bring this receipt to collect your clothes. Thank you!'),
       tag: { lines: [shopName(t.s), t.c || '', pcs(t) + ' ' + P('pcs') + ' · ' + P('Ready on') + ' ' + (am ? D8.etText(due) : short(due)), flags].filter(Boolean) } };
   }
@@ -1257,7 +1296,7 @@
       h += '<h2>📅 ' + esc(tr('Busy days and hours')) + '</h2><p class="sub">' + esc(tr('Pieces taken in on each day of the week, and tickets taken in each hour. Useful for planning workers.')) + '</p>' +
         barChart(order.map(i => tr(WDN[i]).slice(0, 3)), [{ n: tr('Pieces taken in'), c: '#0E5EA8', v: order.map(i => wd[i]) }]);
       const hrs = Object.keys(hr).map(Number).sort((x, y) => x - y), h0 = Math.max(6, hrs[0] || 7), h1 = Math.min(22, hrs[hrs.length - 1] || 20), HL = []; for (let i = h0; i <= h1; i++) HL.push(i);
-      if (HL.length > 1) h += barChart(HL.map(i => (i % 12 || 12) + (i < 12 ? 'a' : 'p')), [{ n: tr('Tickets taken in'), c: '#C2410C', v: HL.map(i => hr[i] || 0) }]);
+      if (HL.length > 1) h += barChart(HL.map(i => window.CLOCK === 'et' ? String((i + 6) % 12 || 12) : (i % 12 || 12) + (i < 12 ? 'a' : 'p')), [{ n: tr('Tickets taken in'), c: '#C2410C', v: HL.map(i => hr[i] || 0) }]);
       const bd = order.slice().sort((x, y) => wd[y] - wd[x])[0], qd = order.slice().sort((x, y) => wd[x] - wd[y])[0];
       ins.push('📅 ' + tr(WDN[bd]) + ' ' + tr('is the busiest day') + '; ' + tr(WDN[qd]) + ' ' + tr('is the quietest') + '.');
     }
@@ -1565,6 +1604,7 @@
         '<h3>' + esc(tr('Look')) + '</h3>' + two('thglass', o.glass, 'Solid', 'Liquid glass') + '<h3>' + esc(tr('Background')) + '</h3><div class="chips wrap">' + LXT.BGS.map(x => '<button type="button" data-a="thbg" data-v="' + x[0] + '" aria-pressed="' + (o.bg === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div><input type="file" id="thphoto" accept="image/*" hidden></div>'; }
     h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Signed in as')) + ' ' + esc(isAdmin() ? tr('Admin') : shopName(myStore())) + '</h3><p class="sub">' + esc(tr('Version')) + ' ' + VERSION + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Show dates first in')) + '</span></label><div class="seg" role="group"><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (PREF.cal === 'eu') + '">' + esc(tr('European calendar')) + '</button><button type="button" data-a="calset" data-v="et" aria-pressed="' + (PREF.cal === 'et') + '">' + esc(tr('Ethiopian calendar')) + '</button></div>' +
+      '<label class="f"><span class="l">' + esc(tr('Clock')) + '</span></label><div class="seg" role="group"><button type="button" data-a="clkset" data-v="et" aria-pressed="' + (window.CLOCK === 'et') + '">' + esc(tr('Ethiopian')) + ' · 3:00</button><button type="button" data-a="clkset" data-v="eu" aria-pressed="' + (window.CLOCK !== 'et') + '">' + esc(tr('European')) + ' · 09:00</button></div>' +
       '<p class="sub">' + esc(tr('Today')) + ': ' + esc(both(today(), true)) + '</p>' +
       '<label class="f"><span class="l">🖨 ' + esc(tr('Printing on this phone')) + '</span></label><div class="seg" role="group"><button type="button" data-a="prset" data-v="on" aria-pressed="' + !PREF.noPrint + '">' + esc(tr('Show print buttons')) + '</button><button type="button" data-a="prset" data-v="off" aria-pressed="' + !!PREF.noPrint + '">' + esc(tr('No printer: hide them')) + '</button></div><p class="sub">' + esc(tr('Printing is never required. Tickets are saved the same way either way.')) + '</p>' +
       '<label class="f"><span class="l">' + esc(tr('Change my PIN')) + '</span><input id="mypin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="' + esc(tr('New PIN, 4 to 8 digits')) + '"></label><button type="button" class="btn ghost wide" data-a="mypin">' + esc(tr('Change PIN')) + '</button>' +
@@ -1601,7 +1641,7 @@
     if (sheet.k === 'print') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vPrintSheet(t); }
     if (sheet.k === 'chk') { if (!CHK) { sheet = null; return renderSheet(); } h = chkSheet(); }
     if (sheet.k === 'chkview') { const r = (CHKS() || []).find(x => x.id === sheet.id); if (!r) { sheet = null; return renderSheet(); } h = chkView(r); }
-    if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '"><div id="gres"></div>';
+    if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '">' + cbTabs('gsshop') + '<div id="gres"></div>';
     const sk = sheet.k + ':' + (sheet.id || sheet.v || ''), same = sk === lastSheet, sy = same && el.firstElementChild ? el.firstElementChild.scrollTop : 0; lastSheet = sk;
     el.innerHTML = '<div class="in' + (same ? ' still' : '') + '" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; if (sy) el.firstElementChild.scrollTop = sy; document.body.style.overflow = 'hidden';
     if (sheet.k === 'search') { const i = $('#gq'); i.focus(); gsearch(); }
@@ -1609,8 +1649,10 @@
   function gsearch() {
     const q = ($('#gq') || {}).value || '', el = $('#gres'); if (!el) return;
     const qq = q.trim(); if (!qq) { el.innerHTML = '<p class="sub">' + esc(tr('Type a name, a ticket number or a phone number.')) + '</p>'; return; }
-    const keep = L.q; L.q = qq; const st = L.st; L.st = 'all'; const R = filtered(); L.q = keep; L.st = st;
+    const keep = Object.assign({}, L); Object.assign(L, { q: qq, st: 'all', s: 'all', d1: '', d2: '', pay: '', sp: '' }); const A = filtered(); Object.assign(L, keep);
+    const sh = cbShop(), R = myStore() != null || sh === 'all' ? A : A.filter(t => t.s === +sh), more = A.length - R.length;
     el.innerHTML = R.length ? R.slice(0, 30).map(t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + '<span class="sub" style="display:block">' + esc(shopName(t.s)) + ' · ' + esc(short(ymdOf(t.tin))) + ' · ' + esc(money(tot(t))) + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>').join('') : '<div class="empty">' + esc(tr('No ticket matches this search.')) + '</div>';
+    if (more) el.innerHTML += '<button type="button" class="btn ghost wide" style="margin-top:10px" data-a="gsshop" data-v="all">' + esc(tr('In other shops')) + ': ' + more + '</button>';
   }
 
   /* ---------------- sign in ---------------- */
@@ -1644,9 +1686,9 @@
   function sugShow(id, html) { const e = $('#' + id); if (!e) return; e.innerHTML = html; e.hidden = !html; e.scrollLeft = 0; if (html) kbSee(); }
   function sugNames(id, q) {
     const n = nmNorm(q); if (!n) return sugShow(id, '');
-    const R = book().filter(c => c.name && nmNorm(c.name) !== '' && nmNorm(c.name).split(' ').some((w, i, W) => W.slice(i).join(' ').indexOf(n) === 0)).sort((a, b) => b.last - a.last);
+    const cp = id === 'cpSug', R = book(cp ? null : F.s).filter(c => c.name && nmNorm(c.name) !== '' && nmNorm(c.name).split(' ').some((w, i, W) => W.slice(i).join(' ').indexOf(n) === 0)).sort((a, b) => b.last - a.last);
     if (R.length === 1 && nmNorm(R[0].name) === n) return sugShow(id, '');
-    sugShow(id, R.slice(0, 8).map(c => '<button type="button" data-a="sugname" data-v="' + esc(c.key) + '" data-to="' + id + '"><b>' + U(c.name) + '</b>' + (c.ph ? '<small>' + esc(c.ph) + '</small>' : '') + '</button>').join(''));
+    sugShow(id, R.slice(0, 8).map(c => '<button type="button" data-a="sugname" data-v="' + esc(c.key) + '" data-to="' + id + '"><b>' + U(c.name) + '</b>' + '<small>' + [c.ph ? esc(c.ph) : '', cp ? esc(shopName(c.s)) : c.owed > 0.005 ? esc(tr('owes')) + ' ' + esc(money(c.owed)) : c.open ? c.open + ' ' + esc(tr('not collected')) : c.ph ? '' : c.n + ' ' + esc(tr(c.n === 1 ? 'ticket' : 'tickets'))].filter(Boolean).join(' · ') + '</small></button>').join(''));
   }
   function sugItems(i, q) {
     const n = String(q || '').trim().toLowerCase(), R = PR.filter(p => !n || p.name.toLowerCase().split(/\s+/).some(w => w.indexOf(n) === 0) || p.name.toLowerCase().indexOf(n) === 0);
@@ -1694,11 +1736,9 @@
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
     if (d.k && !d.w) { F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
-      if (d.k === 'ph') { const r = phInfo(t.value), hh = $('#phHint'); if (hh) hh.innerHTML = r && !F.eid ? esc(tr('Returning customer')) + ': <b>' + esc(r.last.c || '—') + '</b> · ' + r.M.length + ' ' + esc(tr('tickets')) : ''; if (r && r.last.c && !F.c.trim()) { F.c = r.last.c; const ci = $('[data-k=c]'); if (ci) ci.value = F.c; } }
+      if (d.k === 'ph' && !F.eid && hasPh(t.value) && !F.c.trim()) { const p = phNorm(t.value), r = book(F.s).find(c => phNorm(c.ph) === p); if (r && r.name) { F.c = r.name; const ci = $('[data-k=c]'); if (ci) ci.value = F.c; } }
       if (d.k === 'c') sugNames('cnSug', t.value);
-      if (d.k === 'c' && !F.eid && phNorm(F.ph).length < 7) { const n = nmNorm(t.value), hh = $('#phHint'), c = n ? book().find(x => nmNorm(x.name) === n) : null;
-        if (hh) hh.innerHTML = c ? esc(tr('Returning customer')) + ': <b>' + esc(c.name) + '</b> · ' + c.n + ' ' + esc(tr('tickets')) + (c.ph ? '' : ' · ' + esc(tr('matched by name'))) + (c.owed > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(c.owed)) + '</b>' : '') : '';
-        if (c && c.ph && !F.ph.trim()) { F.ph = c.ph; const pi = $('[data-k=ph]'); if (pi) pi.value = F.ph; } }
+      if (d.k === 'c' || d.k === 'ph') hintDraw();
       updTotal(); }
     else if (d.f) { const i = +d.i; F.it[i][d.f] = t.value; if (d.f === 'd') sugItems(i, t.value); if (d.f === 'd' || d.f === 'k') { const p = priceOf(F.it[i].d, F.it[i].k), known = PR.some(x => x.name.toLowerCase() === String(F.it[i].d || '').trim().toLowerCase()); if (p != null || (known && d.f === 'k')) { F.it[i].p = p == null ? '' : p; const pi = $('[data-i="' + i + '"][data-f=p]'); if (pi) pi.value = F.it[i].p; } if (known && p == null) toast(tr('No price for this service. Type the price.')); } updTotal(); }
     else if (t.id === 'lq') { L.q = t.value; renderListBody(); }
@@ -1709,6 +1749,9 @@
     else if (t.id === 'gq') { if (sheet) sheet.q = t.value; gsearch(); }
     else if (d.l) { L[d.l] = t.value; renderListBody(); }
     else if (t.id === 'mtxt') { const v = t.value, ph = intlPhone((T.find(x => x.id === sheet.id) || CPT.find(x => x.id === sheet.id) || {}).ph); $('#mSms').href = 'sms:+' + ph + '?body=' + encodeURIComponent(v); $('#mWa').href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent(v); $('#mTg').href = 'https://t.me/share/url?url=%20&text=' + encodeURIComponent(v); }
+    if (d.et) { const x = t.closest('[data-ett]'), g = k => x.querySelector('[data-et=' + k + ']'), hs = g('h'); // the Ethiopian clock box
+      if (d.et === 'p') { const i = Math.max(0, hs.selectedIndex); hs.innerHTML = (t.value === 'm' || t.value === 'e' ? [12, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11]).map(n => '<option value="' + n + '">' + n + '</option>').join(''); hs.selectedIndex = i; }
+      const hi = x.querySelector('[data-w]'); hi.value = etTo24(+hs.value, +g('m').value, g('p').value); hi.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (d.w) { const w = WH[d.k] = WH[d.k] || { edit: 1 }; w[d.w] = t.value; if (d.w === 'mode') { if (sheet && sheet.k === 'tk') renderSheet(); else render(); return; } }
     if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.innerHTML = dateHtml(t.value); }
     if (d.pmb !== undefined) { const x = t.closest('[data-pmx]'); if (x) pmPut(x.dataset.pmx, 'bank', t.value); }
@@ -1770,7 +1813,7 @@
       case 'stkmore': STK.more[v] = 1; return render();
       case 'shtab': SFILT = v; PREF.stkShop = v; LS.set('lx_pref', PREF); STK.selOn = null; STK.sel = {}; return render();
       case 'stkview': STK.view = v; return render();
-      case 'wedit': { const n = Date.now(); WH[b.dataset.k] = { edit: 1, d: today(), t: hhmm(n), mode: 'exact', a: hhmm(Math.max(n - 3 * 36e5, atTime(today(), '00:00'))), b: hhmm(n) }; return sheet && sheet.k === 'tk' ? renderSheet() : render(); }
+      case 'wedit': { const n = Date.now(); WH[b.dataset.k] = { edit: 1, d: today(), t: hh24(n), mode: 'exact', a: hh24(Math.max(n - 3 * 36e5, atTime(today(), '00:00'))), b: hh24(n) }; return sheet && sheet.k === 'tk' ? renderSheet() : render(); }
       case 'wnow': delete WH[b.dataset.k]; return sheet && sheet.k === 'tk' ? renderSheet() : render();
       case 'stkselmode': STK.selOn = STK.selOn === +v ? null : +v; STK.sel = {}; return render();
       case 'stkpick': STK.sel[b.dataset.id] = !STK.sel[b.dataset.id]; return render();
@@ -1822,6 +1865,7 @@
       case 'custback': tab = 'list'; return render();
       case 'csort': CB.sort = v; CB.n = 60; return render();
       case 'cmore': CB.n += 100; return render();
+      case 'cbshop': case 'gsshop': CB.s = v; PREF.custShop = v; LS.set('lx_pref', PREF); CB.n = 60; return a === 'gsshop' ? renderSheet() : render();
       case 'copen': sheet = { k: 'cust', v }; return renderSheet();
       case 'ctk': sheet = { k: 'tk', id: b.dataset.id }; L.open = null; return renderSheet();
       case 'cnew': { const c = book().find(x => x.key === v); sheet = null; renderSheet(); F = blank(); if (c) { F.c = c.name || ''; F.ph = c.ph || ''; if (myStore() == null && c.T[0]) F.s = c.T[0].s; } tab = 'new'; render(); window.scrollTo(0, 0); return; }
@@ -1836,6 +1880,7 @@
       case 'mcopy': try { await navigator.clipboard.writeText($('#mtxt').value); toast(tr('Copied')); } catch (x) { $('#mtxt').select(); } return;
       case 'close': if (sheet && sheet.k === 'tk') { L.open = null; L.panel = ''; } sheet = null; return renderSheet();
       case 'gopen': { const x = T.find(y => y.id === b.dataset.id); sheet = null; renderSheet(); tab = 'list'; L.q = x ? x.no : ''; L.st = 'all'; if (x && myStore() == null) L.s = 'all'; render(); return; }
+      case 'clkset': PREF.clk = window.CLOCK = v; LS.set('lx_pref', PREF); return render();
       case 'calset': PREF.cal = v; LS.set('lx_pref', PREF); CM.k = null; CASH.k = null; return render();
       case 'cm': CM.k = D8.monthShift(CM.k, +v); { const [x] = D8.monthRange(CM.k); CM.sel = x; } return render();
       case 'day': CM.sel = v; return render();

@@ -599,3 +599,9 @@ Object.assign(window.AM_DICT, {
 "Enkutatash": "እንቁጣጣሽ", "Meskel": "መስቀል", "Genna": "ገና", "Timket": "ጥምቀት", "Adwa": "ዓድዋ", "Fasika": "ፋሲካ", "Eid": "ኢድ", "Dress up for each holiday by itself": "በየበዓሉ ገጽታው በራሱ ይቀየር", "Eid follows the moon, so choose it yourself.": "ኢድ ጨረቃን ስለሚከተል እራስዎ ይምረጡት።",
 "Look": "አይነት", "Solid": "ድፍን", "Liquid glass": "መስታወት", "Background": "ዳራ", "From the theme": "ከገጽታው", "Plain": "ባዶ", "Soft glow": "ለስላሳ ብርሃን", "Bubbles": "አረፋ", "Waves": "ሞገድ", "Leaves": "ቅጠሎች", "Tibeb": "ጥበብ", "Flowers": "አበቦች", "My photo": "የእኔ ፎቶ", "This photo could not be used. Try another one.": "ይህን ፎቶ መጠቀም አልተቻለም። ሌላ ይሞክሩ።"
 });
+Object.assign(window.AM_DICT, {
+"Also in": "በተጨማሪ በ", "same name and phone": "ስምና ስልክ ቁጥሩ አንድ ነው", "not collected": "ያልተወሰደ", "owes nothing": "ዕዳ የለበትም", "In other shops": "በሌሎች ሱቆች",
+"Only the name is the same, so these may be different people. Ask for the phone number.": "ስሙ ብቻ ነው የሚመሳሰለው፤ የተለያዩ ሰዎች ሊሆኑ ይችላሉ። ስልክ ቁጥር ይጠይቁ።",
+"Each shop has its own customers. Tickets with no phone are matched by the name, so two people with the same name are shown as one.": "እያንዳንዱ ሱቅ የራሱ ደንበኞች አሉት። ስልክ የሌላቸው ቲኬቶች በስም ይመደባሉ፤ ስለዚህ ተመሳሳይ ስም ያላቸው ሁለት ሰዎች እንደ አንድ ይታያሉ።",
+"Clock": "ሰዓት አቆጣጠር", "Part of the day": "የቀኑ ክፍል", "Hour": "ሰዓት", "Minute": "ደቂቃ", "morning": "ጠዋት", "afternoon": "ከሰዓት", "evening": "ማታ", "night": "ሌሊት"
+});

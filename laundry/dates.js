@@ -35,7 +35,12 @@
     return window.CAL_FIRST === 'et' ? e + ' (' + g + ')' : g + ' (' + e + ')';
   }
   function short(s) { if (!s) return ''; const [, m, d] = parts(s), e = et(s); return window.CAL_FIRST === 'et' ? etMonthName(e.m) + ' ' + e.d : d + ' ' + MO[m - 1]; }
-  function time(t) { const x = new Date(t); return pad(x.getHours()) + ':' + pad(x.getMinutes()); }
+  function time24(t) { const x = new Date(t); return pad(x.getHours()) + ':' + pad(x.getMinutes()); }
+  /* The Ethiopian clock counts from sunrise: 9:00 in the morning is 3:00. The part of the day is always said, so it cannot be mistaken. window.CLOCK: 'et' or 'eu' */
+  const PART = (h, l) => ((l ? l === 'am' : am()) ? ['ሌሊት', 'ጠዋት', 'ከሰዓት', 'ማታ'] : ['night', 'morning', 'afternoon', 'evening'])[Math.floor(h / 6)];
+  function etClock(t, bare, l) { const x = new Date(t), h = x.getHours(); return ((h + 6) % 12 || 12) + ':' + pad(x.getMinutes()) + (bare ? '' : ' ' + PART(h, l)); }
+  function time(t, l) { return window.CLOCK === 'et' ? etClock(t, false, l) : time24(t); }
+  function span(a, b) { return window.CLOCK === 'et' && PART(new Date(a).getHours()) === PART(new Date(b).getHours()) ? etClock(a, true) + '–' + etClock(b) : time(a) + '–' + time(b); }
   /* Months: Gregorian "2026-12" or Ethiopian "E2019-03" */
   function monthKey(s, cal) { if (cal === 'et') { const e = et(s); return 'E' + e.y + '-' + pad(e.m); } return s.slice(0, 7); }
   function monthLabel(k) {
@@ -51,5 +56,5 @@
     if (k[0] === 'E') { const [y, m] = k.slice(1).split('-').map(Number), len = m < 13 ? 30 : ((y + 1) % 4 === 0 ? 6 : 5); return [fromEt(y, m, 1), fromEt(y, m, len)]; }
     const [y, m] = k.split('-').map(Number); return [k + '-01', k + '-' + pad(new Date(y, m, 0).getDate())];
   }
-  window.D8 = { toEt, fromEt, ymdOf, today, addDays, daysBetween, et, etText, euText, both, short, time, monthKey, monthLabel, monthShift, monthRange, etMonthName, MO, WD, pad };
+  window.D8 = { toEt, fromEt, ymdOf, today, addDays, daysBetween, et, etText, euText, both, short, time, time24, span, monthKey, monthLabel, monthShift, monthRange, etMonthName, MO, WD, pad };
 })();
