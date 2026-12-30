@@ -170,7 +170,7 @@
   }
 
   /* ================= Services: housekeeping, repairs and the restaurant ================= */
-  const SVC_TABS = [['svc', 'Guest services'], ['asks', 'Lobby requests'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant'], ['bar', 'Drinks and packages'], ['safe', 'Safety']];
+  const SVC_TABS = [['svc', 'Guest services'], ['asks', 'Lobby requests'], ['house', 'Housekeeping'], ['fix', 'Repairs'], ['food', 'Restaurant'], ['bar', 'Drinks and packages'], ['safe', 'Safety'], ['keys', 'Keys'], ['linen', 'Sheets and laundry']];
   const ASK = { list: null, at: 0 };
   async function loadAsks() { if (window.PRACTICE) { ASK.list = []; return; } try { const r = await rpc('list_requests', { p_user: NET.user, p_pin: NET.pin }); if (r.ok) { ASK.list = r.requests || []; ASK.at = Date.now(); if (S.view === 'svc' && S.xsvc === 'asks') render(); } } catch (e) { /* tried again */ } }
   function asksView() {
@@ -259,7 +259,7 @@
   window.viewServices = function () {
     ensure();
     const v = S.xsvc || 'svc';
-    return svcSeg() + (v === 'asks' ? asksView() : v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : v === 'bar' && window.barView ? barView() : v === 'safe' && window.safeView ? safeView() : _svc());
+    return svcSeg() + (v === 'asks' ? asksView() : v === 'house' ? houseView() : v === 'fix' ? fixView() : v === 'food' ? foodView() : v === 'bar' && window.barView ? barView() : v === 'safe' && window.safeView ? safeView() : v === 'keys' && window.keysView ? keysView() : v === 'linen' && window.linenView ? linenView() : _svc());
   };
   const _report = viewReport;
   window.viewReport = function () { ensure(); return _report() + (S.priv ? '' : sideCharts()); };

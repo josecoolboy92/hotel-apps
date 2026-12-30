@@ -156,14 +156,14 @@
   /* ---------- The tab itself ---------- */
   function view() {
     const t = now(), A = late(dues(t), t).length, st = stock().filter(x => x.lvl < 2).length, un = (S.rcpts || []).filter(p => !p.reviewed_by).length;
-    const T = [['now', 'Attention', 0], ['due', 'To collect', A], ['in', 'Cash and transfers', 0], ['rcpt', 'Receipts', un], ['stock', 'Running out', st], ['bar', 'Drinks and packages', 0]].concat(mayDo('telegram') ? [['tg', 'Telegram times', 0]] : []);
+    const T = [['now', 'Attention', 0], ['due', 'To collect', A], ['in', 'Cash and transfers', 0], ['rcpt', 'Receipts', un], ['stock', 'Running out', st], ['bar', 'Drinks and packages', 0]].concat(isAdm() ? [['check', 'Daily check', HDaily.badge()]] : []).concat(mayDo('telegram') ? [['tg', 'Telegram times', 0]] : []);
     if (!T.some(x => x[0] === M.v)) M.v = 'now';
     let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Manage</h2><div class="seg seg4 dseg" role="group" aria-label="Manage">' + T.map(x => '<label><input type="radio" name="mg_v" value="' + x[0] + '"' + (M.v === x[0] ? ' checked' : '') + '><span><i style="font-style:normal">' + x[1] + '</i>' + (x[2] ? ' <i class="cnt">' + x[2] + '</i>' : '') + '</span></label>').join('') + '</div>';
     if (!REC_DATA && M.v !== 'rcpt' && M.v !== 'stock' && M.v !== 'tg') h += '<p class="note plain top0">The reception records are loading. If this stays, check the internet.</p>';
     const box = (id, v) => '<input id="' + id + '" type="search" autocomplete="off" value="' + esc(v) + '" placeholder="' + esc(I18N.t(ph())) + '" aria-label="' + esc(I18N.t(ph())) + '"' + (M.mode === 'price' ? ' inputmode="decimal"' : '') + ' class="mgq">' + modes('mg_mode');
     if (M.v === 'due') h += box('mg_cq', M.cq) + '<div id="mg_list">' + dueList(t) + '</div>';
     else if (M.v === 'in') h += '<div class="lbls">' + FL.map(f => '<label><input type="radio" name="mg_how" value="' + f[0] + '"' + (M.how === f[0] ? ' checked' : '') + '><span>' + f[1] + '</span></label>').join('') + '</div>' + box('mg_q', M.q) + '<div id="mg_list">' + inList(t) + '</div>';
-    else if (M.v === 'rcpt') h += rcView(); else if (M.v === 'stock') h += stView(); else if (M.v === 'bar') h += HMore.drinks(); else if (M.v === 'tg') h += tgView(); else h += nowView(t);
+    else if (M.v === 'rcpt') h += rcView(); else if (M.v === 'stock') h += stView(); else if (M.v === 'bar') h += HMore.drinks(); else if (M.v === 'check') h += HDaily.view(); else if (M.v === 'tg') h += tgView(); else h += nowView(t);
     return h;
   }
   const relist = () => { const el = q('#mg_list'); if (el) el.innerHTML = M.v === 'due' ? dueList(now()) : inList(now()); };
@@ -222,7 +222,7 @@
   });
   document.addEventListener('change', e => {
     const x = e.target, n = x.name; if (!may()) return;
-    if (n === 'mg_v') { M.tm = null; show(x.value); } else if (n === 'mg_how') { M.how = x.value; relist(); } else if (n === 'mg_lab') { M.lab = x.value; renderMain(); }
+    if (n === 'mg_v') { M.tm = null; if (x.value === 'check') HDaily.load(); show(x.value); } else if (n === 'mg_how') { M.how = x.value; relist(); } else if (n === 'mg_lab') { M.lab = x.value; renderMain(); }
     else if (n === 'mg_mode') { M.mode = x.value; const i = q('#mg_cq') || q('#mg_q'); if (i) { i.placeholder = I18N.t(ph()); i.setAttribute('aria-label', i.placeholder); i.inputMode = M.mode === 'price' ? 'decimal' : 'search'; i.focus(); } relist(); }
     else if (n === 'mgd_q') { q('#mgd_d').value = x.value; q('#mgd_e').textContent = ethLong(E.day(x.value)); }
   });
