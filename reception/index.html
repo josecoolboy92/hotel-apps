@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; media-src 'self' https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script src="../shared/htheme.js"></script>
@@ -1183,7 +1183,7 @@ function renderHeader() {
   el.hidden = false;
   el.innerHTML = practiceBar() + '<div class="top-in">' +
     '<div class="top-row"><span id="net" class="net ' + NET.status + '">' + (window.PRACTICE ? 'Practice: not saved' : (NET_TEXT[NET.status] || '')) + '</span><span class="who"><span class="uname">' + esc(S.user.name) + '</span><button class="link hat' + (S.priv ? ' on' : '') + '" data-a="priv" aria-label="' + (S.priv ? 'Private mode is on' : 'Options') + '">' + HAT + '</button><button class="hbtn" data-a="lang" lang="' + (I18N.lang === 'am' ? 'en' : 'am') + '">' + I18N.otherName() + '</button>' +
-      headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + (window.lessonsLink ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isAdmin() ? 'manager' : 'reception')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + (window.HDeleg ? HDeleg.menuItem() : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
+      headerMenu((practiceAllowed() && !S.priv ? '<button class="mi" data-a="prtoggle" aria-pressed="' + (window.PRACTICE ? 'true' : 'false') + '">' + (window.PRACTICE ? 'End practice' : 'Practice') + '</button>' : '') + themeButton('mi') + '<button class="mi" data-a="train-open">Training videos</button>' + (window.lessonsLink && (!window.HOTEL_INSTALLED || isOwner()) ? '<a class="mi" href="' + lessonsLink((isOwner() ? 'owner' : isAdmin() ? 'manager' : 'reception')) + '" target="_blank" rel="noopener">Lessons</a>' : '') + (window.HDeleg ? HDeleg.menuItem() : '') + '<button class="mi" data-a="pwopen">Change my password</button><button class="mi warn" data-a="logout">Sign out</button>') + '</span></div>' +
     '<div class="nowrow"><div><div class="now-t">' + fmtTime(t) + '</div><div class="now-e">' + ethClock(t) + ' on the Ethiopian clock</div></div>' +
     '<div class="now-d"><div>' + fmtDate(t) + '</div><div>' + toEth(t).text + '</div></div></div>' +
     '<div class="dayline" role="img" aria-label="Day line. Before ' + TT(DAY_START) + ' a booking belongs to last night. Short stays run from ' + TT(DAY_START) + ' to ' + TT(SHORT_END) + '. Exit is at ' + TT(EXIT_MIN) + ', with free extra time to ' + TT(NOON_MIN) + '.">' +
@@ -1679,7 +1679,7 @@ function viewLogin() {
     '<label class="f">Password<input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><small>Three wrong tries lock the account.</small></label>' +
     '<div class="err" role="alert"' + (S.loginError ? '' : ' hidden') + '>' + esc(S.loginError) + '</div>' +
     '<button class="btn wide" type="submit" id="loginBtn">Sign in</button>' +
-    '<a class="howto" href="../learn/">New here? How to use this app: short lessons and videos</a></form>';
+    '<button class="howto" type="button" data-a="train-open" style="background:none;border:0;font:inherit;text-decoration:underline;cursor:pointer;min-height:44px">New here? Watch the training videos</button></form>';
 }
 function renderMain() {
   const el = $('#main');
@@ -3562,6 +3562,10 @@ setInterval(() => {
 <script src="rules.js"></script>
 <script src="../shared/linen.js"></script>
 <script src="check.js"></script>
+<script src="roomcheck.js"></script>
+<script src="../shared/train-data.js"></script>
+<script src="../shared/training.js"></script>
+<script src="../shared/brick.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

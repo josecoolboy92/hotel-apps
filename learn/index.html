@@ -117,6 +117,7 @@ function home() {
   $('#homeBtn').hidden = true;
   const ns = SH.length;
   $('#main').innerHTML = (ns ? '<a class="card" href="#shorts" style="display:flex;gap:12px;align-items:center;text-decoration:none;border-left:6px solid #E3B552"><span style="font-size:30px" aria-hidden="true">▶</span><span><b style="display:block;font-size:18px">Shorts: one task each</b><span class="sub">' + ns + ' quick videos, under a minute. Find the one task you need.' + (HAS_AM ? ' English and አማርኛ.' : '') + '</span></span></a>' : '') +
+    '<a class="card" href="staff.html" style="display:flex;gap:12px;align-items:center;text-decoration:none;border-left:6px solid #0F6C74"><span style="font-size:30px" aria-hidden="true">🎬</span><span><b style="display:block;font-size:18px">Rules for each job · የሥራ ደንቦች</b><span class="sub">Receptionist, guard, cleaner, store keeper and manager. English and Amharic.</span></span></a>' +
     '<div class="grid">' + R.map(r => { const d = doneSet(r.id).size;
     return '<a class="role" href="#' + r.id + '" style="--c:' + r.color + '"><h2>' + esc(r.name) + '</h2><p>' + esc(r.intro) + '</p><div class="meta">' + r.lessons.length + ' lessons · ' + d + ' done</div></a>'; }).join('') + '</div>' +
     '<div class="card" style="margin-top:14px"><h3>How to learn</h3><p class="sub">Watch one lesson a day. Then practise it in the app’s Practice mode (Menu, Practice) until you can do it without looking. The last two lessons of each job are training days: an easy day and the hardest day.</p></div>' +
