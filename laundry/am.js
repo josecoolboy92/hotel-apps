@@ -741,3 +741,16 @@ Object.assign(window.AM_DICT, {
 "Walk-ins": "ቀጥታ የመጡ", "Customers who bring their clothes straight to the wash.": "ልብሳቸውን በቀጥታ ወደ እጥበት ቤት የሚያመጡ ደንበኞች።", "The wash may write tickets": "እጥበት ቤቱ ቲኬት መጻፍ ይችላል", "Only for customers who come straight to the wash. The money they take there is counted in your cash as its own place.": "በቀጥታ ወደ እጥበት ቤት ለሚመጡ ደንበኞች ብቻ። እዚያ የሚቀበሉት ገንዘብ በሂሳብዎ ውስጥ እንደ ራሱ ቦታ ይቆጠራል።",
 "Price too low": "ዋጋው ዝቅተኛ ነው", "Too little time": "ጊዜው አጭር ነው", "Cannot be done": "ሊሠራ አይችልም", "low price": "ዝቅተኛ ዋጋ", "price list": "የዋጋ ዝርዝር", "usually about": "አብዛኛውን ጊዜ", "each, on average": "በአማካይ ለአንዱ", "nothing to compare with yet": "ገና የሚነጻጸር የለም", "lower": "ዝቅ ያለ", "This looks too low, by about": "ዋጋው ዝቅ ያለ ይመስላል፣ በግምት በ"
 });
+Object.assign(window.AM_DICT, {
+"Needs attention": "ትኩረት የሚሹ", "need attention: see all": "ትኩረት ይሻሉ፦ ሁሉንም ይዩ", "Kind of problem": "የችግሩ ዓይነት", "all": "ሁሉም",
+"Late: due date passed, not back yet": "የዘገዩ፦ ቀኑ አልፏል፣ ገና አልተመለሱም", "late, not back": "ዘግይተዋል፣ አልተመለሱም", "partly back": "በከፊል የተመለሱ", "missing numbers": "የጎደሉ ቁጥሮች", "not found": "ያልተገኙ", "not sent": "ያልተላኩ", "no price": "ዋጋ የሌላቸው", "not fully paid": "ሙሉ ያልተከፈሉ", "not collected": "ያልተወሰዱ", "over 4 months": "ከ4 ወር በላይ",
+"Only some pieces came back from wash.": "ከእጥበት የተመለሱት ጥቂቶቹ ብቻ ናቸው።", "Tap a ticket to open it and solve it.": "ለመክፈትና ለመፍታት ቲኬቱን ይንኩ።",
+"If the clothes are here, tap All back from wash. If only some are, tap Partly back. If not, give a new date and tell the customer.": "ልብሶቹ እዚህ ካሉ “ሁሉም ከእጥበት ተመልሷል” ይንኩ። ጥቂቶቹ ብቻ ከሆኑ “በከፊል ተመልሷል” ይንኩ። ካልመጡ አዲስ ቀን ይስጡና ለደንበኛው ይንገሩ።",
+"Ask the wash for the rest. When it comes, tap The rest is back. If it will come later, change the day.": "ቀሪውን እጥበት ቤቱን ይጠይቁ። ሲመጣ “ቀሪው ተመልሷል” ይንኩ። ዘግይቶ የሚመጣ ከሆነ ቀኑን ይቀይሩ።",
+"Look for the missing pieces, then count again or tap ✓ when they are found.": "የጎደሉትን ቁራጮች ይፈልጉ፤ ከዚያ እንደገና ይቁጠሩ ወይም ሲገኙ ✓ ይንኩ።", "If they were picked up, tap Sent to the wash hub.": "ተወስደው ከሆነ “ወደ ማጠቢያ ማዕከል ተልኳል” የሚለውን ይንኩ።", "Tap Edit and write the price.": "“አስተካክል” ይንኩና ዋጋውን ይጻፉ።",
+"When the customer pays, tap Collect balance.": "ደንበኛው ሲከፍል “ቀሪ ተቀበል” የሚለውን ይንኩ።", "Call the customer or tap Message. If the clothes were already taken, tap Hand over.": "ለደንበኛው ይደውሉ ወይም መልእክት ይላኩ። ልብሱ ተወስዶ ከሆነ “አስረክብ” ይንኩ።", "Call the customer. The admin can add a penalty.": "ለደንበኛው ይደውሉ። አስተዳዳሪው ቅጣት መጨመር ይችላል።",
+"Previous": "ቀዳሚ", "Next": "ቀጣይ", "This number was never written": "ይህ ቁጥር አልተመዘገበም", "These numbers were never written": "እነዚህ ቁጥሮች አልተመዘገቡም",
+"Look for the paper ticket. If a customer has it, write it now. If the paper was spoiled or never used, it is okay.": "የወረቀት ቲኬቱን ይፈልጉ። ደንበኛ ጋር ካለ አሁን ይመዝግቡት። ወረቀቱ ተበላሽቶ ወይም ሳይሠራበት ከቀረ ችግር የለም።",
+"Written before it": "ከእሱ በፊት የተመዘገበ", "Written after it": "ከእሱ በኋላ የተመዘገበ", "The same number in another shop": "ተመሳሳይ ቁጥር በሌላ ሱቅ", "It may have been saved under the wrong shop.": "በስህተት በሌላ ሱቅ ስም ተመዝግቦ ሊሆን ይችላል።",
+"Write this ticket now": "ይህን ቲኬት አሁን መዝግብ", "Spoiled or not used: okay": "ተበላሽቷል ወይም አልተሠራበትም፦ ችግር የለም", "Tell the admin what happened": "የሆነውን ለአስተዳዳሪው ይንገሩ"
+});

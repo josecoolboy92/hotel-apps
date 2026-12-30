@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '3.0.0';
+  const VERSION = '3.1.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -32,7 +32,7 @@
   let AUTH = LS.get('lx_auth', null);
   let DB = LS.get('lx_db', null) || { rows: {}, last: 0, dirty: {}, owner: null };
   if (!DB.rows) DB = { rows: {}, last: 0, dirty: {}, owner: null };
-  let T = [], EXP = [], PR = [], CST = [], CPT = [], GAPS = {}, WSH = {}, TRIP = [], MSG = [], NEED = [], THC = null, USU = null, HUBT = false, SET = {}, DK = null, GC = null, BOOK = null; // GC: missing numbers, worked out once per change
+  let T = [], EXP = [], PR = [], CST = [], CPT = [], GAPS = {}, WSH = {}, TRIP = [], MSG = [], NEED = [], THC = null, USU = null, HUBT = false, SET = {}, DK = null, GC = null, QC = {}, BOOK = null; // GC: missing numbers, worked out once per change
   const SET0 = { stores: Array.from({ length: 8 }, (_, i) => 'Shop ' + (i + 1)), n: 8, cur: 'birr', dd: 2, gapDays: 2, oldDays: 120, hub: 'Wash hub' };
   const HUB = 19; // the central washing place: its expenses and monthly costs are kept under this number
   let PREF = Object.assign({ cal: 'eu', msgLang: 'am' }, LS.get('lx_pref', {}));
@@ -49,7 +49,7 @@
     SET.stores = SET0.stores.map((d, i) => (typeof SET.stores[i] === 'string' && SET.stores[i].trim()) ? SET.stores[i].trim().slice(0, 40) : d);
     SET.n = Math.max(1, Math.min(8, Math.round(num(SET.n)) || 8));
     SET.hub = typeof SET.hub === 'string' && SET.hub.trim() ? SET.hub.trim().slice(0, 40) : 'Wash hub';
-    PR.sort((a, b) => a.name.localeCompare(b.name)); DK = null; GC = null; BOOK = null; THC = null; USU = null; HUBT = T.some(t => t.s === HUB);
+    PR.sort((a, b) => a.name.localeCompare(b.name)); DK = null; GC = null; QC = {}; BOOK = null; THC = null; USU = null; HUBT = T.some(t => t.s === HUB);
   }
   rebuild();
   let lastU = 0;
@@ -96,7 +96,7 @@
   }
   /* Next number for a shop: one more than the ticket registered most recently, keeping its zeros. */
   function nextNo(store) {
-    const L = T.filter(t => t.s === store && !t.op && Number.isFinite(nv(t.no))).sort((a, b) => b.tin - a.tin);
+    const L = T.filter(t => t.s === store && !t.op && !t.gf && Number.isFinite(nv(t.no))).sort((a, b) => b.tin - a.tin);
     if (!L.length) return '';
     const last = L[0].no, w = /^0/.test(last) ? last.length : 0;
     let n = nv(last) + 1;
@@ -259,22 +259,17 @@
     const b = navBadges();
     $('#navIn').innerHTML = TABS().map(x => '<button type="button" data-tab="' + x[0] + '"' + (tab === x[0] || (tab === 'new' && x[0] === 'walk') || (tab === 'cust' && x[0] === 'list') || (tab === 'prices' && x[0] === 'more' && isAdmin()) ? ' aria-current="page"' : '') + '>' + x[2] + '<span>' + esc(I18N.lang === 'am' && x[0] === 'cal' ? 'ቀናት' : x[1]) + '</span>' + (b[x[0]] ? '<span class="badge">' + b[x[0]] + '</span>' : '') + '</button>').join('');
   }
-  let BAR_OPEN = false;
+  /* The strip on top: today's work, then one button for every kind of problem. Each button opens the list where it can be solved. */
+  const BARK = ['late', 'part', 'gap', 'unc'];
   function renderBar() {
     if (!AUTH || isWash()) { $('#bar').innerHTML = saveFail ? '<div class="note bad">' + esc(tr('This phone’s storage is full. Changes may not be kept.')) + '</div>' : ''; return; }
-    const td = today(), A = live().filter(t => !t.tout && dueOf(t)), P = A.filter(t => dueOf(t) === td), O = A.filter(t => dueOf(t) < td).sort((x, y) => dueOf(x) < dueOf(y) ? -1 : 1);
-    const PR_ = P.filter(t => stt(t) === 'ready'), PW = P.filter(t => stt(t) !== 'ready'), RB = live().filter(t => stt(t) === 'part' && t.part.due <= td).sort((x, y) => x.part.due < y.part.due ? -1 : 1);
-    const g = allGaps(), mine = g.filter(x => x.st === 'open' || x.st === 'rejected');
-    const OW = O.filter(t => stt(t) !== 'ready'), OR = O.filter(t => stt(t) === 'ready');
-    let h = '<button type="button" class="note ' + (OW.length ? 'bad' : 'info') + '" data-a="bartoggle" aria-expanded="' + BAR_OPEN + '" style="width:100%;text-align:left;border:0;cursor:pointer;margin:0;display:flex;gap:8px;align-items:center"><span class="grow">' +
-      (P.length ? '<b>' + esc(tr('Today')) + ':</b> ' + P.length + ' ' + esc(tr('to deliver')) + ' · ' + PR_.length + ' ' + esc(tr('ready')) + ' · ' + PW.length + ' ' + esc(tr('at wash')) : '<b>' + esc(tr('Today')) + ':</b> ' + esc(tr('nothing due'))) + (OW.length ? ' · ⚠ ' + OW.length + ' ' + esc(tr('late from wash')) : '') + (OR.length ? ' · ' + OR.length + ' ' + esc(tr('ready, not collected')) : '') + (RB.length ? ' · 🧺 ' + RB.length + ' ' + esc(tr('rest expected from wash')) : '') + '</span><span aria-hidden="true">' + (BAR_OPEN ? '▲' : '▼') + '</span></button>';
-    if (BAR_OPEN) {
-      const row = t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:8px 0"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.star ? ' ⭐' : '') + '<span class="sub" style="display:block">' + (myStore() == null ? esc(shopName(t.s)) + ' · ' : '') + esc(tr('due')) + ' ' + esc(both(dueOf(t))) + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + (bal(t) > 0 ? ' · ' + esc(tr('owes')) + ' ' + esc(money(bal(t))) : '') + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
-      const grp = (title, L0) => L0.length ? '<h3 style="margin:10px 0 2px">' + esc(tr(title)) + ' (' + L0.length + ')</h3>' + L0.slice(0, 25).map(row).join('') + (L0.length > 25 ? '<p class="sub">' + esc(tr('Showing the first 25.')) + '</p>' : '') : '';
-      h += '<div class="card" style="margin:6px 0 0">' + ((grp('Rest of the clothes expected back from wash', RB) + grp('Late from wash: the date has passed and they are not ready', OW) + grp('Ready, the customer has not come (date passed)', OR) + grp('Due today, not back from washing', PW) + grp('Due today, ready', PR_)) || '<p class="sub">' + esc(tr('Nothing due today.')) + '</p>') +
-        '<button type="button" class="btn ghost sm" data-a="today" style="margin-top:10px">' + IC.cal + esc(tr('Open the calendar')) + '</button></div>';
-    }
-    if (!isAdmin() && mine.length) h += '<button type="button" class="note warn" data-a="gotogaps" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">⚠ ' + mine.length + ' ' + esc(tr('missing ticket numbers to look at')) + '</button>';
+    const td = today(), P = live().filter(t => !t.tout && dueOf(t) === td), rd = P.filter(t => stt(t) === 'ready').length, n = {}; let all = 0;
+    shopIdx().forEach(i => issues(i).forEach(x => { if (x.st !== 'ok') { n[x.c] = (n[x.c] || 0) + 1; all++; } }));
+    const b = (a, v, c, x) => '<button type="button" class="' + c + '" data-a="' + a + '"' + (v ? ' data-v="' + v + '"' : '') + '>' + x + ' <i aria-hidden="true">›</i></button>';
+    const there = tab === 'stock' && STK.view === 'check'; // the same buttons are already on that page
+    let h = there ? '' : '<div class="bar">' + b('today', '', 'w', '<b>' + esc(tr('Today')) + ':</b> ' + (P.length ? '<b>' + P.length + '</b> ' + esc(tr('to deliver')) + ' · ' + rd + ' ' + esc(tr('ready')) + ' · ' + (P.length - rd) + ' ' + esc(tr('at wash')) : esc(tr('nothing due')))) +
+      BARK.filter(k => n[k]).map(k => { const q = QK.find(x => x[0] === k); return b('goq', k, k === 'unc' ? '' : 'bad', q[1] + ' <b>' + n[k] + '</b> ' + esc(tr(q[4]))); }).join('') +
+      (all ? b('goq', 'all', 'w', '⚠ <b>' + all + '</b> ' + esc(tr('need attention: see all'))) : '') + '</div>';
     if (isAdmin()) { const dueC = costsDue(7); if (dueC.length) h += '<button type="button" class="note warn" data-a="gotocosts" style="width:100%;text-align:left;border:0;cursor:pointer;margin:6px 0 0">💳 ' + dueC.length + ' ' + esc(tr('payments due soon (rent, salaries, bills)')) + '</button>'; }
     if (saveFail) h += '<div class="note bad" style="margin:6px 0 0">' + esc(tr('This phone’s storage is full. Changes may not be kept.')) + '</div>';
     $('#bar').innerHTML = h;
@@ -298,7 +293,7 @@
     $('#langTxt').textContent = I18N.lang === 'am' ? 'EN' : 'አማ';
     renderNav(); renderBar(); pill();
     const V = { wash: vWash, wmsg: vMsgs, wneed: vNeeds, walk: vWalk, carpet: vCarpet, cust: vCust, new: vNew, list: vList, cal: vCal, stock: vStock, cash: vCash, prices: vPrices, more: vMore };
-    const app = $('#app'); app.innerHTML = '<div' + (lastTab === tab ? '' : ' class="fade"') + '>' + (V[tab] || vNew)() + '</div>'; lastTab = tab; { const on = $('.shtabs [aria-selected=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2; }
+    const app = $('#app'); app.innerHTML = '<div' + (lastTab === tab ? '' : ' class="fade"') + '>' + (V[tab] || vNew)() + '</div>'; lastTab = tab; { const on = $('.shtabs [aria-selected=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - (on.parentNode.clientWidth - on.offsetWidth) / 2; const q = $('.qk.strip [aria-selected=true]'); if (q) q.parentNode.scrollLeft = q.offsetLeft - 60; }
     if (tab === 'new') { updTotal(); noHint(); }
     if (tab === 'list') renderListBody();
     renderSheet0();
@@ -414,6 +409,7 @@
       F = blank(); tab = 'list'; L.q = no; toast(tr('Ticket updated')); return render();
     }
     const t = { id: now.toString(36) + Math.random().toString(36).slice(2, 7), s: +F.s, no, c: F.c.trim(), ph: F.ph.trim(), it, tin: now, due: F.due, due0: F.due, pay: [], by: AUTH.name };
+    if (gapsFor(t.s).some(g => !g.jump && nv(g.no) === nv(no))) t.gf = 1; // fills a skipped number: the numbering goes on from the newest one
     if (bulk) t.bulk = bulk; if (F.sv) t.sv = F.sv; if (xp) t.xp = xp; if (F.star) t.star = 1; if (F.nt.trim()) t.nt = F.nt.trim().slice(0, 200);
     if (F.kind === 'open') { t.op = true; if (F.st === 'ready') t.twash = now; }
     if (F.rc) { t.rc = F.rc; rcLink(F.rc.id, t); }
@@ -537,7 +533,7 @@
     const el = $('#lbody'); if (!el) return;
     const A = filtered(); LAST = A; const S = A.slice(0, 80);
     el.innerHTML = '<p class="sub">' + A.length + ' ' + esc(tr('tickets')) + ' · ' + sum(A, pcs) + ' ' + esc(tr('pcs')) + ' · ' + esc(tr('owed')) + ' <b style="color:var(--bad)">' + esc(money(sum(A, t => Math.max(0, bal(t))))) + '</b></p>' +
-      (S.length ? S.map(card).join('') : '<div class="empty">' + esc(tr(L.q ? 'No ticket matches this search.' : 'No tickets here yet.')) + '</div>') +
+      (S.length ? S.map(t => card(t)).join('') : '<div class="empty">' + esc(tr(L.q ? 'No ticket matches this search.' : 'No tickets here yet.')) + '</div>') +
       (A.length > 80 ? '<p class="sub">' + esc(tr('Showing the newest 80. Search to find others.')) + '</p>' : '');
   }
   const btn = (cls, a, label, t) => '<button type="button" class="btn sm ' + cls + '" data-a="' + a + '" data-id="' + esc(t.id) + '">' + esc(tr(label)) + '</button>';
@@ -589,8 +585,8 @@
     const m = [[tr('In'), t.tin], [tr('Sent'), t.tsent, t.tsentR], [tr('Back'), t.twash, t.twashR], [tr('Out'), t.tout, t.toutR]].filter(x => x[1]);
     return m.length > 1 ? '<div class="moves">🕒 ' + m.map(x => '<span><b>' + esc(x[0]) + '</b> ' + esc(momText(x[1], x[2])) + '</span>').join('<span class="sub"> → </span>') + '</div>' : '';
   }
-  function card(t) {
-    const s = stt(t), b = bal(t), dk = dueOf(t), late = dk && !t.tout && dk < today(), open = L.open === t.id;
+  function card(t, inSheet) {
+    const s = stt(t), b = bal(t), dk = dueOf(t), late = dk && !t.tout && dk < today(), open = L.open === t.id && (!!inSheet || !(sheet && sheet.k === 'tk')); // the same ticket can also be in the list behind the sheet
     let acts = '';
     if (s === 'wash') acts += btn('ok', 'washed', 'All back from wash', t) + btn('', 'p-part', 'Partly back', t) + (t.tsent || t.s === HUB ? '' : btn('ghost', 'sentgo', 'Sent to the wash hub', t)) + btn('ghost', 'p-date', 'New date', t);
     if (s === 'part') acts += btn('ok', 'washed', 'The rest is back', t) + btn('ghost', 'p-part', 'Change what is back', t) + btn('ghost', 'p-date', 'New date', t);
@@ -613,7 +609,7 @@
     if (open) panel = '<div class="panel" data-pk="' + esc(t.id + ':' + L.panel) + '">' + panelHtml(t) + '</div>';
     return '<article class="tk ' + s + '" id="t-' + esc(t.id) + '"><div class="hd"><div class="grow"><span class="no">#' + esc(t.no) + '</span> ' + (t.star ? '⭐ ' : '') + (t.sv ? '<span class="tag xp">' + (t.sv === 'same' ? '⚡ ' + esc(tr('Same day')) : '🌅 ' + esc(tr('Next morning'))) + '</span> ' : '') + (myStore() == null ? '<span class="sub">· ' + esc(shopName(t.s)) + '</span>' : '') + '</div><span class="tag t-' + s + '">' + esc(tr(LB[s])) + '</span></div>' +
       '<div class="meta">' + (t.c ? U(t.c) : esc(tr('No name'))) + (t.ph ? ' · <a href="tel:' + esc(String(t.ph).replace(/[^\d+]/g, '')) + '">' + esc(t.ph) + '</a>' : '') + ' · ' + pcs(t) + ' ' + esc(tr('pcs')) + ' · ' + esc(tr('in')) + ' ' + esc(short(ymdOf(t.tin))) +
-      (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.part && !t.twash ? ' · <b style="color:#B45309">' + t.part.back + '/' + t.part.of + ' ' + esc(tr('pcs back')) + ' · ' + esc(tr('rest due')) + ' ' + esc(short(t.part.due)) + '</b>' : '') + (t.rw ? ' · <b style="color:var(--ac)">' + (t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + esc(tr('pcs back for rewash')) : esc(tr('all back for rewash'))) + '</b>' + (t.rw.note ? ' · ' + U(t.rw.note) : '') : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
+      (t.tout ? ' · ' + esc(tr('out')) + ' ' + esc(short(ymdOf(t.tout))) : '') + (t.rwn ? ' · ' + esc(tr('rewash')) + ' ×' + t.rwn : '') + (t.part && !t.twash ? ' · <b class="pt">' + t.part.back + '/' + t.part.of + ' ' + esc(tr('pcs back')) + ' · ' + esc(tr('rest due')) + ' ' + esc(short(t.part.due)) + '</b>' : '') + (t.rw ? ' · <b style="color:var(--ac)">' + (t.rw.q ? t.rw.q + '/' + pcs(t) + ' ' + esc(tr('pcs back for rewash')) : esc(tr('all back for rewash'))) + '</b>' + (t.rw.note ? ' · ' + U(t.rw.note) : '') : '') + (t.op ? ' · ' + esc(tr('opening stock')) : '') + (t.vd ? ' · ' + esc(t.vd.r || '') : '') + '</div>' +
       (dk && !t.tout && s !== 'void' ? '<div class="duel' + (late ? ' late' : '') + '">📅 ' + esc(tr('due')) + ' ' + esc(both(dk)) + ' · ' + esc(relDay(dk)) + '</div>' : '') +
       '<div class="its">' + (t.bulk ? esc(items) : U(items)) + '</div>' + (t.nt ? '<div class="ntx">📝 ' + U(t.nt) + '</div>' : '') + (isOld(t) ? '<div class="note bad" style="margin:6px 0 0">⏳ ' + esc(tr('Waiting more than 4 months')) + ' (' + Math.floor((Date.now() - readyAt(t)) / 864e5) + ' ' + esc(tr('days')) + ')' + (t.pen ? '' : ' · ' + esc(tr('penalty can be added'))) + '</div>' : '') +
       '<div class="money"><b>' + esc(money(tot(t))) + '</b>' + (t.xp ? '<span class="sub">(' + esc(tr('incl. express')) + ' ' + esc(money(t.xp)) + ')</span>' : '') + (t.pen ? '<span class="sub">(' + esc(tr('incl. penalty')) + ' ' + esc(money(t.pen.a)) + ')</span>' : '') + (paid(t) ? '<span class="sub">· ' + esc(tr('paid')) + ' ' + esc(money(paid(t))) + (pmTxt(t) ? ' (' + esc(pmTxt(t)) + ')' : '') + '</span>' : '') +
@@ -830,7 +826,7 @@
   /* ---------- Stock ---------- */
   // Like the old app: each shop with Ready / At wash buttons; the chosen one shows its tickets in a grid. Tap a ticket to act on it,
   // and after the action you come back to the same shop and the same list.
-  const STK = { sec: PREF.stkSec || 'ready', xf: '', more: {}, gaps: false, old: false, openA: {}, q: {}, view: 'clothes', selOn: null, sel: {} };
+  const STK = { sec: PREF.stkSec || 'ready', xf: '', more: {}, gaps: false, old: false, openA: {}, q: {}, view: 'clothes', kind: 'all', selOn: null, sel: {} };
   let CHK = LS.get('lx_chk', null); // a stock check in progress (kept on this phone until it is finished)
   const SECS = [['ready', 'Ready', 'Ready for pickup'], ['wash', 'At wash', 'At wash (not in the shop yet)'], ['part', 'Partly back', 'Partly back: the rest is still at wash'], ['rewash', 'Rewash', 'Back for rewash']];
   const daysIn = t => Math.floor((Date.now() - (t.twash || t.tin)) / 864e5);
@@ -852,7 +848,7 @@
     const qn = sum(shops, i => Q[i].length), n99 = n => n > 99 ? '99+' : n;
     let h = '<h1>' + esc(tr('Stock')) + '</h1>';
     if (adm) h += '<div class="shtabs" role="tablist" aria-label="' + esc(tr('Shop')) + '">' + [['all', tr('All shops')]].concat(shopIdx().map(i => [String(i), shopName(i)])).map(x => '<button type="button" role="tab" data-a="shtab" data-v="' + x[0] + '" aria-selected="' + (SFILT === x[0]) + '">' + esc(x[1]) + (x[0] !== 'all' && Q[x[0]].length ? '<i>' + n99(Q[x[0]].length) + '</i>' : '') + '</button>').join('') + '</div>';
-    h += '<div class="seg" role="tablist" style="margin:10px 0"><button type="button" role="tab" data-a="stkview" data-v="clothes" aria-pressed="' + (STK.view !== 'check') + '">🧺 ' + esc(tr('Clothes')) + '</button><button type="button" role="tab" data-a="stkview" data-v="check" aria-pressed="' + (STK.view === 'check') + '">' + (qn ? '⚠' : '✓') + ' ' + esc(tr('Needs checking')) + (qn ? ' · ' + qn : '') + '</button></div>';
+    h += '<div class="seg" role="tablist" style="margin:10px 0"><button type="button" role="tab" data-a="stkview" data-v="clothes" aria-pressed="' + (STK.view !== 'check') + '">🧺 ' + esc(tr('Clothes')) + '</button><button type="button" role="tab" data-a="stkview" data-v="check" aria-pressed="' + (STK.view === 'check') + '">' + (qn ? '⚠' : '✓') + ' ' + esc(tr('Needs attention')) + (qn ? ' · ' + qn : '') + '</button></div>';
     if (STK.view === 'check') return h + vIssues(shops, one, Q);
     const A = live().filter(t => !t.tout && shops.indexOf(t.s) >= 0), xf = t => !STK.xf || (STK.xf === 'star' ? t.star : t.sv === STK.xf);
     const of = k => A.filter(t => stt(t) === k);
@@ -941,10 +937,15 @@
      Everything that looks wrong in a shop, sorted into kinds. The admin ticks what is fine; nothing has to be written.
      A tick holds for that situation only: if the ticket gets a new date and is late again, it comes back.
      Ticks and replies are kept as "gap" rows, which only the admin can mark as fine. */
-  const QK = [['gap', '🔢', 'Missing ticket numbers', 'A number was skipped and later ones were used.'], ['late', '⏰', 'Late from wash', 'The date has passed and the clothes are not ready.'], ['part', '🧺', 'The rest has not come back', 'Only some pieces came back from wash and the day for the rest has passed.'],
-    ['cnt', '🔍', 'Not found when counting', 'From the last count of the clothes in this shop.'], ['sent', '🚚', 'Not sent to wash', 'Received more than a day ago and not marked as sent.'], ['price', '🏷', 'No price', 'The ticket total is zero.'],
-    ['owed', '💰', 'Handed over but not fully paid', 'The customer took the clothes and still owes money.'], ['unc', '📦', 'Ready, not collected for 7 days or more', 'Call the customer.'], ['old', '⏳', 'Uncollected for more than 4 months', 'A penalty can be added on the ticket.']];
-  function issues(i) {
+  // kind, sign, title, what it means, short name for the button, what to do
+  const QK = [['late', '⏰', 'Late: due date passed, not back yet', 'The date has passed and the clothes are not ready.', 'late, not back', 'If the clothes are here, tap All back from wash. If only some are, tap Partly back. If not, give a new date and tell the customer.'],
+    ['part', '🧺', 'Partly back: the rest is still at wash', 'Only some pieces came back from wash.', 'partly back', 'Ask the wash for the rest. When it comes, tap The rest is back. If it will come later, change the day.'],
+    ['gap', '🔢', 'Missing ticket numbers', 'A number was skipped and later ones were used.', 'missing numbers', ''],
+    ['cnt', '🔍', 'Not found when counting', 'From the last count of the clothes in this shop.', 'not found', 'Look for the missing pieces, then count again or tap ✓ when they are found.'], ['sent', '🚚', 'Not sent to wash', 'Received more than a day ago and not marked as sent.', 'not sent', 'If they were picked up, tap Sent to the wash hub.'], ['price', '🏷', 'No price', 'The ticket total is zero.', 'no price', 'Tap Edit and write the price.'],
+    ['owed', '💰', 'Handed over but not fully paid', 'The customer took the clothes and still owes money.', 'not fully paid', 'When the customer pays, tap Collect balance.'], ['unc', '📦', 'Ready, not collected for 7 days or more', 'Call the customer.', 'not collected', 'Call the customer or tap Message. If the clothes were already taken, tap Hand over.'], ['old', '⏳', 'Uncollected for more than 4 months', 'A penalty can be added on the ticket.', 'over 4 months', 'Call the customer. The admin can add a penalty.']];
+  // worked out once per change, because the strip on top needs it on every page
+  function issues(i) { const k = [I18N.lang, window.CLOCK, today(), Math.floor(Date.now() / 6e5), SET.gapDays, SET.oldDays, myStore()].join(); if (QC.k !== k) QC = { k }; return QC[i] || (QC[i] = issues0(i)); }
+  function issues0(i) {
     const R = [], td = today(), us = usesSent(i), day = 864e5;
     const add = (c, id, sig, o) => { const x = GAPS[id] || null, fine = !!(x && x.ok && (c === 'gap' || x.sig === sig)); R.push(Object.assign({ c, id, sig, s: i, x, st: fine ? 'ok' : !x || x.ok || !x.reason ? (x && x.rej && !x.ok ? 'rejected' : 'open') : x.rej && x.rej.t > x.t ? 'rejected' : 'waiting' }, o)); };
     allGaps().forEach(g => { if (g.store === i) add('gap', g.id, '', { no: g.no, jump: g.jump, sub: tr(g.jump ? 'A big jump in the numbers' : 'Skipped') + ' · ' + tr('next number used') + ' ' + D8.etText(ymdOf(g.since)), at: g.since }); });
@@ -952,7 +953,7 @@
       if (t.s !== i || t.vd) return; const k = stt(t), due = dueOf(t), on = (c, sig, sub, at) => add(c, 'q-' + c + '-' + t.id, String(sig), { t, no: t.no, sub, at });
       const dd = v => tr('due') + ' ' + D8.etText(v) + ' · ' + relDay(v);
       if (!t.tout) {
-        if (k === 'part') { if (t.part.due < td) on('part', t.part.due, t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + dd(t.part.due), Date.parse(t.part.due)); }
+        if (k === 'part') { on('part', t.part.due, t.part.back + '/' + t.part.of + ' ' + tr('back') + ' · ' + dd(t.part.due), Date.parse(t.part.due)); }
         else if (k !== 'ready' && due && due < td) on('late', due, dd(due), Date.parse(due));
         else if (k === 'wash' && us && !t.tsent && Date.now() - t.tin > day) on('sent', 1, tr('in') + ' ' + D8.etText(ymdOf(t.tin)), t.tin);
         if (k === 'ready') { if (isOld(t)) { if (!t.pen) on('old', 1, Math.floor((Date.now() - readyAt(t)) / day) + ' ' + tr('days in the shop'), readyAt(t)); } else if (daysIn(t) >= 7) on('unc', t.twash || 1, daysIn(t) + ' ' + tr('days in the shop'), readyAt(t)); }
@@ -970,25 +971,60 @@
   function qLine(x) {
     const adm = isAdmin(), r = x.x || {}, t = x.t, ds = ' data-id="' + esc(x.id) + '" data-s="' + x.s + '"';
     return '<div class="qi">' + (adm ? '<button type="button" class="qt" data-a="qok"' + ds + ' aria-label="' + esc(tr('This is okay')) + ' #' + esc(x.no) + '">✓</button>' : '') +
-      '<' + (t ? 'button type="button" data-a="qopen" data-t="' + esc(t.id) + '"' : 'div') + ' class="qb"><span><b>' + (x.jump ? '' : '#') + esc(x.no) + '</b>' + (t ? ' · ' + (t.c ? U(t.c) : esc(tr('No name'))) : '') + '</span><small>' + esc(x.sub) + (t && bal(t) > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(bal(t))) + '</b>' : '') + '</small>' +
-      (r.rej && !r.ok && x.st === 'rejected' ? '<small class="ask">❓ ' + esc(tr('Admin')) + ': ' + U(r.rej.why || tr('Please explain')) + '</small>' : '') + (r.reason && !r.ok ? '<small class="ans">💬 ' + U(r.reason) + (r.by ? ' (' + esc(r.by) + ')' : '') + '</small>' : '') + '</' + (t ? 'button' : 'div') + '>' +
+      '<button type="button" ' + (t ? 'data-a="qopen" data-nav="t:' + esc(t.id) + '"' : x.c === 'gap' ? 'data-a="qopen" data-nav="g:' + x.s + ':' + esc(x.id) + '"' : 'disabled') + ' class="qb"><span><b>' + (x.jump ? '' : '#') + esc(x.no) + '</b>' + (t ? ' · ' + (t.c ? U(t.c) : esc(tr('No name'))) : '') + (t || x.c === 'gap' ? ' <i class="go" aria-hidden="true">›</i>' : '') + '</span><small>' + esc(x.sub) + (t && bal(t) > 0.005 ? ' · <b class="down">' + esc(tr('owes')) + ' ' + esc(money(bal(t))) + '</b>' : '') + '</small>' +
+      (r.rej && !r.ok && x.st === 'rejected' ? '<small class="ask">❓ ' + esc(tr('Admin')) + ': ' + U(r.rej.why || tr('Please explain')) + '</small>' : '') + (r.reason && !r.ok ? '<small class="ans">💬 ' + U(r.reason) + (r.by ? ' (' + esc(r.by) + ')' : '') + '</small>' : '') + '</button>' +
       (adm ? '<button type="button" class="qa" data-a="qask"' + ds + ' aria-label="' + esc(tr('Ask the shop')) + ' #' + esc(x.no) + '">❓</button>' : '<button type="button" class="btn ghost sm" data-a="qsay"' + ds + '>' + esc(tr(r.reason && x.st === 'waiting' ? 'Change' : 'Reply')) + '</button>') + '</div>';
   }
   function vIssues(shops, one, Q) {
-    const adm = isAdmin(); let h = '';
-    if (!one) return '<p class="sub">' + esc(tr('Tap a shop to see what needs checking there.')) + '</p>' + shops.map(i => { const n = Q[i].length, by = QK.map(k => [k, Q[i].filter(x => x.c === k[0]).length]).filter(x => x[1]);
-      return '<button type="button" class="card qshop" data-a="shtab" data-v="' + i + '"><span class="row"><b class="grow">' + esc(shopName(i)) + '</b><span class="pillb ' + (n ? 's-late' : 's-ready') + '">' + (n || '✓') + '</span></span>' + (by.length ? '<span class="qsum">' + by.map(x => '<span>' + x[0][1] + ' ' + esc(tr(x[0][2])) + ' <b>' + x[1] + '</b></span>').join('') + '</span>' : '<span class="sub">' + esc(tr('Nothing to check.')) + '</span>') + '</button>'; }).join('');
-    const i = shops[0], L0 = Q[i], done = issues(i).filter(x => x.st === 'ok').sort((a, b) => b.x.ok.t - a.x.ok.t), few = L0.length <= 12;
-    h += '<p class="sub">' + esc(tr(adm ? 'Tap ✓ when something is okay and it leaves the list. Tap ❓ only if you want the shop to explain.' : 'Tap Reply to tell the admin what happened. The admin ticks it when it is okay.')) + '</p>';
-    if (adm) h += '<button type="button" class="btn ghost wide" style="margin:4px 0 10px" data-a="chkstart" data-v="' + i + '">📋 ' + esc(tr('Count the clothes in this shop')) + '</button>';
-    if (!L0.length) h += '<div class="note ok">✓ ' + esc(tr('Nothing to check.')) + '</div>';
-    QK.forEach(k => { const G = L0.filter(x => x.c === k[0]).sort((a, b) => (b.st === 'waiting') - (a.st === 'waiting') || a.at - b.at); if (!G.length) return;
-      const op = STK.q[k[0]] == null ? few || G.some(x => x.st === (adm ? 'waiting' : 'rejected')) : STK.q[k[0]], cap = STK.more['q' + k[0]] ? 2000 : 30;
-      h += '<details class="shopbox" data-box="q" data-c="' + k[0] + '"' + (op ? ' open' : '') + '><summary><span class="grow"><b>' + k[1] + ' ' + esc(tr(k[2])) + '</b></span><span class="pillb s-late">' + G.length + '</span></summary>' +
-        '<div class="row" style="margin:0 0 4px"><span class="sub grow">' + esc(tr(k[3])) + '</span>' + (adm && G.length > 1 ? '<button type="button" class="btn ghost sm" data-a="qall" data-c="' + k[0] + '" data-s="' + i + '">✓ ' + esc(tr('All okay')) + '</button>' : '') + '</div>' +
-        G.slice(0, cap).map(qLine).join('') + (G.length > cap ? '<button type="button" class="btn ghost wide" data-a="stkmore" data-v="q' + k[0] + '">' + esc(tr('Show all')) + ' (' + G.length + ')</button>' : '') + '</details>'; });
-    if (done.length) h += '<details class="shopbox" data-box="q" data-c="done"' + (STK.q.done ? ' open' : '') + '><summary><span class="grow"><b>✓ ' + esc(tr('Marked as okay')) + '</b></span><span class="pillb s-ready">' + done.length + '</span></summary>' + done.slice(0, 40).map(x => '<div class="qi"><div class="qb"><span><b>' + (x.jump ? '' : '#') + esc(x.no) + '</b> · ' + esc(tr((QK.find(k => k[0] === x.c) || [])[2])) + '</span><small>' + esc(x.x.ok.by || '') + ' · ' + esc(D8.etText(ymdOf(x.x.ok.t))) + '</small></div>' + (adm ? '<button type="button" class="btn ghost sm" data-a="qundo" data-id="' + esc(x.id) + '" data-s="' + i + '">' + esc(tr('Put back')) + '</button>' : '') + '</div>').join('') + '</details>';
+    const adm = isAdmin(), A = shops.flatMap(i => Q[i]), cn = k => A.filter(x => x.c === k).length; let h = '', c = STK.kind;
+    if (c !== 'all' && !cn(c) && ['late', 'part', 'gap'].indexOf(c) < 0) c = 'all';
+    const done = shops.flatMap(i => issues(i).filter(x => x.st === 'ok')).sort((a, b) => b.x.ok.t - a.x.ok.t);
+    // one button for each kind; the three that matter most are always there, so "0" can be seen too
+    h += '<div class="' + (c === 'all' ? 'qk' : 'qk strip') + '" role="tablist" aria-label="' + esc(tr('Kind of problem')) + '">' + [['all', '⚠', '', '', 'all']].concat(QK).filter(k => k[0] === 'all' || ['late', 'part', 'gap'].indexOf(k[0]) >= 0 || cn(k[0])).map(k => { const n = k[0] === 'all' ? A.length : cn(k[0]); return '<button type="button" role="tab" data-a="qkind" data-v="' + k[0] + '" aria-selected="' + (c === k[0]) + '" class="' + (n ? '' : 'z') + '"><b>' + (n || '✓') + '</b><span>' + k[1] + ' ' + esc(tr(k[4])) + '</span></button>'; }).join('') + '</div>';
+    h += '<p class="sub">' + esc(tr('Tap a ticket to open it and solve it.')) + ' ' + esc(tr(adm ? 'Tap ✓ when something is okay and it leaves the list. Tap ❓ only if you want the shop to explain.' : 'Tap Reply to tell the admin what happened. The admin ticks it when it is okay.')) + '</p>';
+    if (adm && one) h += '<button type="button" class="btn ghost wide" style="margin:4px 0 10px" data-a="chkstart" data-v="' + shops[0] + '">📋 ' + esc(tr('Count the clothes in this shop')) + '</button>';
+    if (!(c === 'all' ? A.length : cn(c))) h += '<div class="note ok">✓ ' + esc(tr('Nothing to check.')) + '</div>';
+    const few = (c === 'all' ? A.length : cn(c)) <= 40;
+    QK.filter(k => c === 'all' || k[0] === c).forEach(k => {
+      const by = shops.map(i => [i, Q[i].filter(x => x.c === k[0]).sort((a, b) => (b.st === 'waiting') - (a.st === 'waiting') || a.at - b.at)]).filter(x => x[1].length), n = sum(by, x => x[1].length); if (!n) return;
+      const box = (key, title, L0, inner, op0) => { const op = STK.q[key] == null ? op0 : STK.q[key]; return '<details class="shopbox" data-box="q" data-c="' + key + '"' + (op ? ' open' : '') + '><summary><span class="grow"><b>' + title + '</b></span><span class="pillb s-late">' + L0 + '</span></summary>' + inner + '</details>'; };
+      const list = (i, L0) => { const key = k[0] + i, cap = STK.more['q' + key] ? 2000 : 30; return (adm && L0.length > 1 ? '<div class="row" style="justify-content:flex-end;margin:0 0 4px"><button type="button" class="btn ghost sm" data-a="qall" data-c="' + k[0] + '" data-s="' + i + '">✓ ' + esc(tr('All okay')) + '</button></div>' : '') + L0.slice(0, cap).map(qLine).join('') + (L0.length > cap ? '<button type="button" class="btn ghost wide" data-a="stkmore" data-v="q' + key + '">' + esc(tr('Show all')) + ' (' + L0.length + ')</button>' : ''); };
+      const head = k[1] + ' ' + esc(tr(k[2])), sub = '<p class="sub" style="margin:0 0 4px">' + esc(tr(k[3])) + '</p>', ask = by.some(x => x[1].some(y => y.st === (adm ? 'waiting' : 'rejected')));
+      if (one) h += box(k[0], head, n, sub + list(by[0][0], by[0][1]), c !== 'all' || few || ask);
+      else if (c === 'all') h += '<button type="button" class="card qshop" data-a="qkind" data-v="' + k[0] + '"><span class="row"><b class="grow">' + head + '</b><span class="pillb s-late">' + n + '</span></span><span class="qsum">' + by.map(x => '<span>' + esc(shopName(x[0])) + ' <b>' + x[1].length + '</b></span>').join('') + '</span></button>';
+      else h += '<h3 style="margin:10px 0 2px">' + head + '</h3>' + sub + by.map(x => box(k[0] + x[0], esc(shopName(x[0])), x[1].length, list(x[0], x[1]), few || by.length === 1)).join('');
+    });
+    if (done.length) h += '<details class="shopbox" data-box="q" data-c="done"' + (STK.q.done ? ' open' : '') + '><summary><span class="grow"><b>✓ ' + esc(tr('Marked as okay')) + '</b></span><span class="pillb s-ready">' + done.length + '</span></summary>' + done.slice(0, 40).map(x => '<div class="qi"><div class="qb"><span><b>' + (x.jump ? '' : '#') + esc(x.no) + '</b> · ' + esc(tr((QK.find(k => k[0] === x.c) || [])[2])) + (one ? '' : ' · ' + esc(shopName(x.s))) + '</span><small>' + esc(x.x.ok.by || '') + ' · ' + esc(D8.etText(ymdOf(x.x.ok.t))) + '</small></div>' + (adm ? '<button type="button" class="btn ghost sm" data-a="qundo" data-id="' + esc(x.id) + '" data-s="' + x.s + '">' + esc(tr('Put back')) + '</button>' : '') + '</div>').join('') + '</details>';
     return h;
+  }
+
+  /* What is wrong with an open ticket and what to do about it, above the ticket itself */
+  function probBox(t) {
+    const P = issues(t.s).filter(x => x.t && x.t.id === t.id && x.st !== 'ok'); if (!P.length) return '';
+    return '<div class="prob">' + P.map(x => { const k = QK.find(y => y[0] === x.c), r = x.x || {}, ds = ' data-id="' + esc(x.id) + '" data-s="' + x.s + '"';
+      return '<div><b>' + k[1] + ' ' + esc(tr(k[2])) + '</b><span>' + esc(x.sub) + '</span><small>👉 ' + esc(tr(k[5])) + '</small>' + (r.reason && !r.ok ? '<small>💬 ' + U(r.reason) + '</small>' : '') +
+        '<span class="row" style="gap:6px;margin-top:6px">' + (isAdmin() ? '<button type="button" class="btn ghost sm" data-a="qok"' + ds + '>✓ ' + esc(tr('This is okay')) + '</button><button type="button" class="btn ghost sm" data-a="qask"' + ds + '>❓ ' + esc(tr('Ask the shop')) + '</button>' : '<button type="button" class="btn ghost sm" data-a="qsay"' + ds + '>💬 ' + esc(tr('Reply')) + '</button>') + '</span></div>'; }).join('') + '</div>';
+  }
+  /* Going through a list one by one: ‹ 3 / 11 › */
+  function navHtml() {
+    const N = sheet.nav || [], i = sheet.at; if (N.length < 2) return '';
+    return '<div class="qnav"><button type="button" class="btn ghost sm" data-a="qnav" data-v="-1"' + (i > 0 ? '' : ' disabled') + '>‹ ' + esc(tr('Previous')) + '</button><b>' + (i + 1) + ' / ' + N.length + '</b><button type="button" class="btn ghost sm" data-a="qnav" data-v="1"' + (i < N.length - 1 ? '' : ' disabled') + '>' + esc(tr('Next')) + ' ›</button></div>';
+  }
+  function openNav(N, i) {
+    const p = N[i].split(':'); L.open = null; L.panel = '';
+    sheet = p[0] === 't' ? { k: 'tk', id: p.slice(1).join(':'), nav: N, at: i } : { k: 'gap', s: +p[1], id: p.slice(2).join(':'), nav: N, at: i }; renderSheet();
+  }
+  /* A skipped number: what was written before and after it, whether another shop has it, and what can be done */
+  function vGap(x) {
+    const A = T.filter(t => t.s === x.s && Number.isFinite(nv(t.no))), lo = nv(String(x.no).split('–')[0]), hi = nv(String(x.no).split('–').pop()), r = x.x || {}, ds = ' data-id="' + esc(x.id) + '" data-s="' + x.s + '"';
+    const before = A.filter(t => nv(t.no) < lo).sort((a, b) => nv(b.no) - nv(a.no) || b.tin - a.tin)[0], after = A.filter(t => nv(t.no) > hi).sort((a, b) => nv(a.no) - nv(b.no) || b.tin - a.tin)[0];
+    const other = x.jump || myStore() != null ? [] : T.filter(t => t.s !== x.s && !t.vd && nv(t.no) === lo && Math.abs(t.tin - x.at) < 15 * 864e5).slice(0, 5);
+    const row = (l, t, sh) => t ? '<button type="button" class="qb gp" data-a="ctk" data-id="' + esc(t.id) + '"><small>' + esc(tr(l)) + '</small><span><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + (sh ? ' · ' + esc(shopName(t.s)) : '') + ' <i class="go">›</i></span><small>' + esc(D8.etText(ymdOf(t.tin))) + ', ' + hhmm(t.tin) + (t.by ? ' · ' + U(t.by) : '') + '</small></button>' : '';
+    return '<div class="prob"><div><b>🔢 ' + esc(tr(x.jump ? 'These numbers were never written' : 'This number was never written')) + '</b><small>👉 ' + esc(tr('Look for the paper ticket. If a customer has it, write it now. If the paper was spoiled or never used, it is okay.')) + '</small>' + (r.reason && !r.ok ? '<small>💬 ' + U(r.reason) + (r.by ? ' (' + esc(r.by) + ')' : '') + '</small>' : '') + '</div></div>' +
+      '<div class="card">' + row('Written before it', before) + row('Written after it', after) + '</div>' +
+      (other.length ? '<h3>' + esc(tr('The same number in another shop')) + '</h3><p class="sub">' + esc(tr('It may have been saved under the wrong shop.')) + '</p><div class="card">' + other.map(t => row('In', t, 1)).join('') + '</div>' : '') +
+      (x.jump ? '' : '<button type="button" class="btn wide" style="margin-top:10px" data-a="gapwrite" data-v="' + esc(x.no) + '" data-s="' + x.s + '">✏️ ' + esc(tr('Write this ticket now')) + '</button>') +
+      (isAdmin() ? '<button type="button" class="btn ok wide" style="margin-top:8px" data-a="qok"' + ds + '>✓ ' + esc(tr('Spoiled or not used: okay')) + '</button><button type="button" class="btn ghost wide" style="margin-top:8px" data-a="qask"' + ds + '>❓ ' + esc(tr('Ask the shop')) + '</button>' : '<button type="button" class="btn ghost wide" style="margin-top:8px" data-a="qsay"' + ds + '>💬 ' + esc(tr('Tell the admin what happened')) + '</button>');
   }
 
   /* ---------- Wash ----------
@@ -1923,7 +1959,8 @@
     if (!sheet) { lastSheet = ''; el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; return; }
     let h = '';
     if (sheet.k === 'msg') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vMsgSheet(t); }
-    if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + card(t); }
+    if (sheet.k === 'tk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>#' + esc(t.no) + ' · ' + esc(shopName(t.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + navHtml() + probBox(t) + card(t, 1); }
+    if (sheet.k === 'gap') { const x = qFind(sheet.id, sheet.s); if (!x || x.st === 'ok') { sheet = null; return renderSheet(); } h = '<div class="hd"><h2>' + (x.jump ? '' : '#') + esc(x.no) + ' · ' + esc(shopName(x.s)) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div>' + navHtml() + vGap(x); }
     if (sheet.k === 'wtk') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vWtk(t); }
     if (sheet.k === 'wnew') h = vWnew();
     if (sheet.k === 'wth') { const g = threads().find(x => x.id === sheet.id); if (!g) { sheet = null; return renderSheet(); } h = vWth(g); setTimeout(wFill, 0); }
@@ -2104,7 +2141,10 @@
       case 'printgo': if (!t) return; return doPrint(t);
       case 'canedit': F = blank(); tab = 'list'; return render();
       case 'today': tab = 'cal'; CM = { k: null, sel: today() }; return render();
-      case 'gotogaps': tab = 'stock'; STK.view = 'check'; STK.q.gap = true; render(); window.scrollTo(0, 0); return;
+      case 'goq': tab = 'stock'; STK.view = 'check'; STK.kind = v; STK.q = {}; if (myStore() == null) SFILT = 'all'; render(); window.scrollTo(0, 0); return;
+      case 'qkind': STK.kind = v; STK.q = {}; return render();
+      case 'qnav': { const i = sheet && sheet.nav ? sheet.at + +v : -1; if (i < 0 || i >= sheet.nav.length) return; return openNav(sheet.nav, i); }
+      case 'gapwrite': sheet = null; renderSheet(); F = blank(); F.s = +b.dataset.s; F.no = v; F.noAuto = false; tab = 'new'; render(); window.scrollTo(0, 0); return;
       case 'stksec': e.preventDefault(); STK.sec = v; PREF.stkSec = v; LS.set('lx_pref', PREF); return render();
       case 'stkxf': STK.xf = STK.xf === v ? '' : v; return render();
       case 'stkmore': STK.more[v] = 1; return render();
@@ -2167,8 +2207,8 @@
       case 'ctk': sheet = { k: 'tk', id: b.dataset.id }; L.open = null; return renderSheet();
       case 'cnew': { const c = book().find(x => x.key === v); sheet = null; renderSheet(); F = blank(); if (c) { F.c = c.name || ''; F.ph = c.ph || ''; if (myStore() == null && c.T[0]) F.s = c.T[0].s; } tab = 'new'; render(); window.scrollTo(0, 0); return; }
       case 'washed': case 'sentgo': case 'unwash': case 'undoout': case 'unvoid': return act(a, t);
-      case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-part': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (tab === 'list') renderListBody(); else render(); { const c = $('#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
-      case 'pcancel': L.open = null; L.panel = ''; return tab === 'list' ? renderListBody() : render();
+      case 'p-out': case 'p-col': case 'p-date': case 'p-rw': case 'p-part': case 'p-void': case 'p-pen': case 'p-pay': L.open = t.id; L.panel = a.slice(2); if (sheet && sheet.k === 'tk') renderSheet(); else if (tab === 'list') renderListBody(); else render(); { const c = $((sheet ? '#sheet ' : '') + '#t-' + CSS.escape(t.id)); if (c) c.scrollIntoView({ block: 'nearest' }); const i = c && c.querySelector('input'); if (i) i.focus(); } return;
+      case 'pcancel': L.open = null; L.panel = ''; return sheet && sheet.k === 'tk' ? renderSheet() : tab === 'list' ? renderListBody() : render();
       case 'outgo': case 'colgo': case 'dategoo': case 'rwgo': case 'partgo': case 'voidgo': case 'pengo': case 'penrm': case 'paygo': if (t) act(a, t); return;
       case 'edit': sheet = null; renderSheet(); F = { rc: t.rc || null, eid: t.id, s: t.s, no: t.no, noAuto: false, c: t.c || '', ph: t.ph || '', mode: t.bulk ? 'count' : 'items', bq: t.bulk ? String(t.bulk.q) : '', ba: t.bulk ? String(t.bulk.a) : '', it: t.bulk ? [{ d: '', q: 1, p: '', k: 'w' }] : (t.it || []).map(x => ({ d: x.d, q: x.q, p: x.p, k: x.k || 'w' })), sv: t.sv || '', star: !!t.star, nt: t.nt || '', pre: '', due: dueOf(t) || today(), kind: t.op ? 'open' : 'new', st: 'wash' }; tab = 'new'; L.open = null; render(); window.scrollTo(0, 0); return;
       case 'msg': sheet = { k: 'msg', id: t.id }; return renderSheet();
@@ -2176,7 +2216,7 @@
       case 'mlang': sheet.lang = v; PREF.msgLang = v; LS.set('lx_pref', PREF); return renderSheet();
       case 'mcopy': try { await navigator.clipboard.writeText($('#mtxt').value); toast(tr('Copied')); } catch (x) { $('#mtxt').select(); } return;
       case 'close': if (sheet && sheet.k === 'tk') { L.open = null; L.panel = ''; } sheet = null; return renderSheet();
-      case 'gopen': { const x = T.find(y => y.id === b.dataset.id); sheet = null; renderSheet(); tab = 'list'; L.q = x ? x.no : ''; L.st = 'all'; if (x && myStore() == null) L.s = 'all'; render(); return; }
+      case 'gopen': L.open = null; L.panel = ''; sheet = { k: 'tk', id: b.dataset.id }; return renderSheet();
       case 'clkset': PREF.clk = window.CLOCK = v; LS.set('lx_pref', PREF); return render();
       case 'calset': PREF.cal = v; LS.set('lx_pref', PREF); CM.k = null; CASH.k = null; return render();
       case 'cm': CM.k = D8.monthShift(CM.k, +v); { const [x] = D8.monthRange(CM.k); CM.sel = x; } return render();
@@ -2186,7 +2226,6 @@
       case 'cashm': CASH.k = rShift(CASH.k, +v); return render();
       case 'cv': CV = v; return render();
       case 'rcal': PREF.rcal = v; LS.set('lx_pref', PREF); CASH.k = null; return render();
-      case 'bartoggle': BAR_OPEN = !BAR_OPEN; return renderBar();
       case 'gotocosts': tab = 'cash'; CV = 'costs'; return render();
       case 'cadd': { const at = +$('#cf_at').value, type = $('#cf_type').value, amt = num($('#cf_amt').value), per = +$('#cf_per').value, from = $('#cf_from').value, next = $('#cf_next').value, role = ($('#cf_role') || {}).value || '', name = (($('#cf_name') || {}).value || '').trim().slice(0, 40);
         if (!(amt > 0)) return toast(tr('Enter the amount.')); if (!from) return toast(tr('Pick a date.'));
@@ -2218,7 +2257,7 @@
       case 'qundo': { const x = isAdmin() && qFind(b.dataset.id, b.dataset.s); if (!x) return; putMany([qRow(x, { ok: null })]); return render(); }
       case 'qask': { const x = isAdmin() && qFind(b.dataset.id, b.dataset.s); if (!x) return; const why = prompt('#' + x.no + ': ' + tr('What should the shop explain?'), tr('Please explain')); if (why == null) return; putMany([qRow(x, { ok: null, rej: { by: AUTH.name, t: Date.now(), why: why.trim().slice(0, 120) } })]); toast(tr('Sent to the shop')); return render(); }
       case 'qsay': { const x = qFind(b.dataset.id, b.dataset.s); if (!x) return; const r = prompt('#' + x.no + ': ' + tr('What happened?'), x.x && x.x.reason || ''); if (r == null || !r.trim()) return; const row = qRow(x, { reason: r.trim().slice(0, 120), by: AUTH.name, t: Date.now() }); if (!x.x || !x.x.ok) delete row[2].ok; putMany([row]); toast(tr('Sent to the admin')); return render(); }
-      case 'qopen': { const x = T.find(y => y.id === b.dataset.t); if (!x) return; L.open = null; L.panel = ''; sheet = { k: 'tk', id: x.id }; return renderSheet(); }
+      case 'qopen': { if (!b.dataset.nav) { L.open = null; L.panel = ''; sheet = { k: 'tk', id: b.dataset.t }; return renderSheet(); } const N = $$('#app [data-nav]').map(y => y.dataset.nav), i = N.indexOf(b.dataset.nav); return openNav(N, Math.max(0, i)); }
       case 'thset': LXT.set({ t: v }); return render();
       case 'thbg': if (v === 'photo') { $('#thphoto').click(); return; } LXT.set({ bg: v }); return render();
       case 'thglass': LXT.set({ glass: v === '1' }); return render();
