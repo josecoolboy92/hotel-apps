@@ -584,3 +584,18 @@ Object.assign(window.AM_DICT, {
 "Ready, the customer has not come (date passed)": "ዝግጁ፣ ደንበኛው አልመጣም (ቀኑ አልፏል)"
 });
 Object.assign(window.AM_DICT, { "Other bank": "ሌላ ባንክ", "not sent yet": "ገና አልተላከም" });
+Object.assign(window.AM_DICT, {
+"No": "አይ", "Yes": "አዎ", "missing ticket numbers to look at": "የሚታዩ የጎደሉ የቲኬት ቁጥሮች", "Needs checking": "መፈተሽ ያለባቸው", "Nothing to check.": "የሚፈተሽ ነገር የለም።", "Tap a shop to see what needs checking there.": "የሚፈተሸውን ለማየት ሱቁን ይንኩ።",
+"A number was skipped and later ones were used.": "አንድ ቁጥር ተዘልሎ ቀጣዮቹ ጥቅም ላይ ውለዋል።", "Late from wash": "ከእጥበት የዘገዩ", "The date has passed and the clothes are not ready.": "ቀኑ አልፏል፣ ልብሶቹ ገና ዝግጁ አይደሉም።",
+"The rest has not come back": "የቀሩት ገና አልተመለሱም", "Only some pieces came back from wash and the day for the rest has passed.": "ከእጥበት የተመለሱት ጥቂቶቹ ብቻ ናቸው፤ የቀሩት የሚመጡበት ቀን አልፏል።",
+"Not found when counting": "ሲቆጠር ያልተገኙ", "From the last count of the clothes in this shop.": "በዚህ ሱቅ ከተደረገው የመጨረሻ ቆጠራ።", "Not sent to wash": "ወደ እጥበት ያልተላኩ", "Received more than a day ago and not marked as sent.": "ከተቀበሉ ከአንድ ቀን በላይ ሆኗቸዋል፣ ተልከዋል ተብሎ አልተመዘገበም።",
+"No price": "ዋጋ የለውም", "The ticket total is zero.": "የቲኬቱ ጠቅላላ ዋጋ ዜሮ ነው።", "Handed over but not fully paid": "ተሰጥቶ ሙሉ በሙሉ ያልተከፈለ", "The customer took the clothes and still owes money.": "ደንበኛው ልብሱን ወስዷል፣ ገና ዕዳ አለበት።",
+"Ready, not collected for 7 days or more": "ዝግጁ ሆኖ 7 ቀንና ከዚያ በላይ ያልተወሰደ", "Call the customer.": "ለደንበኛው ይደውሉ።", "A penalty can be added on the ticket.": "በቲኬቱ ላይ ቅጣት መጨመር ይቻላል።",
+"found": "የተገኘ", "In the shop but not on the list": "ሱቅ ውስጥ አለ፣ ዝርዝሩ ላይ የለም", "This is okay": "ይህ ችግር የለውም", "Ask the shop": "ሱቁን ጠይቅ", "Please explain": "እባክዎ ያብራሩ", "Reply": "መልስ", "All okay": "ሁሉም ችግር የለውም", "okay": "ችግር የለውም",
+"Marked as okay": "ችግር የለውም የተባሉ", "Put back": "መልስ", "Count the clothes in this shop": "በዚህ ሱቅ ያሉ ልብሶችን ቁጠር", "Mark all of these as okay?": "እነዚህ ሁሉ ችግር የለባቸውም ይባሉ?", "Sent to the shop": "ወደ ሱቁ ተልኳል", "What happened?": "ምን ሆነ?",
+"Tap ✓ when something is okay and it leaves the list. Tap ❓ only if you want the shop to explain.": "ችግር ከሌለው ✓ ይንኩ፤ ከዝርዝሩ ይወጣል። ሱቁ እንዲያብራራ ከፈለጉ ብቻ ❓ ይንኩ።", "Tap Reply to tell the admin what happened. The admin ticks it when it is okay.": "የሆነውን ለአስተዳዳሪው ለመንገር መልስ የሚለውን ይንኩ። ችግር ከሌለው አስተዳዳሪው ምልክት ያደርግበታል።",
+"Tomorrow": "ነገ", "2 days": "2 ቀን", "3 days": "3 ቀን", "1 week": "1 ሳምንት",
+"Themes": "ገጽታዎች", "Only for this phone. Standard is the look you know.": "ለዚህ ስልክ ብቻ ነው። መደበኛው የለመዱት ገጽታ ነው።", "Colours": "ቀለሞች", "Holidays": "በዓላት", "Standard": "መደበኛ", "Always light": "ሁልጊዜ ብሩህ", "Always dark": "ሁልጊዜ ጨለማ", "Pure black": "ጥቁር", "Ocean": "ባሕር", "Forest": "ጫካ", "Lavender night": "ሐምራዊ ምሽት", "Sunset": "ጀምበር ስትጠልቅ", "Rose": "ጽጌረዳ", "Buna": "ቡና",
+"Enkutatash": "እንቁጣጣሽ", "Meskel": "መስቀል", "Genna": "ገና", "Timket": "ጥምቀት", "Adwa": "ዓድዋ", "Fasika": "ፋሲካ", "Eid": "ኢድ", "Dress up for each holiday by itself": "በየበዓሉ ገጽታው በራሱ ይቀየር", "Eid follows the moon, so choose it yourself.": "ኢድ ጨረቃን ስለሚከተል እራስዎ ይምረጡት።",
+"Look": "አይነት", "Solid": "ድፍን", "Liquid glass": "መስታወት", "Background": "ዳራ", "From the theme": "ከገጽታው", "Plain": "ባዶ", "Soft glow": "ለስላሳ ብርሃን", "Bubbles": "አረፋ", "Waves": "ሞገድ", "Leaves": "ቅጠሎች", "Tibeb": "ጥበብ", "Flowers": "አበቦች", "My photo": "የእኔ ፎቶ", "This photo could not be used. Try another one.": "ይህን ፎቶ መጠቀም አልተቻለም። ሌላ ይሞክሩ።"
+});
