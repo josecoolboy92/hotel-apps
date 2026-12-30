@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '3.1.0';
+  const VERSION = '3.2.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -425,6 +425,40 @@
      Every shop has its own customers: the same name in two shops is usually two people. Inside a shop, tickets belong together
      when the phone is the same, or the name when there is no phone. Another shop is mentioned only when phone AND name are both the same. */
   const nmNorm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  /* ---------- Searching: exact names first, then the same price, then names that are written or sound alike ----------
+     A name is turned into plain sounds, so Tirualem and Tiruwalem, or ቤቲ and Beti, can be compared. */
+  const ETS = { 0x1200: 'h', 0x1208: 'l', 0x1210: 'h', 0x1218: 'm', 0x1220: 's', 0x1228: 'r', 0x1230: 's', 0x1238: 'sh', 0x1240: 'k', 0x1260: 'b', 0x1268: 'v', 0x1270: 't', 0x1278: 'ch', 0x1280: 'h', 0x1290: 'n', 0x1298: 'n', 0x12A0: '', 0x12A8: 'k', 0x12B8: 'h', 0x12C8: 'w', 0x12D0: '', 0x12D8: 'z', 0x12E0: 'zh', 0x12E8: 'y', 0x12F0: 'd', 0x1300: 'j', 0x1308: 'g', 0x1320: 't', 0x1328: 'ch', 0x1330: 'p', 0x1338: 'ts', 0x1340: 'ts', 0x1348: 'f', 0x1350: 'p' };
+  const FOLD = new Map();
+  const fold = w => { let f = FOLD.get(w); if (f != null) return f;
+    f = w.replace(/[\u1200-\u1357]/g, c => { const n = c.charCodeAt(0), k = ETS[n & ~7]; if (k == null) return ''; return k + (k ? ['e', 'u', 'i', 'a', 'e', '', 'o', 'ua'] : ['a', 'u', 'i', 'a', 'e', 'i', 'o', 'a'])[n & 7]; })
+      .normalize('NFD').replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/tz/g, 'ts').replace(/ck|q/g, 'k').replace(/c(?!h)/g, 'k').replace(/x/g, 'ks').replace(/ee|y/g, 'i').replace(/oo/g, 'u').replace(/([ui])w/g, '$1').replace(/(.)\1+/g, '$1');
+    if (FOLD.size > 20000) FOLD.clear(); FOLD.set(w, f); return f; };
+  const VOW = /[aeiou]/;
+  function farOff(a, b) { // how different two words sound: a vowel counts half
+    const v = c => VOW.test(c) ? 0.5 : 1; let P = [0]; for (let j = 1; j <= b.length; j++) P[j] = P[j - 1] + v(b[j - 1]);
+    for (let i = 1; i <= a.length; i++) { const N = [P[0] + v(a[i - 1])]; for (let j = 1; j <= b.length; j++) N[j] = Math.min(P[j] + v(a[i - 1]), N[j - 1] + v(b[j - 1]), P[j - 1] + (a[i - 1] === b[j - 1] ? 0 : Math.max(v(a[i - 1]), v(b[j - 1])))); P = N; }
+    return P[b.length];
+  }
+  const sameStart = (a, b) => a[0] === b[0] || (VOW.test(a[0]) && VOW.test(b[0]));
+  /* 9 = not alike; smaller is closer. Every word that was typed must be like some word of the name. */
+  function nameFar(q, name) {
+    const W = nmNorm(name).split(' ').map(fold).filter(Boolean), Q = q.split(' ').map(fold).filter(Boolean); if (!W.length || !Q.length || Q.join('').length < 3) return 9; let all = 0;
+    for (const a of Q) { let best = 9; W.forEach(w => { if (!sameStart(a, w)) return; const n = Math.max(a.length, w.length), lim = n <= 3 ? 0.5 : n <= 5 ? 1 : n <= 7 ? 1.5 : 2; let d = farOff(a, w); if (d > lim) d = 9; if (a.length >= 4 && w.length > a.length) { const e = farOff(a, w.slice(0, a.length)); if (e <= 0.5) d = Math.min(d, e + 0.5); } best = Math.min(best, d); }); if (best === 9) return 9; all += best; }
+    return all;
+  }
+  const nameRank = (q, name) => { const n = nmNorm(name); return n === q ? 0 : n.split(' ').indexOf(q) >= 0 ? 1 : n.indexOf(q) === 0 ? 2 : 3; };
+  /* 1000, 1,000, 1000 birr or ብር 1000 */
+  const amtOf = q => { const m = /^(?:birr|br|etb|ብር)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:birr|br|etb|ብር)?$/i.exec(q.trim()); const n = m ? num(m[1]) : NaN; return n > 0 && !/^0/.test(m[1]) ? n : NaN; };
+  /* L0 sorted into { hit, price, near }. hit: the usual search; prices: the amounts of one row; name: its name */
+  function find3(q0, L0, hit, prices, name) {
+    const q = nmNorm(q0), pr = amtOf(q0), seen = new Map(), o = { hit: [], price: [], near: [] };
+    L0.forEach(x => { if (hit(x)) o.hit.push(x); else if (pr > 0 && prices(x).some(v => Math.abs(v - pr) < 0.005)) o.price.push(x); else if (!/\d/.test(q)) { const n = nmNorm(name(x)); let d = seen.get(n); if (d == null) seen.set(n, d = n ? nameFar(q, n) : 9); if (d < 9) o.near.push([d, x]); } });
+    if (!/\d/.test(q)) { const R = new Map(o.hit.map((x, i) => [x, nameRank(q, name(x)) * 1e7 + i])); o.hit.sort((a, b) => R.get(a) - R.get(b)); }
+    o.near = o.near.map((y, i) => [y[0], i, y[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(y => y[2]);
+    return o;
+  }
+  const secHead = (k, q, n) => '<h3 class="fsec">' + (k === 'price' ? '💵 ' + esc(tr('Price')) + ' ' + esc(money(amtOf(q))) : '≈ ' + esc(tr('Similar names'))) + ' <span class="sub">· ' + n + '</span></h3>';
+  const tkPrices = t => [tot(t), bal(t)];
   function book(shop) {
     const key = myStore() == null ? 'a' : String(myStore());
     if (!BOOK || BOOK.key !== key) {
@@ -469,21 +503,26 @@
   const cbTabs = a => myStore() != null ? '' : '<div class="shtabs" role="tablist" aria-label="' + esc(tr('Shop')) + '">' + shopIdx().map(i => [String(i), shopName(i)]).concat([['all', tr('All shops')]]).map(x => '<button type="button" role="tab" data-a="' + a + '" data-v="' + x[0] + '" aria-selected="' + (String(cbShop()) === x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>';
   function custList() {
     const B = book(cbShop()), q = nmNorm(CB.q), qd = CB.q.replace(/\D/g, '');
-    let R = B.filter(c => !q || nmNorm(c.name).indexOf(q) >= 0 || (qd.length >= 3 && phNorm(c.ph).indexOf(qd.replace(/^(251|0)/, '')) >= 0));
+    let R = B.slice();
     const S = { last: (a, b) => b.last - a.last, visits: (a, b) => b.n - a.n || b.last - a.last, spent: (a, b) => b.spent - a.spent, owed: (a, b) => b.owed - a.owed };
     if (CB.sort === 'owed') R = R.filter(c => c.owed > 0.005);
-    return R.sort(S[CB.sort] || S.last);
+    R.sort(S[CB.sort] || S.last); if (!q) return { hit: R, price: [], near: [] };
+    return find3(CB.q, R, c => nmNorm(c.name).indexOf(q) >= 0 || (qd.length >= 3 && phNorm(c.ph).indexOf(qd.replace(/^(251|0)/, '')) >= 0), c => [c.owed].concat(c.T.map(tot)), c => c.name);
   }
   function vCust() {
     const B = book(cbShop()), R = custList();
     let h = '<div class="row" style="justify-content:space-between"><h1 style="margin:6px 0">👥 ' + esc(tr('Customers')) + '</h1><button type="button" class="btn ghost sm" data-a="custback">' + IC.list + esc(tr('Tickets')) + '</button></div>' + cbTabs('cbshop') +
       '<div class="stats" style="margin-top:10px"><div class="stat"><span>' + esc(tr('Customers')) + '</span><b>' + B.length + '</b></div><div class="stat"><span>' + esc(tr('With phone')) + '</span><b>' + B.filter(c => c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Name only')) + '</span><b>' + B.filter(c => !c.ph).length + '</b></div><div class="stat"><span>' + esc(tr('Owe money')) + '</span><b class="down">' + B.filter(c => c.owed > 0.005).length + '</b></div></div>' +
-      '<input id="cq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name or phone')) + '" aria-label="' + esc(tr('Search by name or phone')) + '" value="' + esc(CB.q) + '" style="margin-top:10px">' +
+      '<input id="cq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name, phone or price')) + '" aria-label="' + esc(tr('Search by name, phone or price')) + '" value="' + esc(CB.q) + '" style="margin-top:10px">' +
       '<div class="chips" role="group" aria-label="' + esc(tr('Sort')) + '" style="margin-top:8px">' + [['last', 'Last visit'], ['visits', 'Most visits'], ['spent', 'Most paid'], ['owed', 'Owes money']].map(x => '<button type="button" data-a="csort" data-v="' + x[0] + '" aria-pressed="' + (CB.sort === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>' +
       '<p class="sub">' + esc(tr('Each shop has its own customers. Tickets with no phone are matched by the name, so two people with the same name are shown as one.')) + '</p><div id="clist">' + custRows(R) + '</div>';
     return h;
   }
-  function custRows(R) {
+  function custRows(o) {
+    if (!o.price.length && !o.near.length) return custRows1(o.hit);
+    return (o.hit.length ? custRows1(o.hit) : '') + ['price', 'near'].map(k => o[k].length ? secHead(k, CB.q, o[k].length) + custRows1(o[k]) : '').join('');
+  }
+  function custRows1(R) {
     if (!R.length) return '<div class="empty">' + esc(tr('No customers found.')) + '</div>';
     return '<div class="card">' + R.slice(0, CB.n).map(c => '<button type="button" class="list-item" data-a="copen" data-v="' + esc(c.key) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;padding:10px 0"><span class="grow"><b>' + U(c.name || tr('No name')) + '</b>' + (c.n >= 5 ? ' ⭐' : '') +
       '<span class="sub" style="display:block">' + (c.ph ? esc(c.ph) : esc(tr('no phone'))) + ' · ' + c.n + ' ' + esc(tr(c.n === 1 ? 'visit' : 'visits')) + ' · ' + esc(tr('last')) + ' ' + esc(short(ymdOf(c.last))) + (myStore() == null && CB.s === 'all' ? ' · ' + esc(shopName(c.s)) : '') + (c.open ? ' · ' + c.open + ' ' + esc(tr('not collected')) : '') + '</span></span>' +
@@ -503,7 +542,7 @@
   function vList() {
     const adm = myStore() == null;
     return '<div class="row" style="justify-content:space-between"><h1 style="margin:6px 0">' + esc(tr('Tickets')) + '</h1><span class="row" style="gap:6px"><button class="btn ghost sm" type="button" data-a="custs">👥 ' + esc(tr('Customers')) + '</button><button class="btn ghost sm" type="button" data-a="csv">' + IC.dl + esc(tr('CSV')) + '</button></span></div>' +
-      '<input id="lq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name or ticket number')) + '" aria-label="' + esc(tr('Search by name or ticket number')) + '" value="' + esc(L.q) + '">' +
+      '<input id="lq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name, ticket number or price')) + '" aria-label="' + esc(tr('Search by name, ticket number or price')) + '" value="' + esc(L.q) + '">' +
       '<div class="chips" role="group" aria-label="' + esc(tr('Status')) + '" style="margin-top:8px">' + [['active', 'Active'], ['wash', 'At wash'], ['part', 'Partly back'], ['ready', 'Ready'], ['rewash', 'Rewash'], ['out', 'Delivered'], ['owed', 'Owes money'], ['old', '4+ months'], ['void', 'Voided'], ['all', 'All']].map(c => '<button type="button" data-a="lst" data-v="' + c[0] + '" aria-pressed="' + (L.st === c[0]) + '">' + esc(tr(c[1])) + '</button>').join('') + '</div>' +
       '<details' + (L.more ? ' open' : '') + ' id="lmore"><summary class="sub" style="cursor:pointer;padding:4px 0">' + esc(tr('More filters')) + '</summary><div class="card">' +
       (adm ? '<label class="f"><span class="l">' + esc(tr('Shop')) + '</span>' + shopSel('data-l="s"', L.s, true) + '</label>' : '') +
@@ -515,26 +554,27 @@
   function filtered() {
     const q = L.q.trim(), ql = q.toLowerCase(), qd = q.replace(/\D/g, ''), qn = /^\d+$/.test(q) ? nv(q) : NaN;
     const st = (q || L.d1 || L.d2 || L.pay || L.sp) && L.st === 'active' ? 'all' : L.st;
-    return (st === 'void' ? visT() : live()).filter(t => {
+    const base = (st === 'void' ? visT() : live()).filter(t => {
       if (L.s !== 'all' && myStore() == null && t.s !== +L.s) return false;
       if (st === 'active' && t.tout) return false;
       if (st === 'owed' && !(t.tout && bal(t) > 0.005)) return false;
       if (st === 'old' && !isOld(t)) return false;
       if (['wash', 'part', 'ready', 'rewash', 'out', 'void'].indexOf(st) >= 0 && stt(t) !== st) return false;
-      if (q) { const hit = (Number.isFinite(qn) && (nv(t.no) === qn || String(t.no).indexOf(q) === 0)) || (t.c || '').toLowerCase().includes(ql) || (qd.length >= 4 && phNorm(t.ph).includes(phNorm(qd))) || (t.nt || '').toLowerCase().includes(ql) || (t.it || []).some(i => String(i.d || '').toLowerCase().includes(ql)); if (!hit) return false; }
       if (L.d1 && ymdOf(t.tin) < L.d1) return false; if (L.d2 && ymdOf(t.tin) > L.d2) return false;
       if (L.pay && pst(t) !== L.pay) return false;
       if (L.sp === 'exp' && !t.sv) return false; if (L.sp === 'star' && !t.star) return false;
       return true;
     }).sort((a, b) => (Number.isFinite(qn) ? (nv(a.no) === qn ? -1 : 0) - (nv(b.no) === qn ? -1 : 0) : 0) || b.tin - a.tin);
+    return q ? find3(q, base, t => (Number.isFinite(qn) && (nv(t.no) === qn || String(t.no).indexOf(q) === 0)) || (t.c || '').toLowerCase().includes(ql) || (qd.length >= 4 && phNorm(t.ph).includes(phNorm(qd))) || (t.nt || '').toLowerCase().includes(ql) || (t.it || []).some(i => String(i.d || '').toLowerCase().includes(ql)), tkPrices, t => t.c) : { hit: base, price: [], near: [] };
   }
   let LAST = [];
   function renderListBody() {
     const el = $('#lbody'); if (!el) return;
-    const A = filtered(); LAST = A; const S = A.slice(0, 80);
+    const o = filtered(), A = o.hit.concat(o.price), S = o.hit.slice(0, 80); LAST = A;
+    const part = k => o[k].length ? secHead(k, L.q, o[k].length) + o[k].slice(0, 60).map(t => card(t)).join('') + (o[k].length > 60 ? '<p class="sub">' + esc(tr('Showing the first')) + ' 60</p>' : '') : '';
     el.innerHTML = '<p class="sub">' + A.length + ' ' + esc(tr('tickets')) + ' · ' + sum(A, pcs) + ' ' + esc(tr('pcs')) + ' · ' + esc(tr('owed')) + ' <b style="color:var(--bad)">' + esc(money(sum(A, t => Math.max(0, bal(t))))) + '</b></p>' +
-      (S.length ? S.map(t => card(t)).join('') : '<div class="empty">' + esc(tr(L.q ? 'No ticket matches this search.' : 'No tickets here yet.')) + '</div>') +
-      (A.length > 80 ? '<p class="sub">' + esc(tr('Showing the newest 80. Search to find others.')) + '</p>' : '');
+      (S.length || o.price.length || o.near.length ? S.map(t => card(t)).join('') : '<div class="empty">' + esc(tr(L.q ? 'No ticket matches this search.' : 'No tickets here yet.')) + '</div>') +
+      (o.hit.length > 80 ? '<p class="sub">' + esc(tr('Showing the newest 80. Search to find others.')) + '</p>' : '') + part('price') + part('near');
   }
   const btn = (cls, a, label, t) => '<button type="button" class="btn sm ' + cls + '" data-a="' + a + '" data-id="' + esc(t.id) + '">' + esc(tr(label)) + '</button>';
   /* ---------- When a move happened ----------
@@ -867,7 +907,7 @@
       const a = A.filter(t => t.s === i), L0 = a.filter(t => stt(t) === sec[0] && xf(t)).sort(sec[0] === 'ready' ? (x, y) => priOf(y) - priOf(x) || readyAt(x) - readyAt(y) : (x, y) => priOf(y) - priOf(x) || String((x.part && x.part.due) || dueOf(x) || '').localeCompare(String((y.part && y.part.due) || dueOf(y) || '')));
       const pill = k => { const n = a.filter(t => stt(t) === k).length; return (k === 'part' || k === 'rewash') && !n ? '' : '<button type="button" class="pillb s-' + k + '" data-a="stksec" data-v="' + k + '" aria-pressed="' + (STK.sec === k) + '">' + esc(tr(LB[k])) + ' ' + n + '</button>'; };
       const cap = STK.more[i] ? 1000 : 60;
-      h += (one ? '<div class="shopbox one">' : '<details class="shopbox" data-shop="' + i + '"' + (STK.openA[i] ? ' open' : '') + '><summary><span class="grow"><b>' + esc(shopName(i)) + '</b></span>' + ['ready', 'wash', 'part', 'rewash'].map(pill).join('') + '</summary>') +
+      h += (one ? '<div class="shopbox one">' : '<details class="shopbox" data-shop="' + i + '"' + (STK.openA[i] ? ' open' : '') + '><summary><span class="grow"><b>' + esc(shopName(i)) + '</b></span><span class="pills">' + ['ready', 'wash', 'part', 'rewash'].map(pill).join('') + '</span></summary>') +
         '<div class="row" style="justify-content:space-between;margin:4px 0"><h3 class="s-' + sec[0] + '" style="margin:6px 0">' + esc(tr(sec[2])) + ' · ' + L0.length + ' / ' + sum(L0, pcs) + ' ' + esc(tr('pcs')) + '</h3>' +
           (sec[0] !== 'ready' && L0.length ? '<button type="button" class="btn ghost sm" data-a="stkselmode" data-v="' + i + '">' + esc(tr(STK.selOn === i ? 'Stop choosing' : 'Choose several')) + '</button>' : '') +
           (isAdmin() ? '<button type="button" class="btn ghost sm" data-a="chkstart" data-v="' + i + '">📋 ' + esc(tr('Check shop items')) + '</button>' : '') + '</div>' +
@@ -1100,12 +1140,15 @@
   function vAt() {
     const inS = t => WZ.s === 'all' || myStore() != null || t.s === +WZ.s, A = wLive().filter(t => wst(t) !== 'shop' && inS(t)); if (!WSTG.some(x => x[0] === WZ.st)) WZ.st = 'sent';
     return wShops(wCount(s => s === WZ.st), true) + '<div class="sect" role="group" aria-label="' + esc(tr('Step')) + '">' + WSTG.map((x, n) => { const L0 = A.filter(t => wst(t) === x[0]); return '<button type="button" class="s-' + ['late', 'wash', 'rewash', 'ready'][n] + '" data-a="wstg" data-v="' + x[0] + '" aria-pressed="' + (WZ.st === x[0]) + '"><b>' + L0.length + '</b><span>' + esc(tr(x[1])) + '</span><small>' + sum(L0, wq) + ' ' + esc(tr('pcs')) + '</small></button>'; }).join('') + '</div>' +
-      '<input id="wsq" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(tr('Find a ticket number, name or phone')) + '" aria-label="' + esc(tr('Find a ticket number, name or phone')) + '" value="' + esc(WZ.q) + '"><div id="wlist">' + wAtRows() + '</div>' + (canTick() ? '<button type="button" class="btn ghost wide" style="margin-top:12px" data-a="wnew" data-v="">💬 ' + esc(tr('Report something without a ticket')) + '</button>' : '');
+      '<input id="wsq" type="search" inputmode="search" autocomplete="off" placeholder="' + esc(tr('Find a ticket number, name, phone or price')) + '" aria-label="' + esc(tr('Find a ticket number, name, phone or price')) + '" value="' + esc(WZ.q) + '"><div id="wlist">' + wAtRows() + '</div>' + (canTick() ? '<button type="button" class="btn ghost wide" style="margin-top:12px" data-a="wnew" data-v="">💬 ' + esc(tr('Report something without a ticket')) + '</button>' : '');
   }
   function wAtRows() {
     const q = nmNorm(WZ.q), all = wLive().filter(t => WZ.s === 'all' || myStore() != null || t.s === +WZ.s), x = WSTG.find(y => y[0] === WZ.st);
-    const L0 = (q ? all.filter(t => String(t.no).indexOf(q) === 0 || nmNorm(t.c).indexOf(q) >= 0 || (q.replace(/\D/g, '').length >= 4 && phNorm(t.ph).indexOf(phNorm(q)) >= 0)) : all.filter(t => wst(t) === WZ.st)).sort(wSort);
-    if (!L0.length) return '<div class="empty">' + esc(tr(q ? 'No ticket matches this search.' : 'Nothing here now.')) + '</div>';
+    if (!q) { const L1 = all.filter(t => wst(t) === WZ.st).sort(wSort); return L1.length ? wAtGroup(L1, q, x) : '<div class="empty">' + esc(tr('Nothing here now.')) + '</div>'; }
+    const o = find3(WZ.q, all.sort(wSort), t => String(t.no).indexOf(q) === 0 || nmNorm(t.c).indexOf(q) >= 0 || (q.replace(/\D/g, '').length >= 4 && phNorm(t.ph).indexOf(phNorm(q)) >= 0), tkPrices, t => t.c);
+    return ['hit', 'price', 'near'].map(k => o[k].length ? (k === 'hit' ? '' : secHead(k, WZ.q, o[k].length)) + wAtGroup(o[k], q, x) : '').join('') || '<div class="empty">' + esc(tr('No ticket matches this search.')) + '</div>';
+  }
+  function wAtGroup(L0, q, x) {
     const g = {}; L0.forEach(t => { (g[t.s] = g[t.s] || []).push(t); });
     return Object.keys(g).map(s0 => { const G = g[s0], cap = WZ.more[s0] ? 2000 : 40;
       return '<div class="shopbox one"><div class="row"><b class="grow">' + esc(shopName(+s0)) + ' <span class="sub">· ' + esc(wPcs(G)) + '</span></b>' + (!q && canTick() && x[2] && G.length > 1 ? '<button type="button" class="btn ghost sm" data-a="wallgo" data-s="' + s0 + '">✓ ' + esc(tr('All')) + '</button>' : '') + '</div>' +
@@ -1788,7 +1831,7 @@
     h += '<div class="card"><h3 style="margin-top:0">🚚 ' + esc(tr('Trips for today')) + ' (' + trips.length + ')</h3>' + (trips.length ? trips.map(o => { const pk = cpSt(o) === 'booked', d = pk ? o.pick.date : o.del.date;
       return '<div class="list-item" style="flex-wrap:wrap"><div class="grow"><b>' + (pk ? '⬆ ' + esc(tr('Pick up')) : '⬇ ' + esc(tr('Deliver'))) + ' · C' + esc(o.no) + ' · ' + U(o.c || tr('No name')) + '</b><div class="sub' + (d < td ? ' down' : '') + '">' + (d < td ? '⚠ ' + esc(tr('late since')) + ' ' : '') + esc(both(d)) + (o.addr ? ' · ' + U(o.addr) : '') + (o.loc ? ' · ' + U(o.loc) : '') + (!pk && cpBal(o) > 0.005 ? ' · ' + esc(tr('collect')) + ' ' + esc(money(cpBal(o))) : '') + '</div></div>' +
         '<div class="row">' + (o.ph ? '<a class="btn ghost sm" href="tel:' + esc(String(o.ph).replace(/[^\d+]/g, '')) + '">📞</a>' : '') + (o.addr ? '<a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.addr) + '">🗺</a>' : '') + '<button type="button" class="btn ok sm" data-a="cpstep" data-id="' + esc(o.id) + '">' + esc(tr(pk ? 'Picked up' : 'Delivered')) + '</button></div></div>'; }).join('') : '<p class="sub">' + esc(tr('No pickups or deliveries due today.')) + '</p>') + '</div>';
-    h += '<input id="cpq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name, phone, address or order number')) + '" aria-label="' + esc(tr('Search carpet orders')) + '" value="' + esc(CP.q) + '">' +
+    h += '<input id="cpq" type="search" autocomplete="off" placeholder="' + esc(tr('Search by name, phone, address, order number or price')) + '" aria-label="' + esc(tr('Search carpet orders')) + '" value="' + esc(CP.q) + '">' +
       '<div class="chips" role="group" style="margin-top:8px">' + [['active', 'Active'], ['booked', 'To pick up'], ['hub', 'At the wash hub'], ['ready', 'Ready'], ['out', 'Out for delivery'], ['done', 'Delivered'], ['owed', 'Owes money'], ['void', 'Cancelled'], ['all', 'All']].map(c => '<button type="button" data-a="cpf" data-v="' + c[0] + '" aria-pressed="' + (CP.f === c[0]) + '">' + esc(tr(c[1])) + '</button>').join('') + '</div><div id="cplist">' + cpRows() + '</div>';
     return h;
   }
@@ -1798,7 +1841,9 @@
       if (f === 'void') { if (s !== 'void') return false; } else if (s === 'void' && f !== 'all') return false;
       if (f === 'active' && s === 'done') return false; if (f === 'booked' && s !== 'booked') return false; if (f === 'hub' && ['in', 'wash', 'dry'].indexOf(s) < 0) return false;
       if (f === 'ready' && s !== 'ready') return false; if (f === 'out' && s !== 'out') return false; if (f === 'done' && s !== 'done') return false; if (f === 'owed' && !(cpBal(o) > 0.005)) return false;
-      return !q || [o.c, o.ph, o.addr, o.loc, 'c' + o.no, o.no].some(x => nmNorm(x).indexOf(q) >= 0); }).sort((a, b) => b.tin - a.tin);
+      return true; }).sort((a, b) => b.tin - a.tin);
+    if (q) { const r = find3(CP.q, L0, o => [o.c, o.ph, o.addr, o.loc, 'c' + o.no, o.no].some(x => nmNorm(x).indexOf(q) >= 0), o => [cpTot(o), cpBal(o)], o => o.c);
+      return ['hit', 'price', 'near'].map(k => r[k].length ? (k === 'hit' ? '' : secHead(k, CP.q, r[k].length)) + r[k].slice(0, 100).map(cpCard).join('') : '').join('') || '<div class="empty">' + esc(tr('No carpet orders here.')) + '</div>'; }
     return L0.length ? L0.slice(0, 150).map(cpCard).join('') : '<div class="empty">' + esc(tr('No carpet orders here.')) + '</div>';
   }
   function cpCard(o) {
@@ -1970,17 +2015,19 @@
     if (sheet.k === 'print') { const t = T.find(x => x.id === sheet.id); if (!t) { sheet = null; return renderSheet(); } h = vPrintSheet(t); }
     if (sheet.k === 'chk') { if (!CHK) { sheet = null; return renderSheet(); } h = chkSheet(); }
     if (sheet.k === 'chkview') { const r = (CHKS() || []).find(x => x.id === sheet.id); if (!r) { sheet = null; return renderSheet(); } h = chkView(r); }
-    if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name or ticket number')) + '" value="' + esc(sheet.q || '') + '">' + cbTabs('gsshop') + '<div id="gres"></div>';
+    if (sheet.k === 'search') h = '<div class="hd"><h2>' + esc(tr('Search')) + '</h2><button type="button" class="ib" data-a="close" aria-label="' + esc(tr('Close')) + '">' + IC.x + '</button></div><input id="gq" type="search" autocomplete="off" placeholder="' + esc(tr('Name, ticket number, phone or price')) + '" value="' + esc(sheet.q || '') + '">' + cbTabs('gsshop') + '<div id="gres"></div>';
     const sk = sheet.k + ':' + (sheet.id || sheet.v || ''), same = sk === lastSheet, sy = same && el.firstElementChild ? el.firstElementChild.scrollTop : 0; lastSheet = sk;
     el.innerHTML = '<div class="in' + (same ? ' still' : '') + '" role="dialog" aria-modal="true">' + h + '</div>'; el.hidden = false; if (sy) el.firstElementChild.scrollTop = sy; document.body.style.overflow = 'hidden';
     if (sheet.k === 'search') { const i = $('#gq'); i.focus(); gsearch(); }
   }
   function gsearch() {
     const q = ($('#gq') || {}).value || '', el = $('#gres'); if (!el) return;
-    const qq = q.trim(); if (!qq) { el.innerHTML = '<p class="sub">' + esc(tr('Type a name, a ticket number or a phone number.')) + '</p>'; return; }
-    const keep = Object.assign({}, L); Object.assign(L, { q: qq, st: 'all', s: 'all', d1: '', d2: '', pay: '', sp: '' }); const A = filtered(); Object.assign(L, keep);
-    const sh = cbShop(), R = myStore() != null || sh === 'all' ? A : A.filter(t => t.s === +sh), more = A.length - R.length;
-    el.innerHTML = R.length ? R.slice(0, 30).map(t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + '<span class="sub" style="display:block">' + esc(shopName(t.s)) + ' · ' + esc(short(ymdOf(t.tin))) + ' · ' + esc(money(tot(t))) + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>').join('') : '<div class="empty">' + esc(tr('No ticket matches this search.')) + '</div>';
+    const qq = q.trim(); if (!qq) { el.innerHTML = '<p class="sub">' + esc(tr('Type a name, a ticket number, a phone number or a price.')) + '</p>'; return; }
+    const keep = Object.assign({}, L); Object.assign(L, { q: qq, st: 'all', s: 'all', d1: '', d2: '', pay: '', sp: '' }); const o = filtered(); Object.assign(L, keep);
+    const sh = cbShop(), here = t => myStore() != null || sh === 'all' || t.s === +sh, more = o.hit.concat(o.price, o.near).filter(t => !here(t)).length;
+    const row = t => '<button type="button" class="list-item" data-a="gopen" data-id="' + esc(t.id) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer"><span class="grow"><b>#' + esc(t.no) + '</b> · ' + (t.c ? U(t.c) : esc(tr('No name'))) + '<span class="sub" style="display:block">' + esc(shopName(t.s)) + ' · ' + esc(short(ymdOf(t.tin))) + ' · ' + esc(money(tot(t))) + (bal(t) > 0.005 ? ' · <span class="down">' + esc(tr('owes')) + ' ' + esc(money(bal(t))) + '</span>' : '') + '</span></span><span class="tag t-' + stt(t) + '">' + esc(tr(LB[stt(t)])) + '</span></button>';
+    const html = ['hit', 'price', 'near'].map(k => { const R = o[k].filter(here); return R.length ? (k === 'hit' ? '' : secHead(k, qq, R.length)) + R.slice(0, 30).map(row).join('') + (R.length > 30 ? '<p class="sub">' + esc(tr('Showing the first')) + ' 30</p>' : '') : ''; }).join('');
+    el.innerHTML = html || '<div class="empty">' + esc(tr('No ticket matches this search.')) + '</div>';
     if (more) el.innerHTML += '<button type="button" class="btn ghost wide" style="margin-top:10px" data-a="gsshop" data-v="all">' + esc(tr('In other shops')) + ': ' + more + '</button>';
   }
 
@@ -2145,7 +2192,15 @@
       case 'qkind': STK.kind = v; STK.q = {}; return render();
       case 'qnav': { const i = sheet && sheet.nav ? sheet.at + +v : -1; if (i < 0 || i >= sheet.nav.length) return; return openNav(sheet.nav, i); }
       case 'gapwrite': sheet = null; renderSheet(); F = blank(); F.s = +b.dataset.s; F.no = v; F.noAuto = false; tab = 'new'; render(); window.scrollTo(0, 0); return;
-      case 'stksec': e.preventDefault(); STK.sec = v; PREF.stkSec = v; LS.set('lx_pref', PREF); return render();
+      case 'stksec': { e.preventDefault(); const box = b.closest('details.shopbox'), same = STK.sec === v; STK.sec = v; PREF.stkSec = v; LS.set('lx_pref', PREF);
+        if (!same) { STK.selOn = null; STK.sel = {}; }
+        if (box) { STK.openA[+box.dataset.shop] = true; return render(); } // a shop's own button opens that shop
+        if (myStore() != null || SFILT !== 'all') return render();
+        // the big buttons on top show these clothes for every shop; pressed again they close the list
+        const has = shopIdx().filter(i => live().some(t => t.s === i && !t.tout && stt(t) === v)), shut = same && has.length > 0 && has.every(i => STK.openA[i]);
+        STK.openA = {}; if (!shut) has.forEach(i => { STK.openA[i] = true; STK.more[i] = 1; });
+        render(); if (!shut && has.length) { const d = $('details.shopbox[data-shop="' + has[0] + '"]'); if (d) window.scrollTo(0, d.getBoundingClientRect().top + window.scrollY - $('#top').offsetHeight - 8); }
+        return; }
       case 'stkxf': STK.xf = STK.xf === v ? '' : v; return render();
       case 'stkmore': STK.more[v] = 1; return render();
       case 'shtab': SFILT = v; PREF.stkShop = v; LS.set('lx_pref', PREF); STK.selOn = null; STK.sel = {}; return render();

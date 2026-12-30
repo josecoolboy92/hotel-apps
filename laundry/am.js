@@ -752,5 +752,9 @@ Object.assign(window.AM_DICT, {
 "Previous": "ቀዳሚ", "Next": "ቀጣይ", "This number was never written": "ይህ ቁጥር አልተመዘገበም", "These numbers were never written": "እነዚህ ቁጥሮች አልተመዘገቡም",
 "Look for the paper ticket. If a customer has it, write it now. If the paper was spoiled or never used, it is okay.": "የወረቀት ቲኬቱን ይፈልጉ። ደንበኛ ጋር ካለ አሁን ይመዝግቡት። ወረቀቱ ተበላሽቶ ወይም ሳይሠራበት ከቀረ ችግር የለም።",
 "Written before it": "ከእሱ በፊት የተመዘገበ", "Written after it": "ከእሱ በኋላ የተመዘገበ", "The same number in another shop": "ተመሳሳይ ቁጥር በሌላ ሱቅ", "It may have been saved under the wrong shop.": "በስህተት በሌላ ሱቅ ስም ተመዝግቦ ሊሆን ይችላል።",
-"Write this ticket now": "ይህን ቲኬት አሁን መዝግብ", "Spoiled or not used: okay": "ተበላሽቷል ወይም አልተሠራበትም፦ ችግር የለም", "Tell the admin what happened": "የሆነውን ለአስተዳዳሪው ይንገሩ"
+"Write this ticket now": "ይህን ቲኬት አሁን መዝግብ", "Spoiled or not used: okay": "ተበላሽቷል ወይም አልተሠራበትም፦ ችግር የለም", "Tell the admin what happened": "የሆነውን ለአስተዳዳሪው ይንገሩ",
+"Similar names": "ተመሳሳይ ስሞች", "Showing the first": "የሚታዩት የመጀመሪያዎቹ",
+"Search by name, phone or price": "በስም፣ በስልክ ወይም በዋጋ ፈልግ", "Search by name, ticket number or price": "በስም፣ በቲኬት ቁጥር ወይም በዋጋ ፈልግ",
+"Name, ticket number, phone or price": "ስም፣ የቲኬት ቁጥር፣ ስልክ ወይም ዋጋ", "Type a name, a ticket number, a phone number or a price.": "ስም፣ የቲኬት ቁጥር፣ የስልክ ቁጥር ወይም ዋጋ ያስገቡ።",
+"Find a ticket number, name, phone or price": "የቲኬት ቁጥር፣ ስም፣ ስልክ ወይም ዋጋ ፈልግ", "Search by name, phone, address, order number or price": "በስም፣ በስልክ፣ በአድራሻ፣ በትዕዛዝ ቁጥር ወይም በዋጋ ፈልግ"
 });

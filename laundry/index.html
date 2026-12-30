@@ -121,6 +121,9 @@ tr.tt td{font-weight:700;border-bottom:0}
 .shopbox{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 14px 14px;margin:12px 0;box-shadow:var(--sh)}
 .shopbox>summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0;cursor:pointer;list-style:none;font-size:17px}
 .shopbox>summary::-webkit-details-marker{display:none}.shopbox>summary::before{content:"▸";color:var(--sub);margin-right:4px}.shopbox[open]>summary::before{content:"▾"}
+.fsec{margin:16px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
+/* the shop name keeps its place; the buttons go under it when they do not fit beside it */
+.shopbox[data-shop]>summary>.grow{flex:1 0 auto;max-width:calc(100% - 24px);overflow-wrap:anywhere}.shopbox .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pillb{min-height:38px;padding:0 13px;border-radius:99px;border:1.5px solid currentColor;background:var(--card);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center}
 .pillb.s-ready[aria-pressed=true]{background:var(--ok);color:var(--on);box-shadow:none}.pillb.s-wash[aria-pressed=true]{background:var(--warn);color:var(--on);box-shadow:none}
 .pillb.s-part[aria-pressed=true]{background:#D97706;color:#fff;box-shadow:none}.pillb.s-rewash[aria-pressed=true]{background:var(--ac);color:var(--on);box-shadow:none}
