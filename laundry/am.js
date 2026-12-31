@@ -758,3 +758,10 @@ Object.assign(window.AM_DICT, {
 "The report is sent every day at": "ሪፖርቱ በየቀኑ የሚላክበት ሰዓት፦", "Send the report at": "ሪፖርቱ የሚላክበት ሰዓት", "Save the time": "ሰዓቱን አስቀምጥ", "Choose a time.": "ሰዓት ይምረጡ።", "The time was not saved. Try again.": "ሰዓቱ አልተቀመጠም። እንደገና ይሞክሩ።",
 "It counts everything up to that moment. If it is sent between midnight and 6 AM, it is about the day before.": "እስከዚያ ሰዓት ያለውን ሁሉ ይቆጥራል። ከእኩለ ሌሊት በኋላ እስከ ንጋቱ 12 ሰዓት ከተላከ፣ ስላለፈው ቀን ነው።"
 });
+Object.assign(window.AM_DICT, {
+"Limit a day": "የአንድ ቀን ገደብ", "Limit this day": "ለዚህ ቀን ገደብ አድርግ", "For a holiday or a day without power. When a day is full, the shops cannot choose it and the app offers the next free day.": "ለበዓል ወይም መብራት ለሌለበት ቀን። ቀኑ ሲሞላ ሱቆቹ ሊመርጡት አይችሉም፤ መተግበሪያው ቀጣዩን ክፍት ቀን ያሳያል።",
+"Closed: no tickets for this day": "ዝግ ነው፦ ለዚህ ቀን ቲኬት አይሰጥም", "This day is full": "ይህ ቀን ሞልቷል", "given for this day": "ለዚህ ቀን ተሰጥተዋል", "You are the admin. Give this day anyway?": "እርስዎ አስተዳዳሪ ነዎት። ቢሆንም ይህን ቀን ይስጡ?", "Next free day": "ቀጣዩ ክፍት ቀን", "Free days": "ክፍት ቀናት",
+"The usual day is full, so the next free day was chosen.": "የተለመደው ቀን ስለሞላ ቀጣዩ ክፍት ቀን ተመርጧል።", "All shops together": "ሁሉም ሱቆች በጋራ", "Each shop on its own": "እያንዳንዱ ሱቅ ለብቻው", "At most": "ቢበዛ", "tickets a day": "ቲኬት በቀን", "Closed": "ዝግ", "given already": "አስቀድመው ተሰጥተዋል", "too many: move some": "ከገደብ በላይ፦ ጥቂቶቹን ወደ ሌላ ቀን ያዛውሩ",
+"Coming holidays": "የሚመጡ በዓላት", "First day": "የመጀመሪያ ቀን", "Last day": "የመጨረሻ ቀን", "On these days": "በእነዚህ ቀናት", "Only some tickets": "የተወሰነ ቲኬት ብቻ", "Closed: no tickets": "ዝግ፦ ቲኬት የለም", "Most tickets a day": "በቀን የሚፈቀደው ከፍተኛ ቲኬት", "Counted for": "የሚቆጠረው ለ", "Reason (optional, the shops see it)": "ምክንያት (ግዴታ አይደለም፤ ሱቆቹ ያዩታል)", "e.g. holiday, no power": "ምሳሌ፦ በዓል፣ መብራት የለም",
+"Save the limit": "ገደቡን አስቀምጥ", "The last day is before the first day.": "የመጨረሻው ቀን ከመጀመሪያው ቀን ይቀድማል።", "These days have passed.": "እነዚህ ቀናት አልፈዋል።", "At most 60 days in one limit.": "በአንድ ገደብ ቢበዛ 60 ቀን።", "Write the most tickets a day, 1 or more.": "በቀን የሚፈቀደውን ቲኬት ይጻፉ፣ 1 ወይም ከዚያ በላይ።", "Saved. The shops get it in a few seconds.": "ተቀምጧል። ሱቆቹ በጥቂት ሰከንዶች ይደርሳቸዋል።", "Remove this limit?": "ይህ ገደብ ይሰረዝ?", "Removed": "ተሰርዟል"
+});

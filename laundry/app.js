@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const SB = 'https://eyfzimqzvvoijemoabdi.supabase.co', SBK = 'sb_publishable_U8goWKWOUK6CpQF7kGjS_g_x7GBlgmP';
-  const VERSION = '3.3.0';
+  const VERSION = '3.4.0';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const U = s => '<span data-notr>' + esc(s) + '</span>';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -149,7 +149,7 @@
       try {
         await this.push(); await this.pull();
         if (isAdmin()) await Migrate.check();
-        this.state = 'ok'; this.err = ''; rcSync();
+        this.state = 'ok'; this.err = ''; rcSync(); limPull();
       } catch (e) { this.state = e && e.auth ? 'auth' : 'offline'; this.err = String(e && e.message || e); }
       this.busy = false; pill();
       if (this.again) { this.again = false; this.soon(); }
@@ -236,7 +236,7 @@
 
   /* ---------------- UI state ---------------- */
   let tab = 'new', sheet = null;
-  const blank = () => ({ s: myStore() != null ? myStore() : AUTH && AUTH.role === 'wash' ? HUB : 0, no: '', noAuto: true, c: '', ph: '', mode: PREF.mode || 'count', bq: '', ba: '', it: [{ d: '', q: 1, p: '', k: 'w' }], sv: '', star: false, nt: '', pre: '', py: '', pb: '', due: addDays(today(), SET.dd), kind: 'new', st: 'wash' });
+  const blank = () => ({ s: myStore() != null ? myStore() : AUTH && AUTH.role === 'wash' ? HUB : 0, no: '', noAuto: true, c: '', ph: '', mode: PREF.mode || 'count', bq: '', ba: '', it: [{ d: '', q: 1, p: '', k: 'w' }], sv: '', star: false, nt: '', pre: '', py: '', pb: '', due: addDays(today(), SET.dd), dueA: true, kind: 'new', st: 'wash' });
   let F = blank();
   const L = { q: '', st: 'active', s: 'all', d1: '', d2: '', pay: '', sp: '', open: null, panel: '', more: false };
   let CM = { k: null, sel: today() }, CASH = { k: null }, SFILT = String(PREF.stkShop == null ? 'all' : PREF.stkShop);
@@ -307,12 +307,78 @@
     if (tab === 'list') renderListBody(); else render();
   }
   const shopSel = (attr, sel, any) => '<select ' + attr + '>' + (any ? '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>' + esc(tr('All shops')) + '</option>' : '') + shopIdx().map(i => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(shopName(i)) + '</option>').join('') + '</select>';
+  /* ---------- Day limits: on a holiday or when the power is off, only so many tickets can be given for a day ----------
+     A limit is kept in the settings: { id, a: first day, z: last day, n: most tickets a day (0 = closed), s: 'all' (all shops together) | 'each' | shop number, why }.
+     A shop phone has only its own tickets, so the number given by the other shops comes from the server (LIMC). */
+  let LIMC = LS.get('lx_limc', { at: 0, days: {} });
+  const lims = () => Array.isArray(SET.lim) ? SET.lim : [];
+  const lday = t => t.rw ? t.rw.due : t.part && !t.twash ? t.part.due : t.due;
+  const limN = (r, d, s, ex) => { const own = isWash() ? HUB : myStore(); let n = 0;
+    T.forEach(t => { if (lday(t) !== d || t.vd || (ex && ex.indexOf(t.id) >= 0) || (t.tout && !t.rw && ymdOf(t.tout) !== d)) return; if (r.s === 'all' ? own == null || t.s === own : t.s === (r.s === 'each' ? s : +r.s)) n++; });
+    return n + (r.s === 'all' && own != null ? +(LIMC.days || {})[d] || 0 : 0); };
+  const limsOn = (d, s) => lims().filter(r => d >= r.a && d <= r.z && (r.s === 'all' || r.s === 'each' || s == null || +r.s === +s));
+  /* the limit that matters most on a day: the one with the fewest places left. over = no place for `add` more */
+  function limAt(d, s, ex, add) {
+    if (!/^\d{4}-/.test(d || '') || d < today()) return null;
+    return limsOn(d, s).filter(r => s != null || r.s === 'all').map(r => { const c = limN(r, d, s, ex); return { r, c, left: r.n - c, over: c + (add == null ? 1 : add) > r.n }; }).sort((x, y) => (y.over - x.over) || x.left - y.left)[0] || null;
+  }
+  function limFree(d, s, dir, ex, add) { for (let i = 0; i < 90; i++, d = addDays(d, dir)) { if (d < today()) return ''; const x = limAt(d, s, ex, add); if (!x || !x.over) return d; } return ''; }
+  const limTxt = x => (x.r.n === 0 ? tr('Closed: no tickets for this day') : x.over ? tr('This day is full') + ': ' + x.c + ' / ' + x.r.n : x.c + ' / ' + x.r.n + ' ' + tr('given for this day')) + (x.r.why ? ' · ' + x.r.why : '');
+  /* true = the date may be used. A shop is stopped; the admin is asked. */
+  function limOk(d, s, ex, add) {
+    const x = limAt(d, s, ex, add); if (!x || !x.over) return true;
+    if (isAdmin()) return confirm(both(d) + '\n' + limTxt(x) + '\n\n' + tr('You are the admin. Give this day anyway?'));
+    const f = limFree(d, s, 1, ex, add); toast('⛔ ' + limTxt(x) + '. ' + (f ? tr('Next free day') + ': ' + both(f) : ''), 5000); return false;
+  }
+  function limNote(d, s, ex, moved) {
+    const x = limAt(d, s, ex); if (!x) return moved ? '<span class="limn"><b>📅 ' + esc(tr('The usual day is full, so the next free day was chosen.')) + '</b></span>' : '';
+    if (!x.over) return '<span class="limn">' + (moved ? '<b>📅 ' + esc(tr('The usual day is full, so the next free day was chosen.')) + '</b>' : '') + '⚠ ' + esc(limTxt(x)) + '</span>';
+    const f = limFree(d, s, 1, ex), g = limFree(d, s, -1, ex), b = y => y ? '<button type="button" data-a="limpick" data-v="' + y + '">' + esc(both(y)) + '</button>' : '';
+    return '<span class="limn bad" role="alert"><b>⛔ ' + esc(limTxt(x)) + '</b>' + (f || g ? esc(tr('Free days')) + ':' : '') + '<span class="qd">' + b(g) + b(f) + '</span></span>';
+  }
+  async function limPull() {
+    if (!AUTH || isAdmin()) return; const L0 = lims().filter(r => r.s === 'all' && r.z >= today()); if (!L0.length || Date.now() - LIMC.at < 45000) return;
+    const a = L0.reduce((m, r) => r.a < m ? r.a : m, '9999'), z = L0.reduce((m, r) => r.z > m ? r.z : m, '');
+    try { const r = await rpc('lx_due_counts', { p_user: AUTH.user, p_pin: AUTH.pin, p_from: a < today() ? today() : a, p_to: z }); if (!r || !r.ok || !r.days) return; const ch = JSON.stringify(r.days) !== JSON.stringify(LIMC.days); LIMC = { at: Date.now(), days: r.days }; LS.set('lx_limc', LIMC); if (ch) softRender(); } catch (e) { /* the last known numbers stay */ }
+  }
+  /* The settings card */
+  let LF = null; // the limit being written
+  const limWho = r => r.s === 'all' ? tr('All shops together') : r.s === 'each' ? tr('Each shop on its own') : shopName(+r.s);
+  const limDays = r => both(r.a) + (r.z > r.a ? ' – ' + both(r.z) : '');
+  function limCard() {
+    const A = lims().slice().sort((x, y) => x.a < y.a ? -1 : 1).filter(r => r.z >= today());
+    let h = '<div class="card" id="limits"><h3 style="margin-top:0">🚦 ' + esc(tr('Limit a day')) + '</h3><p class="sub">' + esc(tr('For a holiday or a day without power. When a day is full, the shops cannot choose it and the app offers the next free day.')) + '</p>';
+    A.forEach(r => { const S = r.s === 'each' ? shopIdx() : [r.s === 'all' ? null : +r.s], D0 = []; for (let d = r.a < today() ? today() : r.a, i = 0; d <= r.z && i < 62; d = addDays(d, 1), i++) S.forEach(s => { const c = limN(r, d, s); if (c) D0.push([d, s, c]); });
+      const ov = D0.filter(x => x[2] > r.n), sh = (ov.length ? ov : D0).slice(0, 6);
+      h += '<div class="limr"><b>' + (r.n ? '🚦 ' + esc(tr('At most')) + ' ' + r.n + ' ' + esc(tr('tickets a day')) : '⛔ ' + esc(tr('Closed'))) + (r.why ? ' · ' + esc(r.why) : '') + '</b><span>' + esc(limDays(r)) + '</span><small>' + esc(limWho(r)) + '</small>' +
+        sh.map(x => '<button type="button" class="' + (x[2] > r.n ? 'down' : '') + '" data-a="limday" data-v="' + x[0] + '">' + (r.z > r.a ? esc(D8.etText(x[0])) + ': ' : '') + (x[1] != null && r.s === 'each' ? esc(shopName(x[1])) + ' ' : '') + x[2] + ' ' + esc(tr('given already')) + (x[2] > r.n ? ' · ' + (x[2] - r.n) + ' ' + esc(tr('too many: move some')) : '') + ' ›</button>').join('') +
+        '<span class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" data-a="limedit" data-v="' + esc(r.id) + '">' + esc(tr('Edit')) + '</button><button type="button" class="btn ghost sm" data-a="limdel" data-v="' + esc(r.id) + '">' + esc(tr('Remove')) + '</button></span></div>'; });
+    if (!LF) return h + '<button type="button" class="btn wide" data-a="limnew" style="margin-top:10px">+ ' + esc(tr('Limit a day')) + '</button></div>';
+    const H = holidaysBetween(today(), addDays(today(), 150)).slice(0, 6), sg = (k, v, o) => '<div class="seg" role="group">' + o.map(x => '<button type="button" data-a="limset" data-k="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (v === x[0]) + '">' + esc(tr(x[1])) + '</button>').join('') + '</div>';
+    return h + '<div class="limf">' + (H.length ? '<label class="f"><span class="l">' + esc(tr('Coming holidays')) + '</span></label><div class="chips wrap">' + H.map(x => '<button type="button" data-a="limhol" data-v="' + x.d + '" data-n="' + esc(x.n) + '" aria-pressed="' + (LF.a === x.d && LF.why === tr(x.n)) + '">' + esc(tr(x.n)) + ' · ' + esc(D8.etText(x.d)) + '</button>').join('') + '</div>' : '') +
+      dateField('First day', 'data-lf="a" min="' + today() + '"', LF.a) + dateField('Last day', 'data-lf="z" min="' + LF.a + '"', LF.z) +
+      '<label class="f"><span class="l">' + esc(tr('On these days')) + '</span></label>' + sg('m', LF.m, [['max', 'Only some tickets'], ['no', 'Closed: no tickets']]) +
+      (LF.m === 'max' ? '<label class="f"><span class="l">' + esc(tr('Most tickets a day')) + '</span><input data-lf="n" id="limn" inputmode="numeric" autocomplete="off" maxlength="4" value="' + esc(LF.n) + '"></label>' : '') +
+      '<label class="f"><span class="l">' + esc(tr('Counted for')) + '</span><select data-lf="s">' + [['all', tr(LF.m === 'max' ? 'All shops together' : 'All shops')]].concat(LF.m === 'max' ? [['each', tr('Each shop on its own')]] : [], shopIdx().map(i => [String(i), shopName(i)])).map(o => '<option value="' + o[0] + '"' + (LF.s === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>' +
+      '<label class="f"><span class="l">' + esc(tr('Reason (optional, the shops see it)')) + '</span><input data-lf="why" maxlength="60" value="' + esc(LF.why) + '" placeholder="' + esc(tr('e.g. holiday, no power')) + '"></label>' +
+      '<button type="button" class="btn wide" data-a="limsave" style="margin-top:10px">' + esc(tr('Save the limit')) + '</button><button type="button" class="btn ghost wide" data-a="limcan" style="margin-top:8px">' + esc(tr('Cancel')) + '</button></div></div>';
+  }
+  const limBlank = d => ({ id: '', a: d || addDays(today(), 1), z: d || addDays(today(), 1), m: 'max', n: '', s: 'all', why: '' });
+  const limPut = A => put('setting', 'main', Object.assign({}, SET, { lim: A }), null);
+  function limSave() {
+    const n = LF.m === 'no' ? 0 : Math.round(num(LF.n)); if (!/^\d{4}-/.test(LF.a) || !/^\d{4}-/.test(LF.z)) return toast(tr('Pick a date.'));
+    if (LF.z < LF.a) return toast(tr('The last day is before the first day.')); if (LF.z < today()) return toast(tr('These days have passed.')); if (daysBetween(LF.a, LF.z) > 60) return toast(tr('At most 60 days in one limit.'));
+    if (LF.m === 'max' && !(n >= 1 && n <= 9999)) { toast(tr('Write the most tickets a day, 1 or more.')); const e = $('#limn'); if (e) e.focus(); return; }
+    const r = { id: LF.id || 'l' + Date.now().toString(36), a: LF.a, z: LF.z, n, s: LF.s === 'each' && !n ? 'all' : LF.s, why: LF.why.replace(/[<>]/g, '').trim().slice(0, 60) };
+    limPut(lims().filter(x => x.id !== r.id && x.z >= addDays(today(), -30)).concat([r])); LF = null; toast(tr('Saved. The shops get it in a few seconds.'), 3500); render(); const c = $('#limits'); if (c) c.scrollIntoView({ block: 'start' });
+  }
+
   /* how far a date is from today, in words: today, tomorrow, in 3 days, yesterday, 2 days ago */
   const relDay = v => { if (!/^\d{4}-\d\d-\d\d$/.test(v || '')) return ''; const n = Math.round((Date.parse(v + 'T12:00') - Date.parse(today() + 'T12:00')) / 864e5);
     return n === 0 ? tr('today') : n === 1 ? tr('tomorrow') : n === -1 ? tr('yesterday') : I18N.lang === 'am' ? 'ከ' + Math.abs(n) + ' ቀን ' + (n > 0 ? 'በኋላ' : 'በፊት') : n > 1 ? 'in ' + n + ' days' : -n + ' days ago'; };
   const dateHtml = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? '<b>' + esc(D8.etText(v, true)) + ' · ' + esc(relDay(v)) + '</b><span>' + esc(D8.euText(v, true)) + '</span>' : '<b>—</b><span>&nbsp;</span>';
   /* a date box with ‹ › to move one day back or forward, so the default date can be changed without opening the calendar */
-  const dateField = (label, attr, val, help, quick) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><span class="dstep"><button type="button" data-a="dstep" data-v="-1" aria-label="' + esc(tr('One day earlier')) + '">‹</button><input type="date" ' + attr + ' value="' + esc(val || '') + '"><button type="button" data-a="dstep" data-v="1" aria-label="' + esc(tr('One day later')) + '">›</button></span><span class="datee" data-et-for>' + dateHtml(val) + '</span>' + (quick ? '<span class="qd">' + [[1, 'Tomorrow'], [2, '2 days'], [3, '3 days'], [7, '1 week']].map(q => '<button type="button" data-a="dq" data-v="' + q[0] + '">' + esc(tr(q[1])) + '</button>').join('') + '</span>' : '') + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</label>';
+  const dateField = (label, attr, val, help, quick, lim) => '<label class="f"><span class="l">' + esc(tr(label)) + '</span><span class="dstep"><button type="button" data-a="dstep" data-v="-1" aria-label="' + esc(tr('One day earlier')) + '">‹</button><input type="date" ' + attr + ' value="' + esc(val || '') + '"><button type="button" data-a="dstep" data-v="1" aria-label="' + esc(tr('One day later')) + '">›</button></span><span class="datee" data-et-for>' + dateHtml(val) + '</span>' + (quick ? '<span class="qd">' + [[1, 'Tomorrow'], [2, '2 days'], [3, '3 days'], [7, '1 week']].map(q => '<button type="button" data-a="dq" data-v="' + q[0] + '">' + (lim && (limAt(addDays(today(), q[0]), lim.s, lim.ex) || {}).over ? '⛔ ' : '') + esc(tr(q[1])) + '</button>').join('') + '</span>' : '') + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + (lim ? '<span data-lim="' + esc(JSON.stringify({ s: lim.s, ex: lim.ex })) + '">' + limNote(val, lim.s, lim.ex, lim.moved) + '</span>' : '') + '</label>';
   const BANKS = ['CBE', 'BOA', 'Awash', 'Hibret', 'Berhan', 'Dashen', 'Wegagen', 'Nib', 'Coopbank', 'Abay', 'Zemen', 'Oromia', 'Bunna', 'Enat', 'Lion', 'Global', 'Amhara', 'Addis', 'Siinqee', 'Other'];
   const PML = { cash: 'Cash in hand', tele: 'Telebirr', bank: 'Bank' };
   /* How it was paid: one tap for cash, Telebirr or CBE; the other banks open a list. The choice is kept when the screen is drawn again. */
@@ -366,8 +432,9 @@
     h += '<button class="btn ' + (F.star ? '' : 'ghost') + ' wide" type="button" data-a="star">' + (F.star ? '⭐ ' + esc(tr('Special attention')) : '☆ ' + esc(tr('Mark for special attention'))) + '</button>' +
       '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><textarea data-k="nt" maxlength="200" rows="2" placeholder="' + esc(tr('e.g. delicate silk, stain on collar')) + '">' + esc(F.nt) + '</textarea></label>' +
       (isWash() ? '' : '<div class="rcbox">' + (F.rc ? '<img class="rcthumb" alt="' + esc(tr('Paper receipt')) + '" src="data:image/jpeg;base64,' + F.rc.th + '"><span class="grow sub">🧾 ' + esc(tr('Receipt scanned')) + ' · ' + F.rc.kb + ' KB</span><button type="button" class="btn ghost sm" data-a="rcrm">' + esc(tr('Remove')) + '</button>' : '<button type="button" class="btn ghost wide" data-a="rcscan">📷 ' + esc(tr(ed ? 'Scan the paper receipt' : 'Scan the paper receipt (optional)')) + '</button>') + '</div>');
+    if (F.dueA && !F.eid && !F.sv) F.due = limFree(addDays(today(), SET.dd), +F.s, 1) || addDays(today(), SET.dd); // a full day is never the default
     h += '<h3>' + esc(tr('Delivery')) + '</h3><div class="seg" role="group" aria-label="' + esc(tr('Delivery speed')) + '">' + [['', 'Standard'], ['next', 'Next morning'], ['same', 'Same day']].map(o => '<button type="button" data-a="sv" data-v="' + o[0] + '" aria-pressed="' + (F.sv === o[0]) + '">' + esc(tr(o[1])) + (xpPct(o[0]) ? ' <small>+' + xpPct(o[0]) + '%</small>' : '') + '</button>').join('') + '</div>' +
-      dateField('Delivery date', 'data-k="due"', F.due, '', 1);
+      dateField('Delivery date', 'data-k="due"', F.due, '', 1, { s: +F.s, ex: F.eid ? [F.eid] : [], moved: F.dueA && F.due !== addDays(today(), SET.dd) });
     h += '<p class="big-total" id="ftot"></p><button class="btn wide" type="button" data-a="save">' + esc(tr(ed ? 'Save changes' : 'Save ticket')) + '</button>' + (ed || PREF.noPrint ? '' : '<button class="btn ghost wide" type="button" data-a="saveprint">🖨 ' + esc(tr('Save and print')) + '</button>') + (ed ? '<button class="btn ghost wide" type="button" data-a="canedit">' + esc(tr('Cancel')) + '</button>' : '') + '</div>';
     return h;
   }
@@ -397,6 +464,7 @@
     if (pre < 0 || pre > total + 0.005) es.push('The amount paid is more than the total.');
     const pd = String(F.ph || '').replace(/\D/g, ''); if (String(F.ph || '').trim() && (pd.length < 9 || pd.length > 13)) es.push('The phone number looks wrong.');
     if (es.length) { toast(tr(es[0]), 3500); const n = $('#fno'); if (/number/.test(es[0]) && n) n.focus(); return; }
+    { const o = F.eid ? T.find(x => x.id === F.eid) : null; if ((!o || dueOf(o) !== F.due) && !limOk(F.due, +F.s, F.eid ? [F.eid] : [])) return; }
     const now = Date.now();
     if (F.eid) {
       const t = T.find(x => x.id === F.eid); if (!t) return;
@@ -668,11 +736,11 @@
   function panelHtml(t) {
     const b = bal(t), p = L.panel, cx = '<button type="button" class="btn ghost sm" data-a="pcancel">' + esc(tr('Cancel')) + '</button>';
     if (p === 'out' || p === 'col') return '<label class="f"><span class="l">' + esc(tr(p === 'out' ? 'Money taken now' : 'Amount')) + '</span><input id="pamt" inputmode="decimal" value="' + (b > 0 ? b : 0) + '"></label>' + pmSel('pp', '', '') + '<div class="row" style="margin-top:10px"><button type="button" class="btn ok sm" data-a="' + (p === 'out' ? 'outgo' : 'colgo') + '" data-id="' + esc(t.id) + '">' + esc(tr(p === 'out' ? 'Confirm handover' : 'Confirm payment')) + '</button>' + cx + '</div>';
-    if (p === 'date') return dateField('New date', 'id="pdate"', addDays(today(), 1), '', 1) + '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="dategoo" data-id="' + esc(t.id) + '">' + esc(tr('Set date')) + '</button>' + cx + '</div>';
+    if (p === 'date') return dateField('New date', 'id="pdate"', limFree(addDays(today(), 1), t.s, 1, [t.id]) || addDays(today(), 1), '', 1, { s: t.s, ex: [t.id] }) + '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="dategoo" data-id="' + esc(t.id) + '">' + esc(tr('Set date')) + '</button>' + cx + '</div>';
     if (p === 'rw') return '<p class="sub">' + esc(tr('The customer brought clothes back to be washed again. Write how many pieces; if it is only some of them, the shop checks those when they come back.')) + '</p><label class="f"><span class="l">' + esc(tr('Pieces returned to wash')) + ' (' + esc(tr('of')) + ' ' + pcs(t) + ')</span><input id="pq" inputmode="numeric" value="' + pcs(t) + '"></label>' +
-      dateField('Ready again on', 'id="pdate"', addDays(today(), 1)) + '<label class="f"><span class="l">' + esc(tr('What to correct (optional)')) + '</span><input id="prsn" maxlength="120" placeholder="' + esc(tr('e.g. stain on the collar, iron again')) + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="rwgo" data-id="' + esc(t.id) + '">' + esc(tr('Return to wash')) + '</button>' + cx + '</div>';
+      dateField('Ready again on', 'id="pdate"', limFree(addDays(today(), 1), t.s, 1, [t.id]) || addDays(today(), 1), '', 0, { s: t.s, ex: [t.id] }) + '<label class="f"><span class="l">' + esc(tr('What to correct (optional)')) + '</span><input id="prsn" maxlength="120" placeholder="' + esc(tr('e.g. stain on the collar, iron again')) + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="rwgo" data-id="' + esc(t.id) + '">' + esc(tr('Return to wash')) + '</button>' + cx + '</div>';
     if (p === 'part') return '<p class="sub">' + esc(tr('Only some of the clothes came back from the wash hub. The rest is expected later and you will be reminded.')) + '</p><label class="f"><span class="l">' + esc(tr('Pieces back now')) + ' (' + esc(tr('of')) + ' ' + pcs(t) + ')</span><input id="pq" inputmode="numeric" value="' + (t.part ? t.part.back : '') + '"></label>' +
-      dateField('The rest comes on', 'id="pdate"', t.part ? t.part.due : addDays(today(), 1)) + '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="prsn" maxlength="120" value="' + esc(t.part && t.part.note || '') + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="partgo" data-id="' + esc(t.id) + '">' + esc(tr('Save: partly back')) + '</button>' + cx + '</div>';
+      dateField('The rest comes on', 'id="pdate"', t.part ? t.part.due : limFree(addDays(today(), 1), t.s, 1, [t.id]) || addDays(today(), 1), '', 0, { s: t.s, ex: [t.id] }) + '<label class="f"><span class="l">' + esc(tr('Note (optional)')) + '</span><input id="prsn" maxlength="120" value="' + esc(t.part && t.part.note || '') + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="partgo" data-id="' + esc(t.id) + '">' + esc(tr('Save: partly back')) + '</button>' + cx + '</div>';
     if (p === 'void') return '<label class="f"><span class="l">' + esc(tr('Why void this ticket? (required)')) + '</span><input id="prsn" maxlength="100"></label><div class="row" style="margin-top:10px"><button type="button" class="btn bad sm" data-a="voidgo" data-id="' + esc(t.id) + '">' + esc(tr('Void')) + '</button>' + cx + '</div>';
     if (p === 'pen') return '<p class="sub">' + esc(tr('Clothes left more than 4 months. Add the penalty you decide; it is added to what the customer owes.')) + '</p><label class="f"><span class="l">' + esc(tr('Penalty amount')) + '</span><input id="pamt" inputmode="decimal" value="' + (t.pen ? t.pen.a : '') + '"></label><label class="f"><span class="l">' + esc(tr('Reason')) + '</span><input id="prsn" maxlength="100" value="' + esc(t.pen ? t.pen.r : tr('Storage over 4 months')) + '"></label><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="pengo" data-id="' + esc(t.id) + '">' + esc(tr('Save penalty')) + '</button>' + (t.pen ? '<button type="button" class="btn ghost sm" data-a="penrm" data-id="' + esc(t.id) + '">' + esc(tr('Remove penalty')) + '</button>' : '') + cx + '</div>';
     if (p === 'pay') return (t.pay || []).map((x, i) => '<div class="g2" style="align-items:end"><span class="sub">' + esc(short(ymdOf(x.t))) + ' · ' + esc(tr({ pre: 'Paid at drop-off', open: 'Already paid', pick: 'At handover', late: 'Collected later' }[x.k] || '')) + (x.by ? ' · ' + esc(x.by) : '') + '</span><input id="pe' + i + '" inputmode="decimal" value="' + x.a + '" aria-label="' + esc(tr('Amount')) + '"></div>' + pmSel('pm' + i, x.y || '', x.b || '')).join('') + '<div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-a="paygo" data-id="' + esc(t.id) + '">' + esc(tr('Save payments')) + '</button>' + cx + '</div>';
@@ -686,12 +754,13 @@
     const fin = msg => { delete WH[t.id]; done(msg); };
     if (a === 'washed' || a === 'sentgo') { const r = moveTicket(a === 'washed' ? 'back' : 'sent', t, W); if (typeof r === 'string') return toast(r); Object.keys(c).forEach(k => delete c[k]); Object.assign(c, r); return fin(tr(a === 'washed' ? 'Ready in the shop' : 'Sent to the wash hub') + ' · ' + whenLabel(W)); }
     if (a === 'partgo') { const n = Math.round(num($('#pq').value)), all = pcs(c), d = $('#pdate').value; if (!(n >= 1 && n < all)) return toast(tr('Pieces back must be at least 1 and fewer than') + ' ' + all + '. ' + tr('If all are back, use All back from wash.'), 4500); if (!d) return toast(tr('Pick a date.'));
+      if (!(t.part && t.part.due === d) && !limOk(d, t.s, [t.id])) return;
       c.part = { back: n, of: all, due: d, t: W.t, note: $('#prsn').value.trim().slice(0, 120), by: AUTH.name }; if (W.r) c.part.r = W.r; lg(c, 'partly back from wash', n + '/' + all + ' · ' + whenLabel(W) + ' · ' + tr('rest') + ' ' + d); return fin(tr('Partly back') + ': ' + n + '/' + all + ' · ' + tr('rest due') + ' ' + both(d)); }
     if (a === 'unwash') { c.twash = null; lg(c, 'back to wash'); return done(); }
     if (a === 'outgo') { const x = num($('#pamt').value); if (!(x >= 0) || x > bal(c) + 0.005) return toast(tr('The amount must be between 0 and what is owed.')); if (W.t < (c.twash || c.tin) - 60000) return toast(tr('The time is before the clothes were back.')); if (x) c.pay.push(Object.assign({ t: W.t, a: r2(x), k: 'pick', by: AUTH.name }, pmRead('pp'))); c.tout = W.t; if (W.r) c.toutR = W.r; else delete c.toutR; lg(c, 'handed over', (x ? money(x) + ' · ' : '') + whenLabel(W)); return fin(tr('Handed over') + (x ? ' · ' + money(x) : '')); }
     if (a === 'colgo') { const x = num($('#pamt').value); if (!(x > 0) || x > bal(c) + 0.005) return toast(tr('The amount must be above 0 and not more than what is owed.')); if (W.t < c.tin - 60000) return toast(tr('The time is before the clothes were received.')); const pm = pmRead('pp'); c.pay.push(Object.assign({ t: W.t, a: r2(x), k: c.tout ? 'late' : 'pre', by: AUTH.name }, pm)); lg(c, 'payment', money(x) + ' · ' + methodName(methodOf(pm)) + ' · ' + whenLabel(W)); return fin(tr('Payment recorded') + ' · ' + money(x)); }
-    if (a === 'dategoo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); return done(tr('New date') + ': ' + both(d)); }
-    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout, t: W.t }; if (W.r) c.rw.r = W.r; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; delete c.toutR; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' · ' : '') + whenLabel(W) + (c.rw.note ? ' · ' + c.rw.note : '')); return fin(tr('Back for rewash')); }
+    if (a === 'dategoo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (dueOf(c) !== d && !limOk(d, t.s, [t.id])) return; if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); return done(tr('New date') + ': ' + both(d)); }
+    if (a === 'rwgo') { const d = $('#pdate').value; if (!d) return toast(tr('Pick a date.')); if (T.some(x => x.id !== c.id && !x.vd && x.s === c.s && nv(x.no) === nv(c.no) && !x.tout)) return toast(tr('This number is in use by another ticket that is not delivered.')); const q = Math.round(num($('#pq').value)); if (!(q >= 1 && q <= pcs(c))) return toast(tr('Pieces returned must be between 1 and') + ' ' + pcs(c) + '.'); if (!limOk(d, t.s, [t.id])) return; c.rw = { due: d, note: $('#prsn').value.trim(), out: c.tout, t: W.t }; if (W.r) c.rw.r = W.r; if (q < pcs(c)) c.rw.q = q; c.rwn = (c.rwn || 0) + 1; c.tout = null; delete c.toutR; lg(c, 'returned for rewash', (c.rw.q ? c.rw.q + '/' + pcs(c) + ' · ' : '') + whenLabel(W) + (c.rw.note ? ' · ' + c.rw.note : '')); return fin(tr('Back for rewash')); }
     if (a === 'undoout') { if (c.rw) return; c.tout = null; const i = (c.pay || []).map(p => p.k).lastIndexOf('pick'); if (i >= 0) { lg(c, 'undo handover, payment removed', money(c.pay[i].a)); c.pay.splice(i, 1); } else lg(c, 'undo handover'); return done(); }
     if (a === 'voidgo') { const r = $('#prsn').value.trim(); if (!r) return toast(tr('A reason is needed.')); c.vd = { t: now, r, by: AUTH.name }; lg(c, 'voided', r); return done(tr('Ticket voided')); }
     if (a === 'unvoid') { if (!c.tout && dupOf(c.s, c.no, c.id)) return toast(tr('This number is in use by another ticket.')); c.vd = null; lg(c, 'restored'); return done(); }
@@ -860,14 +929,15 @@
     const [y0, m0, d0] = a.split('-').map(Number), off = new Date(y0, m0 - 1, d0).getDay();
     let g = D8.WD.map(w => '<div class="w">' + esc(tr(w)) + '</div>').join('') + '<i></i>'.repeat(off);
     for (let i = 0; i < n; i++) { const k = addDays(a, i), x = map[k] || { p: 0, d: 0 }, e = D8.et(k), gd = +k.slice(8);
-      const big = cal === 'et' ? e.d : gd, small = cal === 'et' ? gd + ' ' + D8.MO[+k.slice(5, 7) - 1] : D8.etMonthName(e.m).slice(0, 3) + ' ' + e.d;
-      g += '<button type="button" class="day' + (k === CM.sel ? ' sel' : '') + (k === td ? ' now' : '') + '" data-a="day" data-v="' + k + '" aria-label="' + esc(both(k)) + (x.p ? ', ' + x.p + ' ' + esc(tr('to deliver')) : '') + '"><span>' + big + '</span><small>' + esc(small) + '</small>' + (x.p ? '<b class="bg' + (k < td ? ' late' : '') + '">' + x.p + '</b>' : x.d ? '<b class="bg done">✓</b>' : '') + '</button>'; }
+      const lm = limsOn(k, myStore()).length ? limAt(k, myStore()) || (k >= td ? limsOn(k, null).map(r => ({ r, c: 0, over: !r.n }))[0] : null) : null, big = cal === 'et' ? e.d : gd, small = cal === 'et' ? gd + ' ' + D8.MO[+k.slice(5, 7) - 1] : D8.etMonthName(e.m).slice(0, 3) + ' ' + e.d;
+      g += '<button type="button" class="day' + (k === CM.sel ? ' sel' : '') + (k === td ? ' now' : '') + '" data-a="day" data-v="' + k + '" aria-label="' + esc(both(k)) + (x.p ? ', ' + x.p + ' ' + esc(tr('to deliver')) : '') + (lm ? ', ' + esc(limTxt(lm)) : '') + '">' + (lm ? '<i class="lm' + (lm.over ? ' full' : '') + '">' + (lm.over ? '⛔' : '🚦') + '</i>' : '') + '<span>' + big + '</span><small>' + esc(small) + '</small>' + (x.p ? '<b class="bg' + (k < td ? ' late' : '') + '">' + x.p + '</b>' : x.d ? '<b class="bg done">✓</b>' : '') + '</button>'; }
     const sel = CM.sel, D = live().filter(t => dueOf(t) === sel).sort((x, y) => (!!x.tout) - (!!y.tout)), O = sel === td ? live().filter(t => !t.tout && dueOf(t) && dueOf(t) < td) : [];
     const miss = D.concat(O).filter(t => ['wash', 'part', 'rewash'].indexOf(stt(t)) >= 0);
     return '<h1>' + esc(tr('Calendar')) + '</h1><div class="seg" role="group" aria-label="' + esc(tr('Calendar')) + '"><button type="button" data-a="calset" data-v="et" aria-pressed="' + (cal === 'et') + '">' + esc(tr('Ethiopian')) + '</button><button type="button" data-a="calset" data-v="eu" aria-pressed="' + (cal === 'eu') + '">' + esc(tr('European')) + '</button></div>' +
       '<div class="row" style="margin-top:10px"><button type="button" class="ib" data-a="cm" data-v="-1" aria-label="' + esc(tr('Previous month')) + '">‹</button><b class="grow" style="text-align:center">' + esc(D8.monthLabel(CM.k)) + '</b><button type="button" class="ib" data-a="cm" data-v="1" aria-label="' + esc(tr('Next month')) + '">›</button></div>' +
       '<div class="cal">' + g + '</div><h2>' + esc(both(sel, true)) + '</h2>' +
-      (miss.length ? '<div class="card"><p class="sub" style="margin:0">' + esc(tr('Not back from washing yet')) + ': ' + miss.length + '</p>' + dateField('Move them to', 'id="bmd"', addDays(sel > td ? sel : td, 1)) + '<button type="button" class="btn sm" data-a="bmv" style="margin-top:10px">' + esc(tr('Move')) + ' ' + miss.length + '</button></div>' : '') +
+      (sel >= td ? limsOn(sel, myStore()).map(r => { const c = r.s === 'each' && myStore() == null ? null : limN(r, sel, r.s === 'each' ? myStore() : r.s === 'all' ? null : +r.s); return '<div class="note ' + (c != null && c >= r.n ? 'bad' : 'warn') + '" style="margin:0 0 8px">' + (r.n ? '🚦 ' + esc(tr('At most')) + ' ' + r.n + ' ' + esc(tr('tickets a day')) : '⛔ ' + esc(tr('Closed'))) + ' · ' + esc(limWho(r)) + (c != null ? ' · <b>' + c + ' ' + esc(tr('given already')) + '</b>' : '') + (r.why ? ' · ' + esc(r.why) : '') + '</div>'; }).join('') + (isAdmin() ? '<button type="button" class="btn ghost wide" data-a="limnew" data-v="' + sel + '" style="margin:0 0 10px">🚦 ' + esc(tr('Limit this day')) + '</button>' : '') : '') +
+      (miss.length ? '<div class="card"><p class="sub" style="margin:0">' + esc(tr('Not back from washing yet')) + ': ' + miss.length + '</p>' + dateField('Move them to', 'id="bmd"', limFree(addDays(sel > td ? sel : td, 1), myStore(), 1, miss.map(t => t.id), miss.length) || addDays(sel > td ? sel : td, 1), '', 0, { s: myStore(), ex: miss.map(t => t.id) }) + '<button type="button" class="btn sm" data-a="bmv" style="margin-top:10px">' + esc(tr('Move')) + ' ' + miss.length + '</button></div>' : '') +
       (O.length ? '<h3 style="color:var(--bad)">' + esc(tr('Overdue')) + ' (' + O.length + ')</h3>' + O.map(card).join('') : '') + (D.length ? D.map(card).join('') : '<div class="empty">' + esc(tr('Nothing due this day.')) + '</div>');
   }
 
@@ -1965,7 +2035,7 @@
     const adm = isAdmin();
     let h = '<h1>' + esc(tr('More')) + '</h1><button type="button" class="btn ghost wide" data-a="gotothemes" style="margin:0 0 10px">🎨 ' + esc(tr('Themes')) + ' · ' + esc(tr(LXT.T[LXT.now()].n)) + '</button>';
     if (isWash()) h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Who is working on this phone?')) + '</h3><p class="sub">' + esc(tr('The name is written beside everything ticked on this phone.')) + '</p><div class="row"><input id="wname" maxlength="30" value="' + esc(PREF.wname || '') + '" aria-label="' + esc(tr('Name')) + '"><button type="button" class="btn" data-a="wname">' + esc(tr('Save')) + '</button></div></div>';
-    if (adm) h += washSet();
+    if (adm) h += limCard() + washSet();
     if (adm) h += '<button type="button" class="btn ghost wide" data-a="gotoprices" style="margin-bottom:10px">' + IC.price + esc(tr('Prices')) + (PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length ? ' · ⚠ ' + PR.filter(p => Date.now() - (p.t || 0) > 180 * 864e5).length + ' ' + esc(tr('not updated')) : '') + '</button>';
     if (adm) {
       h += '<div class="card"><h3 style="margin-top:0">' + esc(tr('Shops: names and PINs')) + '</h3><p class="sub">' + esc(tr('To rename a shop, change its name here and tap Save. The new name shows on every phone.')) + '</p><label class="f"><span class="l">' + esc(tr('Shops in use')) + '</span><select id="st_n">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => '<option' + (n === SET.n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
@@ -2128,7 +2198,8 @@
     if (t.id === 'wsq') { WZ.q = t.value; const e = $('#wlist'); if (e) e.innerHTML = wAtRows(); return; }
     if (t.id === 'wurg') { WD.ug = t.checked; return; }
     if (t.id === 'wday') { if (/^\d{4}-/.test(t.value)) { WZ.day = t.value; render(); } return; }
-    if (d.k && !d.w) { F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
+    if (d.lf && LF) { const o = LF.a; LF[d.lf] = t.value; if (d.lf === 'a' && t.value && (LF.z === o || LF.z < t.value)) LF.z = t.value; if (d.lf === 'a') { render(); return; } }
+    if (d.k && !d.w) { if (d.k === 'due') F.dueA = false; F[d.k] = d.k === 's' ? +t.value : t.value; if (d.k === 'no') { F.noAuto = false; noHint(); } if (d.k === 's') { F.noAuto = true; render(); return; }
       if (d.k === 'ph' && !F.eid && hasPh(t.value) && !F.c.trim()) { const p = phNorm(t.value), r = book(F.s).find(c => phNorm(c.ph) === p); if (r && r.name) { F.c = r.name; const ci = $('[data-k=c]'); if (ci) ci.value = F.c; } }
       if (d.k === 'c') sugNames('cnSug', t.value);
       if (d.k === 'c' || d.k === 'ph') hintDraw();
@@ -2146,7 +2217,7 @@
       if (d.et === 'p') { const i = Math.max(0, hs.selectedIndex); hs.innerHTML = (t.value === 'm' || t.value === 'e' ? [12, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11]).map(n => '<option value="' + n + '">' + n + '</option>').join(''); hs.selectedIndex = i; }
       const hi = x.querySelector('[data-w]'); hi.value = etTo24(+hs.value, +g('m').value, g('p').value); hi.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (d.w) { const w = WH[d.k] = WH[d.k] || { edit: 1 }; w[d.w] = t.value; if (d.w === 'mode') { if (sheet && sheet.k === 'tk') renderSheet(); else render(); return; } }
-    if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.innerHTML = dateHtml(t.value); }
+    if (t.type === 'date') { const l = t.closest('label') || t.parentNode, s = l && l.querySelector('[data-et-for]'); if (s) s.innerHTML = dateHtml(t.value); const y = l && l.querySelector('[data-lim]'); if (y) { const o = JSON.parse(y.dataset.lim); y.innerHTML = limNote(t.value, o.s, o.ex); } }
     if (d.pmb !== undefined) { const x = t.closest('[data-pmx]'); if (x) pmPut(x.dataset.pmx, 'bank', t.value); }
   });
   document.addEventListener('change', e => {
@@ -2174,7 +2245,7 @@
       case 'login': return login();
       case 'kind': F.kind = v; return render();
       case 'mode': F.mode = v; if (v === 'count' && !F.bq) { const q = sum(F.it, i => num(i.q) || 0), s = sum(F.it, i => (num(i.q) || 0) * (num(i.p) || 0)); if (s) { F.bq = String(q); F.ba = String(s); } } return render();
-      case 'sv': F.sv = v; F.due = v === 'same' ? today() : v === 'next' ? addDays(today(), 1) : addDays(today(), SET.dd); return render();
+      case 'sv': F.sv = v; F.dueA = !v; F.due = v === 'same' ? today() : v === 'next' ? addDays(today(), 1) : addDays(today(), SET.dd); return render();
       case 'star': F.star = !F.star; return render();
       case 'addrow': F.it.push({ d: '', q: 1, p: '', k: (F.it[F.it.length - 1] || {}).k || 'w' }); render(); { const r = $$('[data-f=d]'); if (r.length) r[r.length - 1].focus(); } return;
       case 'rmrow': F.it.splice(+b.dataset.i, 1); if (!F.it.length) F.it.push({ d: '', q: 1, p: '' }); return render();
@@ -2184,6 +2255,15 @@
         const nx = !c.ph ? pi : cp ? $('[data-cp=addr]') : F.mode === 'count' ? $('[data-k=bq]') : $('[data-f=d]'); if (nx) nx.focus(); return; }
       case 'sugitem': { const i = +b.dataset.i, di = $('[data-i="' + i + '"][data-f=d]'); if (!di) return; di.value = v; di.dispatchEvent(new Event('input', { bubbles: true })); sugShow('itSug' + i, ''); const q = $('[data-i="' + i + '"][data-f=q]'); if (q) q.focus(); return; }
       case 'dq': { e.preventDefault(); const inp = b.closest('label').querySelector('input[type=date]'); inp.value = addDays(today(), +v); inp.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      case 'limpick': { e.preventDefault(); const inp = b.closest('label').querySelector('input[type=date]'); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      case 'limnew': LF = limBlank(v); tab = 'more'; render(); { const c = $('.limf'); if (c) c.scrollIntoView({ block: 'start' }); } return;
+      case 'limedit': { const r = lims().find(x => x.id === v); if (!r) return; LF = { id: r.id, a: r.a, z: r.z, m: r.n ? 'max' : 'no', n: r.n ? String(r.n) : '', s: String(r.s), why: r.why || '' }; render(); const c = $('.limf'); if (c) c.scrollIntoView({ block: 'start' }); return; }
+      case 'limdel': { const r = lims().find(x => x.id === v); if (!r || !confirm(tr('Remove this limit?') + '\n' + limDays(r))) return; if (LF && LF.id === v) LF = null; limPut(lims().filter(x => x.id !== v)); toast(tr('Removed')); return render(); }
+      case 'limset': LF[b.dataset.k] = v; if (v === 'no' && LF.s === 'each') LF.s = 'all'; return render();
+      case 'limhol': LF.a = LF.z = v; LF.why = tr(b.dataset.n); return render();
+      case 'limcan': LF = null; return render();
+      case 'limsave': return limSave();
+      case 'limday': tab = 'cal'; CM.k = D8.monthKey(v, PREF.cal); CM.sel = v; render(); window.scrollTo(0, 0); return;
       case 'pm': { const id = b.closest('[data-pmx]').dataset.pmx, bi = $('#' + id + 'b'); return pmPut(id, v === 'cash' || v === 'tele' ? v : 'bank', v === 'cbe' ? 'CBE' : v === 'bank' ? (bi && bi.value !== 'CBE' ? bi.value : 'BOA') : ''); }
       case 'save': return saveTicketForm();
       case 'prset': PREF.noPrint = v === 'off'; LS.set('lx_pref', PREF); toast(tr('Saved')); return render();
@@ -2291,6 +2371,7 @@
       case 'cm': CM.k = D8.monthShift(CM.k, +v); { const [x] = D8.monthRange(CM.k); CM.sel = x; } return render();
       case 'day': CM.sel = v; return render();
       case 'bmv': { const d = $('#bmd').value; if (!d) return toast(tr('Pick a date.')); const td = today(), sel = CM.sel, L0 = live().filter(x => (dueOf(x) === sel || (sel === td && !x.tout && dueOf(x) && dueOf(x) < td)) && ['wash', 'part', 'rewash'].indexOf(stt(x)) >= 0);
+        for (const i of [...new Set(L0.map(x => x.s))]) { const ex = L0.map(x => x.id), all = limAt(d, null, ex, L0.length), one = limAt(d, i, ex, L0.filter(x => x.s === i).length); if ((all && all.over) || (one && one.over)) { if (!limOk(d, all && all.over ? null : i, ex, all && all.over ? L0.length : L0.filter(x => x.s === i).length)) return; break; } }
         L0.forEach(x => { const c = JSON.parse(JSON.stringify(x)); if (c.rw) c.rw.due = d; else c.due = d; lg(c, 'new date', d); saveTicket(c); }); toast(tr('Moved') + ' ' + L0.length); return render(); }
       case 'cashm': CASH.k = rShift(CASH.k, +v); return render();
       case 'cv': CV = v; return render();
