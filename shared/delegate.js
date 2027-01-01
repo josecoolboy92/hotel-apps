@@ -62,7 +62,7 @@
     if (!pw) { err.hidden = false; err.textContent = 'Enter your password to confirm.'; return; }
     const btn = f.querySelector('[type=submit]'); btn.disabled = true;
     try { const r = await rpc('set_delegations', { p_user: 'ow', p_pin: pw, p_data: out }); btn.disabled = false;
-      if (!r || !r.ok) { err.hidden = false; err.textContent = r && (r.error === 'wrong' || r.error === 'locked_now') ? 'That password is not right.' : r && r.error === 'locked' ? 'Your account is locked. Use the master key to unlock it.' : 'That did not save. Try again.'; return; }
+      if (!r || !r.ok) { err.hidden = false; err.textContent = r && (r.error === 'wrong' || r.error === 'locked_now') ? 'That password is not right.' : r && r.error === 'locked' ? 'Too many wrong passwords here. Try again in ' + (r.mins || 15) + ' minutes.' : 'That did not save. Try again.'; return; }
       D = { data: r.data || {}, at: new Date().toISOString() }; try { localStorage.setItem(LS, JSON.stringify(D)); } catch (x) { /* none */ }
       toast('Saved. Each person sees their new jobs the next time their app refreshes.'); render(); }
     catch (x) { btn.disabled = false; err.hidden = false; err.textContent = 'No connection. Try again.'; }
@@ -81,9 +81,9 @@
     if (!r || !r.ok) { box.innerHTML = '<button type="button" class="dg-x" data-dgclose aria-label="Close">\u00d7</button><h2 id="dgTitle">Staff accounts</h2><p class="note bad">' + (r && r.error === 'not_allowed' ? 'The owner has not passed this job on to you.' : 'No connection. Try again when you are online.') + '</p>'; return; }
     const u = can('unlock'), p = can('pause'), acc = r.accounts || [];
     box.innerHTML = '<button type="button" class="dg-x" data-dgclose aria-label="Close">\u00d7</button><h2 id="dgTitle">Staff accounts</h2><p class="sub" style="margin-bottom:10px">The owner passed this job to you. Everything you do here is sent to the owner on Telegram.</p>' +
-      acc.map(a => '<div class="swap"><span>' + e(a.name) + '<small class="sub" style="display:block">' + (a.locked ? 'Locked after wrong passwords' : a.paused ? 'Paused' : 'Working') + '</small></span>' +
+      acc.map(a => '<div class="swap"><span>' + e(a.name) + '<small class="sub" style="display:block">' + (a.locked ? 'Access ended' : a.paused ? 'Paused' : 'Working') + '</small></span>' +
         (p ? '<button class="btn ' + (a.paused ? '' : 'ghost') + '" data-dgpause="' + e(a.id) + '" data-to="' + (a.paused ? '0' : '1') + '">' + (a.paused ? 'Give rights back' : 'Pause') + '</button>' : '') + '</div>').join('') +
-      (u ? '<form id="dgPinForm" novalidate style="margin-top:14px"><div class="err" role="alert" hidden></div><label class="f">Account<select id="dg_who">' + acc.map(a => '<option value="' + e(a.id) + '">' + e(a.name) + (a.locked ? ' (locked)' : '') + '</option>').join('') + '</select></label>' +
+      (u ? '<form id="dgPinForm" novalidate style="margin-top:14px"><div class="err" role="alert" hidden></div><label class="f">Account<select id="dg_who">' + acc.map(a => '<option value="' + e(a.id) + '">' + e(a.name) + (a.locked ? ' (access ended)' : '') + '</option>').join('') + '</select></label>' +
         '<label class="f">New password for that person<input id="dg_new" type="password" inputmode="numeric" autocomplete="new-password"><small>At least 4 characters. Tell it to them in person.</small></label>' +
         '<label class="f">The same again<input id="dg_new2" type="password" inputmode="numeric" autocomplete="new-password"></label><button class="btn wide" type="submit">Unlock and set the password</button></form>' : '');
   }

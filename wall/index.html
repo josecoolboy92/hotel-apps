@@ -144,10 +144,11 @@ async function keepVideos() { /* one after the other; videos that were taken awa
 /* Plays to the end, then the next page comes. A video that cannot play is passed over and never stops the screen. */
 function playVideo(s, next) {
   const el = document.getElementById('vid'), v = s.v; if (!el) return;
-  let done = false; const end = () => { if (!done) { done = true; clearTimeout(timer); next(); } };
+  let done = false, mine = 0; const end = () => { if (done) return; done = true; clearTimeout(mine); if (document.contains(el)) next(); }; /* an old video that answers late never touches the page that is showing now */
   el.muted = !v.sound; el.onended = end; el.onerror = () => setTimeout(end, 800);
   const len = () => (el.duration && isFinite(el.duration) ? el.duration : v.secs) * 1000 + 15000;
-  timer = setTimeout(end, v.secs * 1000 + 25000); el.onloadedmetadata = () => { clearTimeout(timer); timer = setTimeout(end, len()); };
+  const safe = ms => { clearTimeout(mine); if (!done) mine = timer = setTimeout(end, ms); };
+  safe(v.secs * 1000 + 25000); el.onloadedmetadata = () => { if (!done && document.contains(el)) safe(len()); };
   let last = -1, same = 0; const w = setInterval(() => { if (done || !document.contains(el)) return clearInterval(w); if (el.currentTime === last) { if (++same >= 6) { clearInterval(w); end(); } } else { same = 0; last = el.currentTime; } }, 4000); /* stuck for 24 seconds */
   el.src = VKEEP[v.url] || v.url;
   const p = el.play(); if (p) p.catch(() => { el.muted = true; const q = el.play(); if (q) q.catch(() => end()); });
@@ -220,7 +221,10 @@ function header() {
   document.title = name || 'Welcome · እንኳን ደህና መጡ';
 }
 
+let shownAt = Date.now();
+setInterval(() => { if (slides.length > 1 && Date.now() - shownAt > 8 * 60000) { i = (i + 1) % slides.length; show(); } }, 60000); /* the screen never stays on one page for more than 8 minutes */
 function show() {
+  shownAt = Date.now();
   const main = document.getElementById('main'), dots = document.getElementById('dots');
   clearTimeout(timer);
   if (!slides.length) {

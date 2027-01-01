@@ -156,6 +156,8 @@
     let h = '<div class="cal" role="region" aria-label="Booking calendar" tabindex="0"><table><tr><th class="rc">Room</th>';
     for (let i = 0; i < days; i++) { const d = addDays(d0, i); h += '<th' + (i === 0 ? ' class="today"' : '') + '>' + WD[d.getUTCDay()].slice(0, 2) + '<br>' + d.getUTCDate() + '</th>'; }
     h += '</tr>';
+    const ah = (S.resv || []).filter(x => x.status === 'booked');
+    if (ah.length) { h += '<tr><th class="rc">Booked ahead</th>'; for (let i = 0; i < days; i++) { const d = isoDay(addDays(d0, i)), n = ah.filter(x => x.from <= d && x.to > d).length; h += '<td class="' + (n ? 'w' : 'f') + '">' + (n || '') + '</td>'; } h += '</tr>'; }
     S.rooms.forEach(r => {
       h += '<tr><th class="rc"><button data-a="room" data-no="' + r.no + '">' + rl(r.no) + '</button></th>';
       for (let i = 0; i < days; i++) {
@@ -175,10 +177,10 @@
   async function loadAsks() { if (window.PRACTICE) { ASK.list = []; return; } try { const r = await rpc('list_requests', { p_user: NET.user, p_pin: NET.pin }); if (r.ok) { ASK.list = r.requests || []; ASK.at = Date.now(); if (S.view === 'svc' && S.xsvc === 'asks') render(); } } catch (e) { /* tried again */ } }
   function asksView() {
     if (!ASK.list || Date.now() - ASK.at > 60000) loadAsks();
-    const K = { room: 'Room', occasion: 'Celebration', food: 'Food', ride: 'Ride' }, L = (ASK.list || []).filter(r => r.status === 'new');
+    const K = { room: 'Room', occasion: 'Celebration', food: 'Food', ride: 'Ride', service: 'Service outside the hotel' }, L = (ASK.list || []).filter(r => r.status === 'new' && r.kind !== 'booking');
     let h = '<h2 class="pg">Lobby requests</h2><p class="pgsub">Sent by guests from the lobby page. Call them back.</p>';
     if (!ASK.list) return h + '<p class="note plain top0">Loading…</p>';
-    h += L.length ? L.map(r => { const i = r.info || {}; return '<div class="card"><h3>' + (K[r.kind] || r.kind) + ': ' + esc(r.name) + '</h3><p class="sub">' + esc([i.occasion, i.type, i.from && 'from ' + i.from, i.to && 'to ' + i.to, i.people && i.people + ' people', i.room && 'room ' + i.room, i.where, i.when].filter(Boolean).join(' · ')) + '</p>' + (i.note ? '<p>“' + esc(i.note) + '”</p>' : '') +
+    h += L.length ? L.map(r => { const i = r.info || {}; return '<div class="card"><h3>' + (K[r.kind] || r.kind) + ': ' + esc(r.name) + '</h3><p class="sub">' + esc([i.service, i.occasion, i.type, i.from && 'from ' + i.from, i.to && 'to ' + i.to, i.people && i.people + ' people', i.room && 'room ' + i.room, i.where, i.when].filter(Boolean).join(' · ')) + '</p>' + (i.note ? '<p>“' + esc(i.note) + '”</p>' : '') +
       '<div class="row" style="margin-top:10px"><a class="btn" href="tel:' + esc(r.phone) + '">Call ' + esc(r.phone) + '</a><button class="btn ghost" data-a="x-askdone" data-u="' + r.id + '">Done</button></div></div>'; }).join('') : '<p class="note plain top0">No new requests.</p>';
     return h;
   }

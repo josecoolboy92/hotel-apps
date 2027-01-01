@@ -729,9 +729,10 @@ function writePending(s) {
 function clearPending() { try { localStorage.removeItem(pendKey()); } catch (e) { /* nothing to clear */ } }
 function serialState() { return JSON.stringify(pack(APP.collect())); }
 function loginMessage(r) {
-  if (r.error === 'wrong') return 'That password is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before the account locks.';
-  if (r.error === 'locked_now') return 'That password is not right, and the account is now locked. The owner can unlock it with the master key.';
-  if (r.error === 'locked') return 'This account is locked after 3 wrong passwords. The owner can unlock it with the master key.';
+  if (r.error === 'wrong') return 'That password is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left. Then this phone has to wait 15 minutes.';
+  if (r.error === 'locked_now') return 'That password is not right. Wait ' + (r.mins || 15) + ' minutes, then try again. Other phones can go on working.';
+  if (r.error === 'locked') return 'Too many wrong passwords here. Try again in ' + (r.mins || 15) + (r.mins === 1 ? ' minute.' : ' minutes.');
+  if (r.error === 'ended') return 'This account is closed. Ask the owner to open it with a new password.';
   if (r.error === 'not_allowed') return 'This account cannot use this app.';
   return 'Sign-in failed. Try again.';
 }
@@ -839,6 +840,12 @@ async function netPush() {
     if (r.ok) {
       NET.version = r.version; NET.lastSent = data; NET.offline = false; NET.bigWarned = false;
       if (NET.dirty === data) { NET.dirty = null; NET.acted = false; clearPending(); }
+      if (r.kept && r.data) { /* the server kept its own prices, payments or settings: the phone takes them over and keeps the rest of its work */
+        const joined = mergeVal(JSON.parse(data), JSON.parse(serialState()), r.data, []);
+        APP.apply(unpack(r.data)); NET.lastSent = serialState(); APP.apply(unpack(joined));
+        const s3 = serialState(); NET.dirty = s3 === NET.lastSent ? null : s3; if (NET.dirty) writePending(NET.dirty); else clearPending();
+        APP.refresh(); APP.notify('Part of that change is only for the owner or the manager, so it was not saved. They were told.');
+      }
       netStatus('saved');
     } else if (r.error === 'conflict') {
       const newEra = !!(r.data && NET.lastSent && (r.data.epoch || 0) !== (JSON.parse(NET.lastSent).epoch || 0));
@@ -1014,7 +1021,10 @@ function book(d, when, who) {
     b.exitAt = nightExit(b.inAt, d.nights);
     b.charges.push({ label: d.nights + (d.nights === 1 ? ' night' : ' nights') + (P.holiday ? ' (holiday price)' : ''), amount: T.night * d.nights, at: b.inAt });
   }
-  pay(b, total(b), d.how, b.inAt, who);
+  if (d.off > 0) b.charges.push({ label: 'Discount (' + d.offWhy + ')', amount: -d.off, at: b.inAt, discount: true });
+  let left = total(b);
+  if (d.dep) { const part = Math.min(left, b.receipt && vatAdding() ? round2(d.dep.amount / 1.15) : d.dep.amount); pay(b, part, d.dep.how, b.inAt, who); left = round2(left - part); }
+  if (left > 0 || !b.payments.length) pay(b, left, d.how, b.inAt, who);
   S.bookings.push(b);
   if (d.tentative) { b.tentative = true; logIt(who, 'Booked room ' + rl(r.no) + ' for the next guest, ' + guestName(b) + '. Tentative until ' + TT(NOON_MIN), b.inAt); }
   else { r.status = 'occupied'; logIt(who, 'Booked room ' + rl(r.no) + ' for ' + guestName(b), b.inAt); }
@@ -1347,7 +1357,7 @@ function viewLog() {
     (S.log.length ? S.log.slice().reverse().sort((a, b) => b.at - a.at).slice(0, 80).map(l =>
       '<div class="logline">' + esc(maskCash(l.text)) + '<small>' + esc(l.who) + ', ' + fmtDay(l.at) + ' at ' + fmtTime(l.at) + '</small></div>').join('') : '<p>Nothing has been logged yet.</p>') + '</div>';
 }
-function statusOf(id) { const a = S.acct[id]; if (!a) return 'Checking…'; return a.locked ? 'Locked after wrong passwords' : a.paused ? 'Paused by the owner' : 'Active'; }
+function statusOf(id) { const a = S.acct[id]; if (!a) return 'Checking…'; return a.locked ? 'Access ended' : a.paused ? 'Paused by the owner' : 'Active'; }
 
 /* ---------- Admin sections ---------- */
 const ADMIN_TABS = [
@@ -3150,7 +3160,7 @@ function receptionDrills() {
 /* ---------- What is shared between phones ---------- */
 const DEFAULT_PRICES = {};
 Object.keys(TYPES).forEach(k => { DEFAULT_PRICES[k] = [TYPES[k].night, TYPES[k].shortStay || 0]; });
-const KEEP = ['times', 'staffing', 'epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat', 'rcpt', 'receipts', 'extras', 'resto', 'lost', 'repairs', 'companies', 'discounts', 'cashCounts', 'restoOpen'];
+const KEEP = ['times', 'staffing', 'epoch', 'security', 'scheduled', 'shift', 'lastClose', 'work', 'handover', 'rooms', 'bookings', 'log', 'seq', 'penalties', 'nextPen', 'numbering', 'services', 'holidays', 'practice', 'roster', 'vat', 'rcpt', 'receipts', 'extras', 'resto', 'lost', 'repairs', 'companies', 'discounts', 'cashCounts', 'restoOpen', 'resv'];
 const APP = {
   name: 'reception',
   collect() {
@@ -3162,7 +3172,7 @@ const APP = {
   },
   apply(d) {
     if (!d || !Array.isArray(d.rooms) || d.rooms.length !== ROOMS.length) { initState(); return; }
-    S.numbering = { scheme: 'plain', custom: {} }; S.services = []; S.holidays = []; S.practice = {}; S.roster = {}; S.vat = 'incl';
+    S.numbering = { scheme: 'plain', custom: {} }; S.services = []; S.holidays = []; S.practice = {}; S.roster = {}; S.vat = 'incl'; S.resv = [];
     KEEP.forEach(k => { if (d[k] !== undefined) S[k] = d[k]; });
     if (!S.seq.S) S.seq.S = 0;
     S.services = S.services.slice(-400);
@@ -3292,7 +3302,7 @@ document.addEventListener('submit', async e => {
     if (errs.length) { showErrors(errs, e.target); return; }
     let r;
     try { r = await rpc('master_reset', { p_master: key, p_target: id2, p_new: pw }); } catch (err) { showErrors(['No connection. Try again.'], e.target); return; }
-    if (!r.ok) { showErrors([r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries. It can only be reset in Supabase.' : 'That did not work. Try again.'], e.target); return; }
+    if (!r.ok) { showErrors([r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Try again in ' + (r.mins || 60) + ' minutes.' : 'That did not work. Try again.'], e.target); return; }
     S.acct[id2] = Object.assign(S.acct[id2] || {}, { locked: false });
     if (id2 === S.user.id) NET.pin = pw;
     logIt(S.user.name, 'Unlocked ' + userName(id2) + '’s account with the master key and set a new password');
@@ -3337,7 +3347,7 @@ document.addEventListener('submit', async e => {
     let r;
     try { r = await rpc('reset_app', { p_user: NET.user, p_pin: NET.pin, p_master: master, p_app: 'reception', p_data: pack(d), p_note: note }); }
     catch (x) { showErrors(['No connection. Nothing was reset.'], e.target); return; }
-    if (!r.ok) { showErrors([r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries.' : 'Nothing was reset. Try again.'], e.target); return; }
+    if (!r.ok) { showErrors([r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Wait an hour, then try again.' : 'Nothing was reset. Try again.'], e.target); return; }
     APP.apply(unpack(JSON.parse(JSON.stringify(pack(d))))); NET.version = r.version; NET.lastSent = serialState(); NET.dirty = null;
     S.sheet = null; S.view = 'rooms'; renderSheet(); render(); loadResets(); toast('The reception app now starts from zero. A copy of the old data is kept on the server.');
   } else if (id === 'svcForm') {
@@ -3442,7 +3452,7 @@ document.addEventListener('submit', async e => {
     const r2 = JSON.parse(JSON.stringify(pack(freshReceptionData(reason))));
     r2.epoch = stamp;
     const fail = (m) => { btn.disabled = false; btn.textContent = 'Start the hotel over'; showErrors([m], e.target); };
-    const keyMsg = r => r.error === 'wrong_master' ? 'That master key is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries.' : 'That did not work. Try again.';
+    const keyMsg = r => r.error === 'wrong_master' ? 'That master key is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Wait an hour, then try again.' : 'That did not work. Try again.';
     try {
       queueSave(); await netFlush();
       const a1 = await rpc('reset_app', { p_user: NET.user, p_pin: NET.pin, p_master: key, p_app: 'costs', p_data: c2, p_note: 'Before starting over: ' + reason });
@@ -3460,7 +3470,7 @@ document.addEventListener('submit', async e => {
     try {
       await netFlush();
       const r = await rpc('restore_reset', { p_user: NET.user, p_pin: NET.pin, p_master: key, p_id: Number(S.sheet.id) });
-      if (!r.ok) { btn.disabled = false; btn.textContent = 'Bring this copy back'; showErrors([r.error === 'wrong_master' ? 'That master key is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries.' : 'That copy could not be brought back.'], e.target); return; }
+      if (!r.ok) { btn.disabled = false; btn.textContent = 'Bring this copy back'; showErrors([r.error === 'wrong_master' ? 'That master key is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Wait an hour, then try again.' : 'That copy could not be brought back.'], e.target); return; }
       clearPending(); NET.dirty = null;
       await reloadAfterReset((r.app === 'costs' ? 'The Costs app' : 'Reception') + ' is back as it was in that copy. Today’s data was saved as a copy first.');
     } catch (err) { btn.disabled = false; btn.textContent = 'Bring this copy back'; showErrors(['No connection. Try again.'], e.target); }
@@ -3566,6 +3576,8 @@ setInterval(() => {
 <script src="../shared/train-data.js"></script>
 <script src="../shared/training.js"></script>
 <script src="../shared/brick.js"></script>
+<script src="../shared/account.js"></script>
+<script src="guests.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

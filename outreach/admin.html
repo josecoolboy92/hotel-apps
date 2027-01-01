@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>try{var t=localStorage.getItem('hotel-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lobby and reviews</title>
@@ -307,7 +307,7 @@ document.addEventListener('submit', async e => {
     $('#loginBtn').disabled = true;
     try {
       const r = await rpc('login', { p_user: who, p_pin: pin });
-      if (!r.ok) { S.loginError = I18N.t(r.error === 'wrong' ? 'That password is not right. ' + r.left + ' tries left before the account locks.' : r.error === 'locked' || r.error === 'locked_now' ? 'This account is locked. The owner can unlock it in the reception app with the master key.' : 'Sign-in failed. Try again.'); render(); return; }
+      if (!r.ok) { S.loginError = I18N.t(r.error === 'wrong' ? 'That password is not right. ' + r.left + ' tries left. Then this phone has to wait 15 minutes.' : r.error === 'locked' || r.error === 'locked_now' ? 'Too many wrong passwords here. Try again in ' + (r.mins || 15) + ' minutes.' : r.error === 'ended' ? 'This account is closed. Ask the owner to open it with a new password.' : 'Sign-in failed. Try again.'); render(); return; }
       if (r.role !== 'admin') { S.loginError = I18N.t('This account cannot use this app.'); render(); return; }
       S.user = { id: who, name: r.name }; S.pin = pin; S.loginError = ''; render(); loadReviews(); loadPublic(); loadNumbering();
     } catch (x) { S.loginError = I18N.t('No connection. Check the mobile data or the Wi-Fi, then try again.'); render(); }
@@ -382,6 +382,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.HO
 </script>
 <script src="../shared/qr.js"></script>
 <script src="admin-plus.js"></script>
+<script src="videos.js"></script>
 <script src="../shared/sitecfg.js"></script>
 <script>
 document.addEventListener('submit', async e => {

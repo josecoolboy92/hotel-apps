@@ -701,9 +701,10 @@ function writePending(s) {
 function clearPending() { try { localStorage.removeItem(pendKey()); } catch (e) { /* nothing to clear */ } }
 function serialState() { return JSON.stringify(pack(APP.collect())); }
 function loginMessage(r) {
-  if (r.error === 'wrong') return 'That password is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left before the account locks.';
-  if (r.error === 'locked_now') return 'That password is not right, and the account is now locked. The owner can unlock it with the master key.';
-  if (r.error === 'locked') return 'This account is locked after 3 wrong passwords. The owner can unlock it with the master key.';
+  if (r.error === 'wrong') return 'That password is not right. ' + r.left + (r.left === 1 ? ' try' : ' tries') + ' left. Then this phone has to wait 15 minutes.';
+  if (r.error === 'locked_now') return 'That password is not right. Wait ' + (r.mins || 15) + ' minutes, then try again. Other phones can go on working.';
+  if (r.error === 'locked') return 'Too many wrong passwords here. Try again in ' + (r.mins || 15) + (r.mins === 1 ? ' minute.' : ' minutes.');
+  if (r.error === 'ended') return 'This account is closed. Ask the owner to open it with a new password.';
   if (r.error === 'not_allowed') return 'This account cannot use this app.';
   return 'Sign-in failed. Try again.';
 }
@@ -2749,7 +2750,7 @@ document.addEventListener('submit', async e => {
     let r;
     const tg = $('#u_who') ? $('#u_who').value : 'mg';
     try { r = await rpc('master_reset', { p_master: key, p_target: tg, p_new: pw }); } catch (err) { errs.push('No connection. Try again.'); fail(); return; }
-    if (!r.ok) { errs.push(r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries. It can only be reset in Supabase.' : 'That did not work. Try again.'); fail(); return; }
+    if (!r.ok) { errs.push(r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Try again in ' + (r.mins || 60) + ' minutes.' : 'That did not work. Try again.'); fail(); return; }
     if (S.user.id === 'mg') NET.pin = pw;
     logIt(who, 'Set a new password for the ' + { mg: 'manager', fm: 'finance manager', sk: 'store keeper' }[tg] + ' with the master key', t);
     render(); toast({ mg: 'The manager’s', fm: 'The finance manager’s', sk: 'The store keeper’s' }[tg] + ' account is open, with the new password.');
@@ -2952,7 +2953,7 @@ document.addEventListener('submit', async e => {
       if (app !== 'costs') data.log = [{ at: now(), who: who, text: 'Started from zero' + (note ? ': ' + note : '') }];
       let r;
       try { r = await rpc('reset_app', { p_user: NET.user, p_pin: NET.pin, p_master: key, p_app: app, p_data: pack(data), p_note: note }); } catch (x) { errs.push('No connection. Some parts may not be reset.'); fail(); return; }
-      if (!r.ok) { errs.push(r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'The master key is locked after too many wrong tries.' : 'Nothing was reset. Try again.'); fail(); return; }
+      if (!r.ok) { errs.push(r.error === 'wrong_master' ? 'That is not the master key. ' + r.left + ' tries left before it locks.' : r.error === 'master_locked' ? 'Too many wrong tries with the master key. Try again in ' + (r.mins || 60) + ' minutes.' : 'Nothing was reset. Try again.'); fail(); return; }
       if (app === 'costs') { APP.apply(unpack(JSON.parse(JSON.stringify(pack(data))))); NET.version = r.version; NET.lastSent = serialState(); NET.dirty = null; }
       else if (app === 'store') { STORE = normStore(unpack(pack(data))); SIDE_V.store = r.version; } else { FIN = normFin(unpack(pack(data))); SIDE_V.finance = r.version; }
     }
@@ -3071,6 +3072,7 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="../shared/train-data.js"></script>
 <script src="../shared/training.js"></script>
 <script src="../shared/brick.js"></script>
+<script src="../shared/account.js"></script>
 <script src="../shared/help.js"></script>
 </body>
 </html>

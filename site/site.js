@@ -36,6 +36,7 @@
     'Please read and tick the stay and cancellation policy.': 'እባክዎ የቆይታ እና የስረዛ ደንቡን አንብበው ምልክት ያድርጉ።', 'Sending…': 'በመላክ ላይ…', 'Try again': 'እንደገና ይሞክሩ',
     'You have sent several requests today. Please call us instead.': 'ዛሬ ብዙ ጥያቄዎችን ልከዋል። እባክዎ ይደውሉልን።', 'Many people are booking right now. Try again in a few minutes.': 'አሁን ብዙ ሰዎች እየያዙ ነው። ከጥቂት ደቂቃዎች በኋላ ይሞክሩ።',
     'Bookings open up to 60 days ahead and for up to 30 nights.': 'ቦታ ማስያዝ የሚቻለው እስከ 60 ቀናት አስቀድሞ እና እስከ 30 ሌሊቶች ድረስ ነው።', 'Online booking is closed right now. Please call us.': 'የኦንላይን ቦታ ማስያዝ አሁን ዝግ ነው። እባክዎ ይደውሉልን።',
+    'This type of room is full on those days. Choose another room or other days.': 'ይህ ዓይነት ክፍል በእነዚያ ቀናት ሞልቷል። ሌላ ክፍል ወይም ሌሎች ቀናት ይምረጡ።', 'full': 'ሞልቷል', 'Only {n} left for these days.': 'ለእነዚህ ቀናት የቀረው {n} ብቻ ነው።',
     'That did not go through. Check the details and try again.': 'አልተላከም። ዝርዝሩን አረጋግጠው እንደገና ይሞክሩ።', 'No connection. Check your internet and try again.': 'ግንኙነት የለም። ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።',
     'Thank you': 'እናመሰግናለን', 'Your booking {r} is with reception. They call you on {p} to confirm.': 'ቦታ ማስያዣዎ {r} ለእንግዳ መቀበያ ደርሷል። ለማረጋገጥ በ{p} ይደውሉልዎታል።',
     'We received your request and call you on {p} soon.': 'ጥያቄዎ ደርሶናል፤ በቅርቡ በ{p} እንደውልልዎታለን።', 'Transaction': 'የግብይት ቁጥር',
@@ -216,7 +217,7 @@
     updSum();
   }
   function updSum() {
-    const f = $('#bookForm'); if (!f) return; const t = $('#b_type').value, a = $('#b_from').value, z = $('#b_to').value, n = a && z ? nightsOf(a, z) : 0, sum = $('#b_sum');
+    const f = $('#bookForm'); if (!f) return; checkFree(); const t = $('#b_type').value, a = $('#b_from').value, z = $('#b_to').value, n = a && z ? nightsOf(a, z) : 0, sum = $('#b_sum');
     const tot = n > 0 ? total(t, a, z) : 0, now = payNow(tot, n), pay = (document.querySelector('input[name=b_pay]:checked') || {}).value, b = C.booking || {};
     sum.innerHTML = n > 0 ? '<div class="sum"><div><span>' + esc(roomName(t)) + '</span><span>' + nights(n) + '</span></div>' + (tot ? '<div class="t"><span>' + T('Stay') + '</span><span>' + birr(tot) + '</span></div>' + (bookingOpen() && pay !== 'arrival' && now ? '<div><span>' + T('To pay now') + '</span><b>' + birr(now) + '</b></div>' : '') : '<div><span>' + T('Price') + '</span><span>' + T('Reception tells you the price when they call') + '</span></div>') + '</div>' : '';
     const ac = $('#b_acct'); if (!ac) return;
@@ -227,20 +228,32 @@
     else ac.innerHTML = '';
     if (keep && $('#b_ref')) $('#b_ref').value = keep;
   }
+  /* which rooms are full on the chosen days: shown in the list, and checked again by the hotel when the booking is sent */
+  const FR = { key: '', free: null };
+  async function checkFree() {
+    const s = $('#b_type'); if (!s || !bookingOpen()) return; const a = $('#b_from').value, z = $('#b_to').value, key = a + z; if (!a || !z || z <= a) return;
+    if (FR.key !== key) { FR.key = key; FR.free = null; try { const r = await rpc('public_free', { p_from: a, p_to: z }); if (FR.key !== key) return; FR.free = r && r.ok ? r.free : null; } catch (e) { FR.key = ''; return; } }
+    if (!$('#b_type') || !FR.free) return;
+    [...$('#b_type').options].forEach(o => { if (!o.dataset.t) o.dataset.t = o.textContent; const full = FR.free[o.value] === 0; o.textContent = o.dataset.t + (full ? ' (' + T('full') + ')' : ''); });
+    let n = $('#b_free'); if (!n) { n = document.createElement('div'); n.id = 'b_free'; n.setAttribute('aria-live', 'polite'); $('#b_sum').before(n); }
+    const k = FR.free[$('#b_type').value]; n.innerHTML = k === 0 ? '<div class="err">' + T('This type of room is full on those days. Choose another room or other days.') + '</div>' : k === 1 || k === 2 ? '<p class="note">' + T('Only {n} left for these days.', { n: k }) + '</p>' : '';
+  }
   async function submitBook(f) {
     const err = f.querySelector('.err'), fail = m => { err.hidden = false; err.textContent = T(m); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     const t = $('#b_type').value, a = $('#b_from').value, z = $('#b_to').value, name = $('#b_name').value.trim(), phone = $('#b_phone').value.trim(), open = bookingOpen();
     const pay = (document.querySelector('input[name=b_pay]:checked') || {}).value || 'arrival', ref = $('#b_ref') ? $('#b_ref').value.trim() : '';
     if (!a || !z || z <= a) return fail('Choose the arrival and leaving days; leaving must be after arriving.');
+    if (open && FR.free && FR.key === a + z && FR.free[t] === 0) return fail('This type of room is full on those days. Choose another room or other days.');
     if (name.length < 2) return fail('Type your full name.');
     if (phone.replace(/\D/g, '').length < 9) return fail('Type a phone number we can call, for example 0911 234567.');
     if (open && pay !== 'arrival' && ref.length < 4) return fail('Type the transaction number from your transfer, so reception can find your payment.');
     if (open && !$('#b_ok').checked) return fail('Please read and tick the stay and cancellation policy.');
     const n = nightsOf(a, z), tot = total(t, a, z), btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = T('Sending…');
     const info = { type: t, typeName: (RN(t).name || CFG.ROOMS[t][0]), from: a, to: z, nights: n, guests: $('#b_guests').value, arrive: $('#b_time').value, note: $('#b_note').value.trim(), total: tot || '', paynow: payNow(tot, n) || '', pay: pay, payref: ref, lang: LANG };
+    FR.key = '';
     try {
       const r = open ? await rpc('submit_booking', { p_name: name, p_phone: phone, p_info: info }) : await rpc('submit_request', { p_kind: 'room', p_name: name, p_phone: phone, p_info: { type: info.typeName, from: a, to: z, people: info.guests, note: info.note, lang: LANG, web: true } });
-      if (!r || !r.ok) { btn.disabled = false; btn.textContent = T('Try again'); return fail({ too_many: 'You have sent several requests today. Please call us instead.', busy: 'Many people are booking right now. Try again in a few minutes.', bad_dates: 'Bookings open up to 60 days ahead and for up to 30 nights.', closed: 'Online booking is closed right now. Please call us.' }[r && r.error] || 'That did not go through. Check the details and try again.'); }
+      if (!r || !r.ok) { btn.disabled = false; btn.textContent = T('Try again'); return fail({ too_many: 'You have sent several requests today. Please call us instead.', busy: 'Many people are booking right now. Try again in a few minutes.', bad_dates: 'Bookings open up to 60 days ahead and for up to 30 nights.', closed: 'Online booking is closed right now. Please call us.', full: 'This type of room is full on those days. Choose another room or other days.' }[r && r.error] || 'That did not go through. Check the details and try again.'); }
       openSheet('<h2 id="sheetTitle">' + T('Thank you') + '</h2><div class="ok">' + (open ? T('Your booking {r} is with reception. They call you on {p} to confirm.', { r: '<b>' + esc(r.ref || '') + '</b>', p: esc(phone) }) : T('We received your request and call you on {p} soon.', { p: esc(phone) })) + '</div>' +
         '<div class="sum"><div><span>' + esc(roomName(t)) + '</span><span>' + nights(n) + '</span></div><div><span>' + T('Arrive') + '</span><span>' + a + '</span></div><div><span>' + T('Leave') + '</span><span>' + z + '</span></div>' + (ref ? '<div><span>' + T('Transaction') + '</span><span>' + esc(ref) + '</span></div>' : '') + '</div>' +
         (open ? '<p class="note">' + T('Keep your transfer receipt. If we cannot give you the room you booked and you do not want another, you get a full refund.') + '</p>' : '') + '<button class="btn dark wide" data-close style="margin-top:14px">' + T('Close') + '</button>');
