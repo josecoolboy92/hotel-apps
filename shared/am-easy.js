@@ -1,7 +1,7 @@
 /* Amharic for the Manage tab, themes, payment dates and receipt labels (added to the word list in am.js). */
 (function () {
   var N = {
-"Manage": "አስተዳደር", "Attention": "ትኩረት", "To collect": "የሚሰበሰብ", "Cash and transfers": "ጥሬ ገንዘብ እና ዝውውር", "Receipts": "ደረሰኞች", "Running out": "እያለቀ ያለ", "Telegram times": "የቴሌግራም ሰዓት",
+"Manage": "አስተዳደር", "Work": "ሥራ", "Website and TV": "ድረ ገጽ እና ቲቪ", "Video of the hotel": "የሆቴሉ ቪዲዮ", "Play the hotel video with sound on the TV": "የሆቴሉን ቪዲዮ በቲቪ ላይ ከድምፅ ጋር አጫውት", "Attention": "ትኩረት", "To collect": "የሚሰበሰብ", "Cash and transfers": "ጥሬ ገንዘብ እና ዝውውር", "Receipts": "ደረሰኞች", "Running out": "እያለቀ ያለ", "Telegram times": "የቴሌግራም ሰዓት",
 "Birr taken today": "ዛሬ የገባ ብር", "Receipts to check": "የሚታዩ ደረሰኞች", "in all": "በአጠቃላይ", "No entry yet": "ገና አልተመዘገበም", "No entry": "ምንም አልተመዘገበም", "Nothing is running out": "እያለቀ ያለ ነገር የለም", "Nothing is running out.": "እያለቀ ያለ ነገር የለም።",
 "Finances that need attention": "ትኩረት የሚሹ የገንዘብ ጉዳዮች", "Next payments to collect": "ቀጣይ የሚሰበሰቡ ክፍያዎች", "Payments to collect": "የሚሰበሰቡ ክፍያዎች", "See all": "ሁሉንም አሳይ", "Nothing right now.": "አሁን ምንም የለም።",
 "Nobody owes the hotel money.": "ለሆቴሉ ዕዳ ያለበት ሰው የለም።", "Late": "ያለፈበት", "Today": "ዛሬ", "Tomorrow": "ነገ", "In the next 3 days": "በሚቀጥሉት 3 ቀናት", "Later": "በኋላ", "No date set": "ቀን አልተቀመጠም", "No date": "ቀን የለም", "1 day late": "1 ቀን አልፎታል",

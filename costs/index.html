@@ -1541,7 +1541,7 @@ async function storeSubmit(id, f, errs, fail) {
     if (!out && (file || price)) {
       const it2 = STORE.items.find(y => y.id === iid), what = q + ' ' + (it2 ? it2.unit + ' ' + it2.name.toLowerCase() : '') + (note ? ' from ' + note : '');
       try { const pr = file ? await sendPhoto(file, radioVal('st_pk') === 'expense' ? 'expense' : 'item', 'Bought ' + what, price || null) : { ok: true };
-        toast(pr && pr.ok ? (file ? 'Photo sent to the manager.' : 'Saved.') : 'The photo did not send. Add it later under Finance, Receipts.'); }
+        toast(pr && pr.ok ? (file ? 'Photo sent to the manager.' : 'Saved.') : 'The photo did not send. Add it later under Manage, Receipts.'); }
       catch (e2) { toast('The photo could not be read. Try another photo.'); }
     }
   } else if (id === 'linenForm') {
@@ -1659,8 +1659,9 @@ function balanceSheet(asOf) {
 function finWaiting() { return ((FIN && FIN.changes) || []).filter(c => c.status === 'waiting'); }
 function line(label, v, cls) { return '<div class="fl' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span><b>' + birr(v) + '</b></div>'; }
 function viewFinance() {
+  if (S.fview === 'rcpt') S.fview = ''; /* receipts are under Manage */
   if (!FIN) return '<h2 class="pg">Finance</h2><p class="note plain top0">Loading the finance data…</p>';
-  const segs = (mayDo('fin_reports') ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['books', 'Accounts'], ['rcpt', 'Receipts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
+  const segs = (mayDo('fin_reports') ? [['spend', 'Spending'], ['reports', 'Reports'], ['analysis', 'Cost analysis']] : []).concat([['stmt', 'Statement'], ['vat', 'VAT'], ['bal', 'Balance sheet'], ['books', 'Accounts'], ['appr', 'Approvals' + (finWaiting().length ? ' (' + finWaiting().length + ')' : '')]]);
   const v = segs.some(x => x[0] === S.fview) ? S.fview : (mayDo('fin_reports') ? 'spend' : 'stmt');
   let h = (window.PRACTICE && isFin() ? practiceGuide() : '') + '<h2 class="pg">Finance</h2><div class="seg seg4 dseg" role="tablist" aria-label="Finance">' + segs.map(x => '<label><input type="radio" name="fview" value="' + x[0] + '"' + (v === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('') + '</div>';
   if (v === 'spend' || v === 'reports' || v === 'analysis') return h + (v === 'reports' ? viewReports() : v === 'analysis' ? viewAnalysis() : viewSpend());
@@ -3065,6 +3066,7 @@ setInterval(() => { if (S.user) renderHeader(); }, 15000);
 <script src="more.js"></script>
 <script src="../shared/linen.js"></script>
 <script src="check.js"></script>
+<script src="tabs.js"></script>
 <script src="train.js"></script>
 <script src="../shared/train-data.js"></script>
 <script src="../shared/training.js"></script>

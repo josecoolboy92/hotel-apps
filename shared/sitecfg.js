@@ -7,7 +7,7 @@
   const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* key, name, on the website, on the lobby page, on the TV (null = not shown there at all) */
   const SECTIONS = [
-    ['photos', 'Photos of the hotel', true, true, true], ['rooms', 'Rooms and their photos', true, null, null], ['prices', 'Room prices', true, true, true],
+    ['photos', 'Photos of the hotel', true, true, true], ['look', 'Video of the hotel', null, true, true], ['rooms', 'Rooms and their photos', true, null, null], ['prices', 'Room prices', true, true, true],
     ['holidays', 'Holiday prices', true, true, true], ['booking', 'Book online', true, null, null], ['tiles', 'What we offer (amenities)', true, true, true],
     ['services', 'Guest services in the hotel', true, true, true], ['outside', 'Services outside the hotel', true, true, null], ['occasions', 'Celebrations and getaways', true, true, true],
     ['food', 'Food to your room', true, true, true], ['ride', 'Rides', true, true, true], ['offers', 'Offers', true, true, true], ['menu', 'Menu', null, true, true],
@@ -89,6 +89,7 @@
       '<div class="card"><h3>What shows where</h3><p class="sub" style="margin-bottom:8px">Tick what each screen shows. Anything unticked disappears there within a few minutes; your text and photos are kept.</p>' +
       '<div class="scroll" tabindex="0"><table><tr><th>Part</th><th class="c">Website</th><th class="c">Lobby page</th><th class="c">TV</th></tr>' +
       SECTIONS.map(s => '<tr><td>' + e(s[1]) + '</td>' + box('sw_' + s[0], onSite(c, s[0]), s[2]) + box('sl_' + s[0], onLobby(c, s[0]), s[3]) + box('st_' + s[0], onTv(c, s[0]), s[4]) + '</tr>').join('') + '</table></div>' +
+      '<label class="check" style="margin-top:10px"><input type="checkbox" id="tv_sound"' + ((c.tv || {}).sound === true ? ' checked' : '') + '>Play the hotel video with sound on the TV</label>' +
       '<p class="sub" style="margin-top:8px">The TV only shows what the lobby page shows. Prices and online booking start off; turn them on when you are ready. The free website never takes bookings; it shows \u201cAsk for a room\u201d and your phone instead.</p>' +
       (base ? '<p style="margin-top:8px"><a href="' + base + 'site/" target="_blank" rel="noopener">Website with booking</a> \u00b7 <a href="' + base + 'info/" target="_blank" rel="noopener">Free website</a> \u00b7 <a href="' + base + 'outreach/index.html" target="_blank" rel="noopener">Lobby page</a> \u00b7 <a href="' + base + 'wall/" target="_blank" rel="noopener">TV screen</a></p>' : '') + '</div>' +
       '<div class="card"><h3>The hotel\u2019s words</h3><p class="sub" style="margin-bottom:8px">Shown at the top of the website, in English and in Amharic. Leave a box empty to use the words in grey.</p>' +
@@ -145,6 +146,7 @@
       if (s[2] !== null && q('sw_' + k)) c.site[k] = q('sw_' + k).checked;
       if (s[3] !== null && q('sl_' + k)) c.pages[k] = q('sl_' + k).checked;
       if (s[4] !== null && q('st_' + k)) c.tv[k] = q('st_' + k).checked; });
+    if (q('tv_sound')) c.tv.sound = q('tv_sound').checked;
     c.siteText = {}; ['name', 'slogan', 'title', 'lead', 'about'].forEach(k => { const a = v('tx_' + k), b = v('tx_' + k + '_am'); if (a) c.siteText[k] = a; if (b) c.siteText[k + '_am'] = b; });
     c.roomNames = {}; TYPE_ORDER.forEach(k => { const r = { name: v('rn_' + k), text: v('rt_' + k), name_am: v('rna_' + k), text_am: v('rta_' + k), photos: idsOf(k) };
       if (r.name || r.text || r.name_am || r.text_am || r.photos.length) c.roomNames[k] = r; });

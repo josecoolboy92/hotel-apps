@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://josecoolboy92.github.io; media-src 'self' blob: https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; connect-src 'self' https://kaacqwqjzautbfwuwjef.supabase.co https://josecoolboy92.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="same-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="icon-192.png">
@@ -42,6 +42,10 @@ h2 .am{display:block;font:600 3.8vh/1.35 'Noto Sans Ethiopic',sans-serif;color:v
 .photo img{width:100%;height:100%;object-fit:cover;display:block}
 .photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:6vh 3vw 2.6vh;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:3.4vh;font-weight:600}
 .photo figcaption span{display:block;font-size:3vh;font-weight:400;color:var(--brass)}
+/* Videos */
+.video{position:relative;height:74vh;border-radius:2vh;overflow:hidden;background:#000;margin:0}
+.video video{width:100%;height:100%;object-fit:contain;display:block}
+.video figcaption{position:absolute;left:0;top:0;padding:1.4vh 2vw;background:rgba(0,0,0,.55);border-bottom-right-radius:2vh;font-size:3vh;font-weight:600}
 /* Services */
 .svc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(50vh,1fr));gap:1.6vh 2.4vw}
 .svc li{background:var(--card);border:1px solid var(--line);border-radius:1.4vh;padding:2vh 2vw;font-size:3.6vh;font-weight:600;line-height:1.25}
@@ -112,6 +116,43 @@ const title = (en, am) => '<h2>' + en + '<span class="am" lang="am">' + am + '</
 
 let D = null, slides = [], i = 0, timer = null;
 
+/* Videos: the hotel's own film and the videos sent from the Outreach app. Each one is downloaded once and kept on the TV,
+   so it plays smoothly, works without internet and does not use the mobile data again. */
+const VKEEP = {}; let filmTurn = 0;
+function videoList() {
+  const c = (D && D.content) || {}, p = c.pages || {}, L = [];
+  if (p.videos !== false) ((D && D.videos) || []).filter(v => v.tv !== false).forEach(v => L.push({ id: 'v' + v.id, url: SB_URL + '/storage/v1/object/public/hotel-videos/' + v.path, caption: v.caption || '', secs: v.secs || 60, sound: !!v.sound }));
+  if (p.look !== false) { const am = filmTurn % 2 === 1; L.push({ id: am ? 'film-am' : 'film-en', film: true, url: (window.HOTEL_PUBLIC_BASE || '..') + '/learn/staff/guest-' + (am ? 'am' : 'en') + '.mp4?v=2', caption: '', secs: 90, sound: !!(c.tv && c.tv.sound) }); }
+  return L;
+}
+async function keepVideo(v) {
+  if (VKEEP[v.url] !== undefined) return VKEEP[v.url];
+  VKEEP[v.url] = null;
+  try {
+    const box = await caches.open('hotel-tv-video'); let r = await box.match(v.url);
+    if (!r) { const f = await fetch(v.url, { mode: 'cors' }); if (!f.ok) throw new Error('no video'); await box.put(v.url, f.clone()); r = f; }
+    VKEEP[v.url] = URL.createObjectURL(await r.blob());
+  } catch (e) { delete VKEEP[v.url]; }
+  return VKEEP[v.url];
+}
+async function keepVideos() { /* one after the other; videos that were taken away are deleted from the TV */
+  const base = (window.HOTEL_PUBLIC_BASE || '..') + '/learn/staff/guest-', p = ((D && D.content) || {}).pages || {};
+  const want = videoList().filter(v => !v.film).concat(p.look === false ? [] : ['en', 'am'].map(l => ({ url: base + l + '.mp4?v=2' })));
+  for (const v of want) await keepVideo(v);
+  try { const box = await caches.open('hotel-tv-video'); for (const q of await box.keys()) if (!want.some(v => new URL(v.url, location.href).href === q.url)) await box.delete(q); } catch (e) { /* none kept */ }
+}
+/* Plays to the end, then the next page comes. A video that cannot play is passed over and never stops the screen. */
+function playVideo(s, next) {
+  const el = document.getElementById('vid'), v = s.v; if (!el) return;
+  let done = false; const end = () => { if (!done) { done = true; clearTimeout(timer); next(); } };
+  el.muted = !v.sound; el.onended = end; el.onerror = () => setTimeout(end, 800);
+  const len = () => (el.duration && isFinite(el.duration) ? el.duration : v.secs) * 1000 + 15000;
+  timer = setTimeout(end, v.secs * 1000 + 25000); el.onloadedmetadata = () => { clearTimeout(timer); timer = setTimeout(end, len()); };
+  let last = -1, same = 0; const w = setInterval(() => { if (done || !document.contains(el)) return clearInterval(w); if (el.currentTime === last) { if (++same >= 6) { clearInterval(w); end(); } } else { same = 0; last = el.currentTime; } }, 4000); /* stuck for 24 seconds */
+  el.src = VKEEP[v.url] || v.url;
+  const p = el.play(); if (p) p.catch(() => { el.muted = true; const q = el.play(); if (q) q.catch(() => end()); });
+  if (v.film) filmTurn++;
+}
 function build() {
   const out = [], c = (D && D.content) || {}, now = Date.now();
   const reviews = ((D && D.reviews) || []).filter(v => v.comment);
@@ -132,6 +173,9 @@ function build() {
     if (k === 3 && svc.length) out.push({ kind: 'services', svc: svc, secs: 14 });
   }
   if (n <= 3 && svc.length) out.push({ kind: 'services', svc: svc, secs: 14 });
+  /* videos are spread over the round, so two never follow each other when there is something else to show */
+  const V = videoList(), step = Math.max(1, Math.floor(out.length / Math.max(1, V.length)));
+  V.forEach((v, k) => out.splice(Math.min(out.length, (k + 1) * step + k), 0, { kind: 'video', v: v }));
   return out;
 }
 
@@ -154,6 +198,7 @@ function slideHtml(s) {
     return '<figure class="photo" style="margin:0"><img src="' + esc(s.p.data) + '" alt=""><figcaption>' + esc(s.p.caption || c[0]) +
       '<span>' + esc(c[0]) + (c[1] ? ' · <span lang="am" style="display:inline;color:inherit">' + c[1] + '</span>' : '') + '</span></figcaption></figure>';
   }
+  if (s.kind === 'video') return '<figure class="video"><video id="vid" playsinline muted preload="auto" disablepictureinpicture></video>' + (s.v.caption ? '<figcaption translate="no">' + esc(s.v.caption) + '</figcaption>' : '') + '</figure>';
   if (s.kind === 'services') {
     return title('Guest services', 'የእንግዳ አገልግሎቶች') + '<ul class="svc">' + s.svc.map(x => '<li>' + esc(x[0]) + (x[1] ? '<span lang="am">' + esc(x[1]) + '</span>' : '') + '</li>').join('') + '</ul>' +
       '<p class="ask">Ask the reception for any of these. · <span lang="am">ከእነዚህ ማንኛውንም ከእንግዳ መቀበያው ይጠይቁ።</span></p>';
@@ -186,7 +231,9 @@ function show() {
   main.innerHTML = '<div class="slide fade" id="sl">' + slideHtml(s) + '</div>';
   requestAnimationFrame(() => requestAnimationFrame(() => { const el = document.getElementById('sl'); if (el) el.classList.remove('fade'); }));
   dots.innerHTML = slides.length > 1 && slides.length <= 30 ? slides.map((x, k) => '<i' + (k === i % slides.length ? ' class="on"' : '') + '></i>').join('') : '';
-  if (slides.length > 1) timer = setTimeout(() => { const el = document.getElementById('sl'); if (el) el.classList.add('fade'); setTimeout(() => { i = (i + 1) % slides.length; show(); }, 600); }, s.secs * 1000);
+  const next = () => { const el = document.getElementById('sl'); if (el) el.classList.add('fade'); setTimeout(() => { if (s.kind === 'video') slides = build(); i = (i + 1) % slides.length; show(); }, 600); };
+  if (s.kind === 'video') playVideo(s, next);
+  else if (slides.length > 1) timer = setTimeout(next, s.secs * 1000);
 }
 
 /* The last content is kept on the TV (photos included) so it keeps showing everything without internet */
@@ -216,7 +263,7 @@ async function load() {
       if (r.content && r.content.tv) { const tv = r.content.tv; r.content.pages = Object.assign({}, r.content.pages); Object.keys(tv).forEach(k => { if (tv[k] === false) r.content.pages[k] = false; }); } /* parts hidden on the TV only */
       const first = !D; D = r; header();
       const keep = slides[i % (slides.length || 1)];
-      slides = build();
+      slides = build(); keepVideos();
       if (first || !slides.length) { i = 0; show(); }
       else if (keep) { const k = slides.findIndex(x => x.kind === keep.kind && (x.p || x.v || x.h || null) && ((x.p && keep.p && x.p.id === keep.p.id) || (x.v && keep.v && x.v.id === keep.v.id))); if (k >= 0) i = k; else if (i >= slides.length) i = 0; }
     }
